@@ -257,10 +257,9 @@ final case class OrderedLogitDrift(
       LogDensity.normal(p.beta, 0.0.lift[A], driftPrior.lift[A])
 
   def logPmf[A: Real](p: OrderedLogitDriftParams[A], group: Int, t: Double): IArray[A] =
-    val r = Real[A]
     val cuts = OrderedLogitDrift.cutsOf(p)
     val eta = p.beta * t.lift[A]
-    r.vectorOf(cuts.length + 1)(k => LogDensity.orderedLogistic(k + 1, eta, cuts))
+    LogDensity.orderedLogisticAll(eta, cuts)
 
   def samplePrior[F[_]: Monad: Rng](
       groups: Int,

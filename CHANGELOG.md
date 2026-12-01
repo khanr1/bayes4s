@@ -8,6 +8,41 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Two costs taken out of the gradient (1 December 2026)
+
+Nothing here changes a number: every value, every gradient and every draw of every chain is what it
+was, to the last bit, and the suites say so.
+
+Added
+
+- **`Reverse.presized(f, at)`**: `f`, remembering how long its tape was at `at`, so that its next
+  tapes start that long instead of doubling from thirty-two edges inside every gradient. Two
+  integers in an immutable value; every gradient still writes a tape of its own. The length is a
+  start and not a limit.
+
+Changed
+
+- **The library's own chains size their tape where they start**: `Mcmc.runNuts`,
+  `Mcmc.runNutsGenerative`, the chain behind `Init.PriorMedian`, `Sampler.chain` and `Sbc`. One
+  more reading of the target per chain. A caller who drives `Mcmc.run` on a target of their own
+  sizes it with `Reverse.presized`.
+- **The delay components check their cut points once a month, not once per delay.**
+  `OrderedLogitDrift` and `OrderedLogitDriftByGroup` ask the ordered logistic for every delay at
+  once; the checks used to grow with the square of the number of delays and, at twenty-four of
+  them, cost more than the distribution. The tape is the same nodes in the same order.
+- `LogDensity.orderedLogistic` no longer builds a list of the cut points to check them.
+
+Measured on `ar1PoissonOrdinal` with 24 delays, value and gradient, on one thread: 388.5 µs before,
+**239.9 µs** after. Its value alone, at 12 delays: 73.0 µs before, 51.3 µs after
+(`docs/validation.md`).
+
+Added to the benchmarks: `DelayGradientBenchmark`, the triangle model delay by delay, at once and
+on a sized tape, at 12 and 24 delays.
+
+Found and recorded, not changed: the rank normalisation of the diagnostics is quadratic in the
+number of samples, and the reverse mode keeps ten digits rather than twelve where two cut points
+are a millionth apart.
+
 ### The stress failure, fixed at the cause (13 November 2026)
 
 Added

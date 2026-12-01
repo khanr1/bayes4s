@@ -226,6 +226,51 @@ object GroupComponentSuite extends SimpleIOSuite with Approx with MonteCarlo:
     }
   }
 
+  /** As for the common delay in `ComponentSuite`: every delay at once must leave the tape that
+    * each delay in turn left, for every group.
+    */
+  pureTest("a per-group delay leaves the tape the ordered logistic leaves, delay by delay") {
+    val component = OrderedLogitDriftByGroup()
+    val weights = IArray(0.5, -1.25, 2.0, 0.75)
+    // The inputs are a first cut point, two gaps, a drift, three offsets and their scale.
+    def read[A: Real](x: IArray[A]): GroupedDelayParams[A] =
+      val r = Real[A]
+      GroupedDelayParams[A](x(0), r.vector(x(1), x(2)), x(3), r.vector(x(4), x(5), x(6)), x(7))
+    def weighted[A: Real](logPmf: IArray[A]): A =
+      val r = Real[A]
+      r.sum(r.vectorOf(logPmf.length)(k => r.times(logPmf(k), r.const(weights(k)))))
+    val together: DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A =
+        val r = Real[A]
+        r.sum(r.vectorOf(3)(g => weighted(component.logPmf(read(x), g, 0.4))))
+    val delayByDelay: DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A =
+        val r = Real[A]
+        r.sum(r.vectorOf(3) { g =>
+          val p = read(x)
+          val running = r.cumulativeSum(p.increments)
+          val cuts = r.vectorOf(3) { k =>
+            r.plus(if k == 0 then p.cut0 else r.plus(p.cut0, running(k - 1)), p.delta(g))
+          }
+          val eta = r.times(p.beta, r.const(0.4))
+          weighted(r.vectorOf(4)(k => LogDensity.orderedLogistic(k + 1, eta, cuts)))
+        })
+    def bits(result: ValueAndGradient): List[Long] =
+      (result.value :: result.gradient.toList).map(java.lang.Double.doubleToRawLongBits)
+    val at = IArray(0.3, 0.8, 0.6, 1.2, 0.0, 1.5, -1.5, 0.5)
+    check(
+      bits(Reverse.valueAndGradient(together, at)) ==
+        bits(Reverse.valueAndGradient(delayByDelay, at)),
+      "the gradient differs from the one each delay in turn gives"
+    )
+      .and(
+        check(
+          Reverse.nodeCount(together, at) == Reverse.nodeCount(delayByDelay, at),
+          "the tape holds another number of nodes"
+        )
+      )
+  }
+
   pureTest("a per-group delay shifts every cut point by its group's own offset") {
     val component = OrderedLogitDriftByGroup()
     val p = GroupedDelayParams[Double](

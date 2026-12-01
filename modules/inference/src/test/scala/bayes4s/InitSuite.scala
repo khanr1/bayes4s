@@ -187,3 +187,52 @@ object InitSuite extends SimpleIOSuite with Approx:
         case (_, Left(error)) => failure(s"prior median: ${error.message}")
     }
   }
+
+  /** `runNuts` sizes each chain's tape where the chain starts (`Reverse.presized`). That must
+    * change no draw, so its chains are compared with the same chains run by hand on the target
+    * as it is, each from its own derived seed: the positions, and the tuning warmup arrived at.
+    */
+  pureTest("the chains of runNuts are those of a tape that was never sized, to the last bit") {
+    withData { d =>
+      val model = EightSchools.nonCentred(d)
+      val settings = RunSettings(chains = 3, warmup = 120, samples = 80)
+      val seed = Seed(20261201L)
+      val target = Model.target(model)
+      def byHand(chain: Int): Either[BayesError, Chain] =
+        Mcmc
+          .startingPoint[Rand, EightSchools.NonCentred](model, settings.init, None, settings)
+          .flatMap {
+            case Left(error) => cats.data.State.pure[Seed, Either[BayesError, Chain]](Left(error))
+            case Right(at) =>
+              Mcmc.run[Rand](
+                Nuts.kernel[Rand](target, settings.nuts),
+                target,
+                at,
+                settings.warmup,
+                settings.samples,
+                settings.adaptation
+              )
+          }
+          .runA(seed.fold(chain.toLong))
+          .value
+      def bits(chain: Chain): Vector[List[Long]] =
+        chain.draws.map(_.toList.map(java.lang.Double.doubleToRawLongBits))
+      val unsized = (0 until settings.chains).toList.map(byHand)
+      (
+        Mcmc.runNuts(model, settings).runA(seed).value,
+        unsized.collectFirst { case Left(e) => e }
+      ) match
+        case (Left(error), _) => failure(s"runNuts: ${error.message}")
+        case (_, Some(error)) => failure(s"by hand: ${error.message}")
+        case (Right(sized), None) =>
+          val plain = unsized.collect { case Right(chain) => chain }
+          check(sized.map(_.draws.length) == List(80, 80, 80), "not three chains of eighty draws")
+            .and(check(sized.map(bits) == plain.map(bits), "sizing the tape moved a draw"))
+            .and(
+              check(
+                sized.map(_.tuning.stepSize) == plain.map(_.tuning.stepSize),
+                "sizing the tape moved the step size warmup arrived at"
+              )
+            )
+    }
+  }

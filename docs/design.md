@@ -197,7 +197,7 @@ argue the case in prose.
 | `modules/core/src/main/scala/bayes4s/Fft.scala` | `while` | 3 | The three nested loops of the same transform. A tail recursion over three indices would say the same thing less clearly and no faster. |
 | `modules/core/src/main/scala/bayes4s/Batch.scala` | `var` | 6 | The threaded seed and the fill index of each batch sampler. A simulation of a hundred thousand futures would otherwise allocate a `State` step per draw. `BatchSuite` asserts that each batch equals the `State` program of the same seed, element by element, so the fast path cannot drift into being a different sampler. |
 | `modules/core/src/main/scala/bayes4s/Batch.scala` | `while` | 3 | The fill loop of each batch sampler, over an array created and returned by the same function. |
-| `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `var` | 9 | The tape of one gradient: four growable arrays — node values, edge offsets, parents, partial derivatives — two write cursors, and the three index cursors of the reverse sweep. An immutable tape would allocate a structure per elementary operation, and a realistic model's gradient is hundreds of thousands of them; this is the one place in the library where that cost would decide whether a sampler is usable at all. The tape is created in `valueAndGradient`, written only through the methods of `Tape`, read once backwards and dropped. It appears in no public signature, `Rev` is opaque outside `ad`, and `LogDensityGradientSuite` asserts that sixteen gradients computed concurrently are bit for bit the sixteen computed in sequence. |
+| `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `var` | 9 | The tape of one gradient: four growable arrays — node values, edge offsets, parents, partial derivatives — two write cursors, and the three index cursors of the reverse sweep. An immutable tape would allocate a structure per elementary operation, and a realistic model's gradient is hundreds of thousands of them; this is the one place in the library where that cost would decide whether a sampler is usable at all. The tape is created in `valueAndGradient` (and in the three functions that read a tape's length and nothing else: `nodeCount`, `presized` and `tapeGrew`), written only through the methods of `Tape`, read once backwards and dropped. A function sized by `presized` carries two integers and no tape (D-171). It appears in no public signature, `Rev` is opaque outside `ad`, and `LogDensityGradientSuite` asserts that sixteen gradients computed concurrently are bit for bit the sixteen computed in sequence. |
 | `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `while` | 3 | The edge-filling loop of a vectorised node and the two nested loops of the reverse sweep. The sweep walks node indices downwards and, for each, its own slice of a flat edge array; written as a fold it would allocate a map of adjoints per node, which is the allocation the flat arrays exist to avoid. |
 
 <!-- mutation-register:end -->
@@ -2409,3 +2409,79 @@ failure straight back, which is the mutation that proves the change is load-bear
 `-Dbayes4s.seed=<n>` now pins the root seed in stress mode as well. Diagnosing the failure of
 9 November meant reading the seed out of a test's name and hand-editing a suite; one flag is
 better.
+
+### D-171. A function can remember the length of its tape, and the samplers ask it to
+
+A tape starts with room for sixteen nodes and thirty-two edges and doubles whenever it is full. For
+a model of a few thousand operations that is eight or ten rounds of allocating and copying inside
+every gradient, and a sampler takes hundreds of thousands of gradients of one function whose tape
+has the same length each time. The copying is not arithmetic and buys nothing.
+
+`Reverse.presized(f, at)` reads `f` once at `at` and returns `f` together with the number of nodes
+and edges that reading recorded. A tape made for such a function starts with that room. Three
+designs were considered, and the two discarded ones are worth recording:
+
+1. **A tape kept from one gradient to the next**, per thread or inside a kernel. It would save the
+   allocation as well as the copying, and it is the larger gain. Discarded: the whole argument for
+   the tape's mutation is that it is created in a call and dropped by it (the register above), and
+   a kernel is a value that two fibres may run at once. Something mutable that outlives the call
+   is exactly what this library does not have.
+2. **A larger first size for every tape.** Discarded: no number is right. A three-node function
+   would pay for a thousand nodes, and a model of fifty thousand would still grow six times.
+3. **The size travels with the function.** Chosen. What is remembered is two integers in an
+   immutable value; every gradient still writes a tape of its own; one sized function serves any
+   number of concurrent gradients, which `ReverseSuite` asserts.
+
+The size is a start and not a limit. A function whose tape is longer somewhere else — a branch
+that records more — grows its tape there as it always has, and a function sized where it is short
+is simply sized badly. Nothing can go wrong, only slower.
+
+It changes no number. Where a tape's arrays start has no part in what is written on them, so the
+value and the gradient are the same to the last bit, and so is every draw of a chain:
+`InitSuite` compares the chains of `runNuts` with the same chains run by hand on a target that was
+never sized, position by position.
+
+Why a wrapper recognised by a type match, and not a member of `DiffFn`: `DiffFn` is the one-method
+trait a model-writer implements, and the length of a tape is a detail of one of its three
+interpreters. `Rev.Sized` is private to the library, `Rev.tapeFor` is the single place that asks
+whether a function is one, and `presized` unwraps before it wraps, so sizing twice measures again
+rather than nesting.
+
+Who sizes: every place the library starts a chain of its own — `Mcmc.runNuts`,
+`Mcmc.runNutsGenerative`, the short chain behind `Init.PriorMedian`, `Sampler.chain` and `Sbc` —
+each at the point its chain starts from, for one more reading of the target per chain.
+`Mcmc.run` does not: it is handed a kernel already built on a target, and a caller who drives it
+directly sizes the target first, which is what `presized` is public for.
+
+`Reverse.tapeGrew` is private to the library and exists for the suite: without it, a `presized`
+that did nothing would pass every test, since doing nothing is also bit for bit the same function.
+
+### D-172. Every category of an ordered logistic at once: private, and the same tape
+
+`LogDensity.orderedLogistic(k, eta, cuts)` checks that the cut points are finite and increasing,
+as it must — it cannot know it was just asked about the same cut points. A delay component asks
+for every category of one set of cut points, so with `K` categories the cut points were checked
+`K` times: `K²` comparisons for `K` categories of arithmetic. At twenty-four delays the checks
+cost more than the distribution (the figures are in `docs/validation.md`).
+
+`LogDensity.orderedLogisticAll(eta, cuts)` checks once and returns every category. Each category
+is computed by the function `orderedLogistic` itself now delegates to, in the same order, so the
+two cannot drift apart and a tape records **the same nodes in the same order**.
+
+That last property was a choice, and the alternative is recorded because it is tempting. Two
+neighbouring categories both need `eta - cut`; computing it once would shorten the tape by a
+fifth and give the same derivative. It would not give the same *bits*: the adjoints would be added
+in another order, the last digit of a gradient would move, and a sampler would follow another
+trajectory from the first transition on. Every fit made with these components would then come out
+as different draws from the same posterior — harmless statistically, and a silent break for
+anyone who stores fits and compares them. So the tape is left exactly as it was, and the shorter
+one is available later as a deliberate change that says so.
+
+It is `private[bayes4s]` because it has no name in Stan, and a public name on `LogDensity` is a
+naming decision (the appendix of names, the rule about Stan's vocabulary) that this change did not
+need: the components are its only callers. A model-writer who needs a whole distribution uses
+`OrderedLogitDrift` or `OrderedLogitDriftByGroup`, which are public.
+
+`increasing` also stopped building a `List` of the cut points to ask whether each is finite. That
+is the same answer by an index.
+

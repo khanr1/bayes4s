@@ -188,6 +188,58 @@ object ComponentSuite extends SimpleIOSuite with Approx with MonteCarlo:
       )
   }
 
+  /** The component asks the ordered logistic for every delay at once, which checks the cut points
+    * once a month instead of once per delay. What that leaves on the tape must be what asking
+    * delay by delay left, node for node: the same gradient to the last bit, so that a fit made
+    * before the change is the fit made after it.
+    */
+  pureTest("the delay component leaves the tape the ordered logistic leaves, delay by delay") {
+    val delay = OrderedLogitDrift()
+    val weights = IArray(0.5, -1.25, 2.0, 0.75, -0.3)
+    val times = IArray(-0.6, 0.0, 0.45)
+    def weighted[A: Real](logPmf: IArray[A]): A =
+      val r = Real[A]
+      r.sum(r.vectorOf(logPmf.length)(k => r.times(logPmf(k), r.const(weights(k)))))
+    // The inputs are a first cut point, three gaps and a drift, as the component declares them.
+    def read[A: Real](x: IArray[A]): OrderedLogitDriftParams[A] =
+      OrderedLogitDriftParams[A](x(0), Real[A].vector(x(1), x(2), x(3)), x(4))
+    val component: DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A =
+        val r = Real[A]
+        r.sum(r.vectorOf(times.length)(m => weighted(delay.logPmf(read(x), 0, times(m)))))
+    val delayByDelay: DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A =
+        val r = Real[A]
+        r.sum(r.vectorOf(times.length) { m =>
+          val p = read(x)
+          val cuts = OrderedLogitDrift.cutPoints(p)
+          val eta = r.times(p.beta, r.const(times(m)))
+          weighted(r.vectorOf(cuts.length + 1)(k => LogDensity.orderedLogistic(k + 1, eta, cuts)))
+        })
+    def bits(result: ValueAndGradient): List[Long] =
+      (result.value :: result.gradient.toList).map(java.lang.Double.doubleToRawLongBits)
+    val points = List(
+      IArray(0.2, 0.8, 0.6, 0.5, 1.5),
+      IArray(-3.0, 1e-4, 4.0, 0.2, -0.7),
+      IArray(40.0, 0.8, 0.6, 0.5, 0.0)
+    )
+    points
+      .map { at =>
+        check(
+          bits(Reverse.valueAndGradient(component, at)) ==
+            bits(Reverse.valueAndGradient(delayByDelay, at)),
+          s"at ${at.toList}: the gradient differs from the one each delay in turn gives"
+        )
+          .and(
+            check(
+              Reverse.nodeCount(component, at) == Reverse.nodeCount(delayByDelay, at),
+              s"at ${at.toList}: the tape holds another number of nodes"
+            )
+          )
+      }
+      .reduce(_.and(_))
+  }
+
   pureTest("a positive drift makes reporting slower as time goes on") {
     // The drift is the whole point of the component: reporting that is getting slower is what a
     // nowcast has to notice, and the sign convention has to be stated or it will be wrong.

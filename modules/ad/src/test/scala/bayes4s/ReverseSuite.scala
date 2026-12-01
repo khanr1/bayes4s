@@ -279,3 +279,111 @@ object ReverseSuite extends SimpleIOSuite with Approx:
       .and(check(first.gradient.toList == second.gradient.toList, "the gradients differ"))
       .and(check(at.toList == before, "the input was modified"))
   }
+
+  // --- a tape sized in advance ------------------------------------------------------------------
+
+  /** Long enough for a tape that starts small to grow several times, and of two lengths: where
+    * the first input is positive it records three hundred more products than where it is not.
+    */
+  private val twoLengths: DiffFn = new DiffFn:
+    def apply[A: Real](x: IArray[A]): A =
+      val r = Real[A]
+      val common =
+        r.sum(r.vectorOf(200)(i => exp(x(i % 3) * (0.01 * i)) + log1p(x(1) * x(1))))
+      if r.value(x(0)) > 0.0 then common + r.sum(r.vectorOf(300)(i => x(2) * (0.5 * i)))
+      else common
+
+  private val whereLong = IArray(0.7, 1.3, 2.1)
+  private val whereShort = IArray(-0.7, 1.3, 2.1)
+
+  /** Equality to the last bit, which `==` is not: it calls `-0.0` and `0.0` equal. */
+  private def bits(result: ValueAndGradient): List[Long] =
+    (result.value :: result.gradient.toList).map(java.lang.Double.doubleToRawLongBits)
+
+  pureTest("a sized function is the function: its value and gradient to the last bit") {
+    val sizedLong = Reverse.presized(twoLengths, whereLong)
+    val sizedShort = Reverse.presized(twoLengths, whereShort)
+    val points = List(whereLong, whereShort, IArray(2.0, -0.4, 0.9), IArray(-3.0, 0.2, 1.1))
+    val anywhere = forEach(points) { at =>
+      val plain = bits(Reverse.valueAndGradient(twoLengths, at))
+      val clue = s"read at ${at.toList}"
+      check(
+        bits(Reverse.valueAndGradient(sizedLong, at)) == plain,
+        s"sized where it is long, $clue: the gradient moved"
+      )
+        .and(
+          check(
+            bits(Reverse.valueAndGradient(sizedShort, at)) == plain,
+            s"sized where it is short, $clue: the gradient moved"
+          )
+        )
+        .and(
+          check(
+            Reverse.value(sizedLong, at) == Reverse.value(twoLengths, at),
+            s"$clue: the value alone moved"
+          )
+        )
+        .and(
+          check(
+            Reverse.nodeCount(sizedLong, at) == Reverse.nodeCount(twoLengths, at),
+            s"$clue: the tape holds another number of nodes"
+          )
+        )
+    }
+    // Every primitive, and against the oracle rather than against the tape itself.
+    val everyCase = forEach(cases) { (label, f, at) =>
+      val sized = Reverse.presized(f, at)
+      val analytic = Reverse.valueAndGradient(sized, at)
+      val oracle = Dual.gradient(sized, at)
+      check(bits(analytic) == bits(Reverse.valueAndGradient(f, at)), s"$label: sized, it moved")
+        .and(forEach((0 until at.length).toList) { i =>
+          closeRel(analytic.gradient(i), oracle(i), 1e-12, s"$label, sized: component $i")
+        })
+    }
+    anywhere.and(everyCase)
+  }
+
+  pureTest("a tape sized for a function does not grow, and one that was not does") {
+    val sized = Reverse.presized(twoLengths, whereLong)
+    val sizedShort = Reverse.presized(twoLengths, whereShort)
+    val alsoLong = IArray(2.0, -0.4, 0.9)
+    check(Reverse.tapeGrew(twoLengths, whereLong), "a tape that started small did not grow")
+      .and(check(!Reverse.tapeGrew(sized, whereLong), "the tape grew where it was sized"))
+      .and(
+        check(!Reverse.tapeGrew(sized, alsoLong), "the tape grew at another point of that length")
+      )
+      .and(check(!Reverse.tapeGrew(sized, whereShort), "the tape grew where the function is short"))
+      // Sized where the function is short, the tape has to grow where it is long: the size is a
+      // start, not a limit, and the gradient there is checked above.
+      .and(check(Reverse.tapeGrew(sizedShort, whereLong), "a tape too short did not grow"))
+      // Sizing again measures again: the first size is not kept.
+      .and(
+        check(
+          !Reverse.tapeGrew(Reverse.presized(sizedShort, whereLong), whereLong),
+          "sized short and then long, the tape grew where it is long"
+        )
+      )
+      .and(
+        check(
+          Reverse.tapeGrew(Reverse.presized(sized, whereShort), whereLong),
+          "sized long and then short, the tape kept the long size"
+        )
+      )
+      // A function shorter than the tape's first size keeps that size.
+      .and(
+        check(
+          !Reverse.tapeGrew(Reverse.presized(ignoresSecond, whereLong), whereLong),
+          "a three-node function made its tape grow"
+        )
+      )
+  }
+
+  test("one sized function serves concurrent gradients, and they are the sequential ones") {
+    val sized = Reverse.presized(twoLengths, whereLong)
+    val work = (0 until 64).toList
+    def at(i: Int): IArray[Double] = whereLong.map(_ + i * 1e-3)
+    for
+      sequential <- IO(work.map(i => bits(Reverse.valueAndGradient(twoLengths, at(i)))))
+      parallel <- work.parTraverse(i => IO(bits(Reverse.valueAndGradient(sized, at(i)))))
+    yield check(parallel == sequential, "the parallel gradients differ from the sequential ones")
+  }

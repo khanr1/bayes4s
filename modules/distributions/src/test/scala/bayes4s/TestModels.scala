@@ -44,8 +44,12 @@ object TestModels:
     *
     * This is the shape of the nowcasting models and the reason the vectorised primitives exist:
     * the mass of a couple of hundred cells is one node of the tape, not a couple of hundred.
+    *
+    * `delaysAtOnce` asks the ordered logistic for a month's whole delay distribution in one call,
+    * as the delay components of `nowcast` do, instead of once per delay. It is the same function
+    * to the last bit — a suite says so — and exists to be measured against the other.
     */
-  def ar1PoissonOrdinal(months: Int = 36, lags: Int = 12): DiffFn =
+  def ar1PoissonOrdinal(months: Int = 36, lags: Int = 12, delaysAtOnce: Boolean = false): DiffFn =
     val times = IArray.tabulate(months)(m => m.toDouble / months.toDouble)
     val visible = for
       m <- (0 until months).toList
@@ -80,7 +84,8 @@ object TestModels:
         // The delay distribution of a month, shared by all of that month's cells.
         val delay = Vector.tabulate(months) { m =>
           val eta = drift * times(m)
-          r.vectorOf(lags)(lag => LogDensity.orderedLogistic(lag + 1, eta, cuts))
+          if delaysAtOnce then LogDensity.orderedLogisticAll(eta, cuts)
+          else r.vectorOf(lags)(lag => LogDensity.orderedLogistic(lag + 1, eta, cuts))
         }
         val logCellRate = r.vectorOf(cells.length) { i =>
           val (m, lag) = cells(i)

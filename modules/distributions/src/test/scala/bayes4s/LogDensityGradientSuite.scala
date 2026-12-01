@@ -225,6 +225,74 @@ object LogDensityGradientSuite extends SimpleIOSuite with Approx:
     }
   }
 
+  /** Every category at once must leave the tape exactly as each category in turn leaves it: the
+    * same nodes in the same order. That is a stronger statement than the same derivative. A tape
+    * that shared the difference `eta - cut` between two neighbouring categories would be as
+    * correct and shorter, and its gradient would differ in the last bit — enough to send a
+    * sampler down another trajectory, and so to change every draw of every fit already made.
+    */
+  pureTest("every category at once leaves the tape each category in turn leaves") {
+    val weights = IArray(0.5, -1.25, 2.0, 0.75, -0.3, 1.5)
+    def together(valid: Boolean): DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A =
+        val r = Real[A]
+        val cuts = r.cumulativeSum(r.vectorOf(5)(i => if valid || i != 3 then x(i + 1) else -x(4)))
+        val all = LogDensity.orderedLogisticAll(x(0), cuts)
+        r.sum(r.vectorOf(6)(k => all(k) * weights(k)))
+    def inTurn(valid: Boolean): DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A =
+        val r = Real[A]
+        val cuts = r.cumulativeSum(r.vectorOf(5)(i => if valid || i != 3 then x(i + 1) else -x(4)))
+        val all = r.vectorOf(6)(k => LogDensity.orderedLogistic(k + 1, x(0), cuts))
+        r.sum(r.vectorOf(6)(k => all(k) * weights(k)))
+    def bits(result: ValueAndGradient): List[Long] =
+      (result.value :: result.gradient.toList).map(java.lang.Double.doubleToRawLongBits)
+    // A log odds, a first cut point and four gaps: ordinary, with gaps on both sides of the
+    // branch the difference takes at log 2, and saturated at both ends.
+    val wellConditioned = List(
+      IArray(0.3, -1.0, 0.7, 0.9, 0.4, 1.1),
+      IArray(25.0, -1.0, 0.7, 0.9, 0.4, 1.1),
+      IArray(-25.0, -1.0, 0.7, 0.9, 0.4, 1.1)
+    )
+    // Two cut points a millionth apart. Their adjoints are plus and minus the reciprocal of the
+    // gap, and the reverse sweep adds the two into every earlier input: what is left of a sum of
+    // 3e5 and -3e5 is good to 1e-10, where the oracle, which never forms the two, keeps sixteen
+    // digits. That is the reverse mode at such a gap, in either form of the function, so this
+    // point is compared between the two forms and not against the oracle.
+    val nearlyEqualCuts = IArray(0.3, -1.0, 1e-3, 0.9, 5.0, 1e-6)
+    val sameTape = forEach(nearlyEqualCuts :: wellConditioned) { at =>
+      val clue = s"at ${at.toList}"
+      check(
+        bits(Reverse.valueAndGradient(together(true), at)) ==
+          bits(Reverse.valueAndGradient(inTurn(true), at)),
+        s"$clue: the gradient differs from the one each category in turn gives"
+      )
+        .and(
+          check(
+            Reverse.nodeCount(together(true), at) == Reverse.nodeCount(inTurn(true), at),
+            s"$clue: the tape holds another number of nodes"
+          )
+        )
+    }.and(forEach(wellConditioned) { at =>
+      agree(together(true), at, s"every category at once, at ${at.toList}")
+    })
+    // Cut points that decrease are refused in every category, and the tape is still the same.
+    val refused = wellConditioned.head
+    sameTape
+      .and(
+        check(
+          Reverse.valueAndGradient(together(false), refused).value.isNaN,
+          "decreasing cut points were given a mass"
+        )
+      )
+      .and(
+        check(
+          Reverse.nodeCount(together(false), refused) == Reverse.nodeCount(inTurn(false), refused),
+          "refused, the tape holds another number of nodes"
+        )
+      )
+  }
+
   pureTest("the gradient of the multivariate Gaussian, tape against Dual") {
     // Inputs: the variate, the mean, then the six lower entries of a 3 by 3 factor.
     val f = new DiffFn:
@@ -305,6 +373,33 @@ object LogDensityGradientSuite extends SimpleIOSuite with Approx:
     * density near -4357. Nothing downstream depends on bit equality between interpreters: the
     * sampler reads the tape and nothing else.
     */
+  pureTest("ar1PoissonOrdinal: its delays at once are the same function, to the last bit") {
+    def bits(result: ValueAndGradient): List[Long] =
+      (result.value :: result.gradient.toList).map(java.lang.Double.doubleToRawLongBits)
+    forEach(List(12, 24)) { lags =>
+      val delayByDelay = TestModels.ar1PoissonOrdinal(lags = lags)
+      val atOnce = TestModels.ar1PoissonOrdinal(lags = lags, delaysAtOnce = true)
+      val at = TestModels.ar1At(lags = lags)
+      check(
+        bits(Reverse.valueAndGradient(atOnce, at)) ==
+          bits(Reverse.valueAndGradient(delayByDelay, at)),
+        s"$lags delays: the gradient moved"
+      )
+        .and(
+          check(
+            Reverse.nodeCount(atOnce, at) == Reverse.nodeCount(delayByDelay, at),
+            s"$lags delays: the tape holds another number of nodes"
+          )
+        )
+        .and(
+          check(
+            Reverse.value(atOnce, at) == Reverse.value(delayByDelay, at),
+            s"$lags delays: the value alone moved"
+          )
+        )
+    }
+  }
+
   pureTest("ar1PoissonOrdinal: the three interpreters give the same value") {
     val plain = Reverse.value(ar1, ar1Point)
     val taped = Reverse.valueAndGradient(ar1, ar1Point).value

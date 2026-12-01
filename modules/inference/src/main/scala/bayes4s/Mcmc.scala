@@ -430,9 +430,10 @@ object Mcmc:
       .replicateA(dimension, Rng[F].uniform)
       .flatMap { us =>
         val start = IArray.from(us.map(u => 2.0 * (2.0 * u - 1.0)))
+        val sized = Reverse.presized(target, start)
         run[F](
-          Nuts.kernel[F](target, settings.nuts),
-          target,
+          Nuts.kernel[F](sized, settings.nuts),
+          sized,
           start,
           math.max(20, draws),
           draws,
@@ -500,9 +501,11 @@ object Mcmc:
             chain <- start match
               case Left(error) => State.pure[Seed, Either[BayesError, Chain]](Left(error))
               case Right(at) =>
+                // The chain's tape, sized where it starts: no draw depends on it (D-171).
+                val sized = Reverse.presized(target, at)
                 run[Rand](
-                  Nuts.kernel[Rand](target, settings.nuts),
-                  target,
+                  Nuts.kernel[Rand](sized, settings.nuts),
+                  sized,
                   at,
                   settings.warmup,
                   settings.samples,
@@ -535,9 +538,11 @@ object Mcmc:
             chain <- start match
               case Left(error) => State.pure[Seed, Either[BayesError, Chain]](Left(error))
               case Right(at) =>
+                // The chain's tape, sized where it starts: no draw depends on it (D-171).
+                val sized = Reverse.presized(target, at)
                 run[Rand](
-                  Nuts.kernel[Rand](target, settings.nuts),
-                  target,
+                  Nuts.kernel[Rand](sized, settings.nuts),
+                  sized,
                   at,
                   settings.warmup,
                   settings.samples,

@@ -2765,3 +2765,155 @@ guard working, it is not a regression, and nothing here was changed to make it p
 5. **`Fits.ensemble` mixes by taking each model's share of its own simulations**, in order, rather
    than by resampling. For equal weights that is exactly the mixture; for very unequal ones a
    resample would be smoother.
+
+## After phase 13 — two costs taken out of the gradient
+
+A profile of a long fit of a reporting-triangle model showed two costs in every gradient that are
+not arithmetic: the cut points of the delay distribution were checked once per delay instead of
+once, and the tape was grown from thirty-two edges every time it was written. Both are gone, and
+the claim of this section is narrower than "faster": **no number moved**. Not a value, not a
+gradient, not a draw.
+
+### What is asserted
+
+| Check | Against | Tolerance | Result |
+|---|---|---|---|
+| every category of an ordered logistic at once, at `eta = 0.3` | mpmath at 50 digits, the four values `LogDensitySuite` already quotes | 1e-12 relative | green |
+| every category at once, fifteen cases: ordinary, saturated, two equal cut points, a gap of 7e9, one cut point, twenty-four, and seven refused ones | `orderedLogistic`, category by category | bit for bit | green |
+| the seven refused cases: cut points that decrease, are not a number or are infinite at either end, a log odds that is, and no cut point | `NaN` in every category, in both forms | exact | green |
+| the same at arbitrary doubles, `NaN` and infinities included | `orderedLogistic`, category by category | bit for bit | green, 100 cases |
+| the tape of every category at once | the tape of each category in turn: the gradient and the node count | bit for bit, exact | green at four points, one of them with two cut points 1e-6 apart |
+| its gradient | the oracle | 1e-12 relative | green at the three well-conditioned points (see the limit below) |
+| `OrderedLogitDrift.logPmf` and `OrderedLogitDriftByGroup.logPmf` on the tape | the ordered logistic delay by delay, written out in the suite | bit for bit, and the node count | green |
+| `ar1PoissonOrdinal` with its delays at once, at 12 and at 24 delays | the same model delay by delay | bit for bit: value, gradient, node count | green |
+| a function sized by `Reverse.presized`, where it was sized and at three other points | the function | bit for bit: value, gradient, node count | green |
+| the eight functions of `ReverseSuite`, sized | the oracle | 1e-12 relative | green |
+| a tape sized for a function | does not grow where it was sized, nor at another point of that length, nor where the function is shorter; does grow where it is longer | exact | green |
+| one sized function read by 64 concurrent gradients | the 64 in sequence, unsized | bit for bit | green |
+| three chains of `runNuts` on the eight schools | the same chains run by hand on a target never sized | bit for bit: every position, and the step size | green |
+
+### What it buys
+
+JMH as in phase 2 — 3 warmup and 5 measurement iterations, one fork, one thread, an Apple M2 Pro
+with 16 GB, OpenJDK 25 — value and gradient of `ar1PoissonOrdinal`, 36 months
+(`DelayGradientBenchmark`). The first column is the code before this change, measured the same
+day from a copy of the repository:
+
+| Delays | Before | Delay by delay, now | At once | At once, on a sized tape |
+|---|---|---|---|---|
+| 12 | 156.0 ± 0.6 µs | 146.0 ± 0.3 µs | 112.0 ± 0.5 µs | **103.5 ± 1.0 µs** |
+| 24 | 388.5 ± 4.7 µs | 345.9 ± 0.6 µs | 254.7 ± 1.3 µs | **239.9 ± 1.5 µs** |
+
+Three steps, read along a row. The check that no longer builds a list is worth 6 % at twelve
+delays and 11 % at twenty-four. Asking for a month's delays at once takes a further 23 % and
+26 %: the checks it removes grow with the square of the number of delays, and the arithmetic it
+keeps only with the number. Sizing the tape takes 6 to 8 % of what is left. Together a gradient
+costs 66 % of what it did at twelve delays and **62 % at twenty-four**.
+
+Sizing alone, on the model still written delay by delay at twelve delays: 135.2 ± 1.5 µs against
+146.0.
+
+The last of the three looks small here, and here it is: one thread, nothing else allocating, and
+a collector with nothing to do. What a sized tape saves is allocation and copying, and several
+chains running at once pay for those elsewhere. No benchmark in this repository measures that, so
+no figure is given for it.
+
+The six benchmarks of phase 2 were measured again, before and after, in the same two sessions:
+
+| Benchmark | Phase 2 | Before, today | After |
+|---|---|---|---|
+| `ar1PoissonOrdinal`, value only | 73.9 µs | 73.0 µs | **51.3 µs** |
+| `ar1PoissonOrdinal`, value and gradient | 148.9 µs | 154.3 µs | 146.9 µs |
+| `varyingIntercepts`, 10 000 observations, value and gradient | 79.0 µs | 79.5 µs | 79.0 µs |
+| `varyingIntercepts`, 100 observations, value and gradient | 2.5 µs | 2.5 µs | 2.5 µs |
+| `varyingIntercepts`, 10 000 observations, value only | 83.1 µs | 84.0 µs | 84.2 µs |
+| the same 10 000 observations with the slope written out per observation | 458.4 µs | 449.2 µs | 442.2 µs |
+
+What this change does not touch is where it was. What it does touch moved once more than
+expected: the **value** of the triangle model fell by three tenths. Read by the `Double`
+interpreter, the list that `increasing` built for every category was a larger share of the work
+than it is on the tape. A consequence for chapter 10 of the manual, which is corrected: a gradient
+of this model now costs 2.9 values and not two — the gradient is no dearer, the value is cheaper.
+
+### A trap in the benchmark, sprung and then removed
+
+The first version of these benchmarks added their cases to `GradientBenchmark`. Its figures for
+the three benchmarks of `varyingIntercepts` then came out 22 to 34 % slower than phase 2 recorded
+— 112.6 µs against 83.1 for the value alone, which never touches a tape and goes through nothing
+this change touches.
+
+The cause was the benchmark and not the library. JMH builds a benchmark's fields in every fork,
+and the new fields called `Reverse.presized`, which reads a model once on the tape. That one
+reading was enough to change what the JIT made of code that is shared between the interpreters
+and between the vectorised primitives: the benchmark that followed was no longer the only thing
+that code had ever run. Measured from a copy of the unchanged repository the same evening, the
+three benchmarks gave their phase 2 figures; with the new cases in a class of their own
+(`DelayGradientBenchmark`) they give them again, as the table above shows.
+
+Two things follow. The figures of `GradientBenchmark` are for a model read one way in a fresh
+JVM, which is the kindest case there is; a program that reads several models, or one model both
+ways, may see the dearer figure. And a benchmark added to that class must not read anything in a
+field initialiser.
+
+### Mutations (6.6)
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `Rev.Tape` | a sized tape given room for the nodes counted, and not the one more a reservation needs | a tape sized for a function does not grow |
+| `Reverse.presized` | the function returned with no length remembered | the same |
+| `Rev.tapeFor` | the length a function carries ignored | the same |
+| `Rev.Tape` | the room for edges left at thirty-two | the same |
+| `Rev.Sized` | the function read with its inputs in reverse order | a sized function is the function; the 64 concurrent gradients; and, run on its own, the chains of `runNuts` against the chains never sized |
+| `orderedLogisticAll` | each category answered with the next one | each category in turn, the mpmath values, the tape, `ar1PoissonOrdinal` |
+| `orderedLogisticAll` | the cut points not checked to increase | the refused cases |
+| `orderedLogisticAll` | the categories recorded last to first: the same values and the same derivative, in another order on the tape | the tape against the tape, and `ar1PoissonOrdinal` at 12 and 24 delays; run on their own, both delay components' suites |
+| `orderedLogisticAll` | refused arguments answered with one `NaN` instead of one per category | the number of categories |
+| `LogDensity.increasing` | the last cut point not checked to be finite | the refused case with an infinite last cut point, and the totality property |
+
+The eighth is the one this section stands on. Recording the categories in the other order changes
+no value and no derivative, and the suites still fail: the order of the nodes reaches the last bit
+of a gradient. "The same tape" is therefore a claim with content, and not a stronger way of saying
+"the same answer".
+
+### Still green
+
+`sbt test`: 604 of 604, under fatal warnings as the workflow has them, with the headers, the
+formatting, the lints, the binary-compatibility report, the Scaladoc and the manual. The slow
+statistical suites, `sbt "set ThisBuild/tlFatalWarnings := true" slow:test`: 37 of 37 at the fixed
+seeds, which is the calibration of the delay models and the posteriordb comparisons run on chains
+whose tapes are now sized — and, since no draw moved, run on the same chains as before.
+
+### A limit the new suite found in the reverse mode, and did not create
+
+The first version of the tape-against-tape test also compared the tape with the oracle at a point
+where two cut points are 1e-6 apart, and failed: three components of the gradient differed by
+4e-11 relative, where the suite asserts 1e-12. The two forms of the function agree there to the
+last bit, so it is not this change. It is the reverse mode at such a gap: the adjoints of the two
+cut points are plus and minus the reciprocal of the gap, about 3e5 each after the weights, and the
+sweep adds both into every earlier input. What is left of that sum is good to 1e-10. The oracle,
+working forwards, never forms the two terms and keeps sixteen digits.
+
+The tolerance was not widened. The point is kept for the comparison it is right for — the two
+forms against each other — and the comparison with the oracle is made at the three
+well-conditioned points. Nothing in the library changed for it, and nothing needs to: a sampler
+reads the gradient to far fewer digits than ten. It is recorded because it is the first measured
+case of the tape and the oracle parting company, and a model whose cut points collapse onto each
+other is where to look if they ever part further.
+
+### Known limits
+
+1. **Every gradient still allocates its tape.** Sized, a tape is allocated once per gradient
+   instead of ten times, and never copied; it is still allocated. Keeping one between gradients
+   would save that as well and is what D-171 discards, for the reason given there.
+2. **The shorter tape is not taken.** Two neighbouring categories each compute `eta - cut`; sharing
+   it would shorten the delay distribution's tape by about a fifth and move the last bit of every
+   gradient (D-172).
+3. **`Convergence.averageRanks` is quadratic in the number of samples.** It indexes a `List` by
+   position inside a fold and appends to another, so the rank normalisation behind `rhatRank`,
+   `essBulk` and `essTail` costs the square of the sample size, per parameter. Found while
+   measuring this change — after the gradient, it is the largest cost of a fit with a few
+   hundred parameters — and **not changed here**: it is a different component with its own
+   references, and it was not what this change set out to do.
+4. **`orderedLogisticAll` is private.** A model-writer with a delay component of their own that
+   does not go through `OrderedLogitDrift` still pays the checks per category (D-172).
+

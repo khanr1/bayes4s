@@ -138,9 +138,10 @@ object Sbc:
       start <- Monad[Rand]
         .replicateA(conditioned.params.unconstrainedSize, Rng[Rand].uniform)
         .map(us => IArray.from(us.map(u => 2.0 * (2.0 * u - 1.0))))
+      sized = Reverse.presized(target, start)
       fitted <- Mcmc.run[Rand](
-        Nuts.kernel[Rand](target, settings.nuts),
-        target,
+        Nuts.kernel[Rand](sized, settings.nuts),
+        sized,
         start,
         settings.warmup,
         settings.samples,

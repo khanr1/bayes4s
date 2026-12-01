@@ -360,7 +360,7 @@ final case class OrderedLogitDriftByGroup(
         (if k == 0 then p.cut0 else p.cut0 + running(k - 1)) + offset
       )
     val eta = p.beta * t.lift[A]
-    r.vectorOf(cuts.length + 1)(k => LogDensity.orderedLogistic(k + 1, eta, cuts))
+    LogDensity.orderedLogisticAll(eta, cuts)
 
   def samplePrior[F[_]: Monad: Rng](groups: Int, maxLag: Int): F[GroupedDelayParams[Double]] =
     for

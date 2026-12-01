@@ -178,7 +178,27 @@ object LogDensity:
     val categories = cuts.length + 1
     if !finite(eta) || !increasing(cuts) then nan
     else if k < 1 || k > categories then negativeInfinite
-    else if k == 1 then log1mInvLogit(eta - cuts(0))
+    else orderedCategory(k, eta, cuts)
+
+  /** The log mass of every category in turn: `orderedLogistic(k, eta, cuts)` for `k` from 1 to
+    * `cuts.length + 1`, with the arguments checked once instead of once per category.
+    *
+    * A model that reads a whole delay distribution asks for every category of the same cut points,
+    * and checking that they increase costs as much as a category does: asked one at a time, the
+    * checks are the square of the number of categories and most of the work. The categories
+    * themselves are computed exactly as [[orderedLogistic]] computes them, in the same order, so a
+    * tape records the same nodes and gives the same gradient to the last bit.
+    */
+  private[bayes4s] def orderedLogisticAll[A: Real](eta: A, cuts: IArray[A]): IArray[A] =
+    val r = Real[A]
+    val categories = cuts.length + 1
+    if !finite(eta) || !increasing(cuts) then r.vectorOf(categories)(_ => nan)
+    else r.vectorOf(categories)(i => orderedCategory(i + 1, eta, cuts))
+
+  /** Category `k` of `1..cuts.length + 1`, for arguments already known to be an ordering. */
+  private def orderedCategory[A: Real](k: Int, eta: A, cuts: IArray[A]): A =
+    val categories = cuts.length + 1
+    if k == 1 then log1mInvLogit(eta - cuts(0))
     else if k == categories then logInvLogit(eta - cuts(categories - 2))
     else
       logInvLogit(eta - cuts(k - 2)) + log1mExpNegative(cuts(k - 1) - cuts(k - 2)) +
@@ -352,7 +372,7 @@ object LogDensity:
   private def above[A: Real](x: A, bound: Double): Boolean = value(x) > bound
 
   private def increasing[A: Real](cuts: IArray[A]): Boolean =
-    cuts.length >= 1 && cuts.toList.forall(finite) &&
+    cuts.length >= 1 && (0 until cuts.length).forall(i => finite(cuts(i))) &&
       (1 until cuts.length).forall(i => value(cuts(i - 1)) <= value(cuts(i)))
 
   private def isFactor[A: Real](l: IArray[IArray[A]], n: Int): Boolean =

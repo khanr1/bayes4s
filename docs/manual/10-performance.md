@@ -13,21 +13,24 @@ that work on an `IArray` and add a single node to the tape.
 
 The figures below were measured by JMH on an Apple M2 Pro with 16 GB and OpenJDK 25, with
 `sbt "benchmarks/Jmh/run -i 5 -wi 3 -f1 -t1 bayes4s.GradientBenchmark"`. They are not a promise
-about your machine; the ratios between them are the interesting part.
+about your machine; the ratios between them are the interesting part. The first two rows were
+measured again after the ordered logistic stopped building a list to check its cut points, which
+made the value a third cheaper and left the gradient where it was.
 
 | What | Time per call |
 |---|---|
-| A reporting-triangle model (36 months, 12 lags, 234 cells, 52 parameters): value | 73.9 µs |
-| the same model: value **and** gradient | 148.9 µs |
+| A reporting-triangle model (36 months, 12 lags, 234 cells, 52 parameters): value | 51.3 µs |
+| the same model: value **and** gradient | 146.9 µs |
 | 10 000 observations in 50 clusters, vectorised: value and gradient | 79.0 µs |
 | the same model with 100 observations | 2.5 µs |
 | the same 10 000 observations with one predictor written out per observation | 458.4 µs |
 
 Three things to read from that table.
 
-**A gradient costs about twice a value.** That is the central claim of reverse-mode differentiation
-and it holds here: 148.9 against 73.9 µs for a model with 52 parameters. Forward differences would
-have cost 52 values, and a hand-written gradient would have cost a bug.
+**A gradient costs about three times a value.** A small multiple that does not depend on the
+number of parameters is the central claim of reverse-mode differentiation, and it holds here:
+146.9 against 51.3 µs for a model with 52 parameters. Forward differences would have cost 52
+values, and a hand-written gradient would have cost a bug.
 
 **A vectorised density is 5.8 times faster than the same arithmetic written out.** The last two
 rows are the same model and the same answer; the difference is that one of them writes
@@ -92,6 +95,38 @@ for a loop that should have been a vectorised primitive. The ones that exist are
 `cumulativeSum`, `logSumExp`, `dot`, `matVec`, `lowerSolve`, `gather` and one per density —
 `LogDensity.normal`, `LogMass.poisson`, `LogMass.poissonLog`, `LogMass.bernoulliLogit` and
 `LogMass.binomialLogit` all take vectors.
+
+## Sizing the tape
+
+A tape starts small and doubles whenever it is full, so a model of a few thousand nodes allocates
+and copies its tape about ten times inside every gradient. A sampler takes hundreds of thousands
+of gradients of one function, and the tape has the same length each time. `Reverse.presized` reads
+the function once and returns it with that length remembered:
+
+```scala mdoc:silent
+val sized: DiffFn = Reverse.presized(written, at)
+```
+
+It is the same function. The value and the gradient are the same to the last bit, at the point it
+was sized at and everywhere else, because where a tape's arrays start has no part in what is
+written on them:
+
+```scala mdoc
+Reverse.valueAndGradient(sized, at).gradient.toList ==
+  Reverse.valueAndGradient(written, at).gradient.toList
+```
+
+`Mcmc.runNuts` and `Sampler` do this for every chain, where the chain starts, so a model fitted
+through them needs nothing. It is for the case where you drive `Mcmc.run` on a target of your own.
+The length is a start and not a limit: a function that records more nodes somewhere else grows its
+tape there, as it always has.
+
+What it is worth depends on how much of a gradient is tape rather than arithmetic. On the
+reporting-triangle model of the table above, widened to 24 delays and measured in one run: 254.7 µs
+for a value and a gradient, **239.9 µs** on a sized tape. That is one thread with nothing else
+allocating. A sized tape is allocated once and never copied, where a growing one is allocated and
+copied ten times, so it is worth more when several chains run side by side and the allocation is
+what slows them.
 
 ## Pitfalls
 

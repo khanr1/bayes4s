@@ -266,6 +266,72 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
     sums.and(outside).and(empty)
   }
 
+  /** The delay components ask for every category at once, so that the cut points are checked
+    * once and not once per category. What comes back must be each category as it was: the mpmath
+    * values first, then every case above — the saturated ones, the degenerate ones and the
+    * refused ones — against the function those values validate, to the last bit.
+    */
+  pureTest("every category of an ordered logistic at once is each of them in turn") {
+    val cuts = IArray(-1.0, 0.5, 2.0)
+    val reference = List(
+      -1.5410084538329921965,
+      -1.0916297821400380384,
+      -1.2184073576933117571,
+      -1.8677860293862659264
+    )
+    val all = LogDensity.orderedLogisticAll(0.3, cuts)
+    val againstMpmath = check(all.length == 4, s"${all.length} categories for three cut points")
+      .and(forEach(reference.zipWithIndex) { (expected, i) =>
+        closeRel(all(i), expected, 1e-12, s"category ${i + 1} at eta = 0.3")
+      })
+    val accepted: List[(String, Double, IArray[Double])] = List(
+      ("ordinary", 0.3, cuts),
+      ("a log odds of 30", 30.0, cuts),
+      ("a log odds of -30", -30.0, cuts),
+      ("two cut points a rounding apart", 1.0, IArray(1.0, 1.0 + 1.0e-15, 3.0)),
+      ("two equal cut points", 0.3, IArray(1.0, 1.0, 2.0)),
+      ("a gap of 7e9", 1.6324384589344025e7, IArray(1.0, 7.068178184797911e9)),
+      ("one cut point", 0.3, IArray(0.5)),
+      ("twenty-four cut points", -0.4, IArray.tabulate(24)(i => -3.0 + 0.3 * i))
+    )
+    // Not an ordering, or not a number: every category is NaN, the first and the last included.
+    val refused: List[(String, Double, IArray[Double])] = List(
+      ("decreasing cut points", 0.3, IArray(1.0, 0.5)),
+      ("a cut point that is not a number", 0.3, IArray(1.0, Double.NaN)),
+      ("an infinite last cut point", 0.3, IArray(1.0, Double.PositiveInfinity)),
+      ("an infinite first cut point", 0.3, IArray(Double.NegativeInfinity, 1.0)),
+      ("a log odds that is not a number", Double.NaN, cuts),
+      ("an infinite log odds", Double.NegativeInfinity, cuts),
+      ("no cut point at all", 0.3, IArray.empty[Double])
+    )
+    def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    val inTurn = forEach(accepted ++ refused) { (label, eta, at) =>
+      val together = LogDensity.orderedLogisticAll(eta, at)
+      check(together.length == at.length + 1, s"$label: ${together.length} categories")
+        .and(forEach((0 until together.length).toList) { i =>
+          val alone = LogDensity.orderedLogistic(i + 1, eta, at)
+          check(
+            bits(together(i)) == bits(alone),
+            s"$label, category ${i + 1}: ${together(i)} at once, $alone alone"
+          )
+        })
+    }
+    val allRefused = forEach(refused) { (label, eta, at) =>
+      val together = LogDensity.orderedLogisticAll(eta, at)
+      check(together.forall(_.isNaN), s"$label: ${together.toList} at once")
+        .and(
+          check(
+            (1 to at.length + 1).forall(k => LogDensity.orderedLogistic(k, eta, at).isNaN),
+            s"$label: a category was given a mass"
+          )
+        )
+    }
+    val someAccepted = forEach(accepted) { (label, eta, at) =>
+      check(!LogDensity.orderedLogisticAll(eta, at).exists(_.isNaN), s"$label was refused")
+    }
+    againstMpmath.and(inTurn).and(allRefused).and(someAccepted)
+  }
+
   /** The two layers evaluate the same formula.
     *
     * This is not an independent reference and does not pretend to be one: it is what carries the

@@ -40,9 +40,49 @@ object Reverse:
   def value(f: DiffFn, x: IArray[Double]): Double = f.apply[Double](x)
 
   def valueAndGradient(f: DiffFn, x: IArray[Double]): ValueAndGradient =
-    val tape = new Rev.Tape(x)
+    val tape = Rev.tapeFor(f, x)
     val output = f.apply[Rev](tape.inputs)(using new Rev.RevReal(tape))
     ValueAndGradient(tape.valueOf(output), tape.gradient(output, x.length))
+
+  /** `f`, remembering how long its tape was at `at`, so that its next tapes start that long.
+    *
+    * A tape starts with room for a few dozen operations and doubles whenever it is full. For a
+    * model of a few thousand operations that is ten rounds of allocating and copying in every
+    * gradient, and a sampler takes hundreds of thousands of gradients of one function whose tape
+    * is the same length each time. Reading the function once says what that length is.
+    *
+    * The result is the same function: the same value and the same gradient at every point, to the
+    * last bit, since where a tape's arrays start has no part in what is written on them. The
+    * length is a start and not a limit — where the function records more than it did at `at`, the
+    * tape grows as it always has. Nothing is shared between calls: what is remembered is two
+    * numbers, and every gradient still writes a tape of its own.
+    *
+    * `Mcmc.runNuts` does this for each chain, where the chain starts. It is for a caller who
+    * drives `Mcmc.run` on a target of their own.
+    *
+    * **Example.** Sizing a target once, before taking many gradients of it:
+    *
+    * ```scala
+    * import bayes4s.syntax.{*, given}
+    *
+    * val target: DiffFn = new DiffFn:
+    *   def apply[A: Real](x: IArray[A]): A =
+    *     Real[A].sum(Real[A].vectorOf(1000)(i => exp(x(i % 2) * (0.001 * i))))
+    *
+    * val start = IArray(0.3, -0.2)
+    * val sized: DiffFn = Reverse.presized(target, start)
+    *
+    * // The same function, on a tape that no longer grows.
+    * val same: Boolean =
+    *   Reverse.valueAndGradient(sized, start).gradient.toList ==
+    *     Reverse.valueAndGradient(target, start).gradient.toList
+    * ```
+    */
+  def presized(f: DiffFn, at: IArray[Double]): DiffFn =
+    val plain = Rev.unsized(f)
+    val tape = Rev.tapeFor(plain, at)
+    plain.apply[Rev](tape.inputs)(using new Rev.RevReal(tape))
+    new Rev.Sized(plain, tape.size, tape.edgeCount)
 
   /** How many nodes the tape holds for this input: a diagnostic, and the thing to look at when a
     * model is slower than it should be.
@@ -52,9 +92,15 @@ object Reverse:
     * loop over observations has a node count that does, and this is how the difference is seen.
     */
   def nodeCount(f: DiffFn, x: IArray[Double]): Int =
-    val tape = new Rev.Tape(x)
+    val tape = Rev.tapeFor(f, x)
     f.apply[Rev](tape.inputs)(using new Rev.RevReal(tape))
     tape.size
+
+  /** Whether the tape of `f` at `x` had to grow: what a test of [[presized]] reads. */
+  private[bayes4s] def tapeGrew(f: DiffFn, x: IArray[Double]): Boolean =
+    val tape = Rev.tapeFor(f, x)
+    f.apply[Rev](tape.inputs)(using new Rev.RevReal(tape))
+    tape.grew
 
 /** The companion, and the only scope where `Rev` is an `Int`.
   *
@@ -63,6 +109,26 @@ object Reverse:
   * an index. Everything here is package-private; `Reverse` is the facade.
   */
 object Rev:
+
+  // --- a function that knows the length of its tape ----------------------------------------
+
+  /** A function and the length its tape had where it was last read: `nodes` nodes and `edges`
+    * edges. Two numbers and nothing mutable, so one of these can serve any number of concurrent
+    * gradients.
+    */
+  final private[bayes4s] class Sized(val function: DiffFn, val nodes: Int, val edges: Int)
+      extends DiffFn:
+    def apply[A: Real](x: IArray[A]): A = function.apply[A](x)
+
+  /** The function under a [[Sized]] one, so that sizing twice does not wrap twice. */
+  private[bayes4s] def unsized(f: DiffFn): DiffFn = f match
+    case sized: Sized => sized.function
+    case plain => plain
+
+  /** A fresh tape for one reading of `f` at `x`: as long as `f` says its tape is, when it says. */
+  private[bayes4s] def tapeFor(f: DiffFn, x: IArray[Double]): Tape = f match
+    case sized: Sized => new Tape(x, sized.nodes, sized.edges)
+    case _ => new Tape(x, 0, 0)
 
   // --- the tape -----------------------------------------------------------------------------
 
@@ -77,23 +143,34 @@ object Rev:
     *
     * Every node's parents have smaller indices than itself, because a node is only created after
     * the nodes it depends on. One reverse sweep is therefore enough.
+    *
+    * `nodeRoom` and `edgeRoom` say how many nodes and edges to make room for at once; zero is the
+    * small tape that doubles as it fills. They decide where the arrays start and nothing that is
+    * written on them.
     */
-  final private[bayes4s] class Tape(at: IArray[Double]):
+  final private[bayes4s] class Tape(at: IArray[Double], nodeRoom: Int, edgeRoom: Int):
     private val inputCount: Int = at.length
-    private var values: Array[Double] = new Array[Double](
-      math.max(16, inputCount * 2)
-    ) // scalafix:ok DisableSyntax.var; the tape grows
-    private var starts: Array[Int] = new Array[Int](
-      math.max(17, inputCount * 2 + 1)
-    ) // scalafix:ok DisableSyntax.var; the tape grows
+    // A node is reserved while there is room for one more after it, hence the one above the
+    // count; and the edge offsets hold one entry more than the values, the end of the last node.
+    private val firstNodes: Int = math.max(math.max(16, inputCount * 2), nodeRoom + 1)
+    private val firstEdges: Int = math.max(32, edgeRoom)
+    private var values: Array[Double] =
+      new Array[Double](firstNodes) // scalafix:ok DisableSyntax.var; the tape grows
+    private var starts: Array[Int] =
+      new Array[Int](firstNodes + 1) // scalafix:ok DisableSyntax.var; the tape grows
     private var parents: Array[Int] =
-      new Array[Int](32) // scalafix:ok DisableSyntax.var; the tape grows
+      new Array[Int](firstEdges) // scalafix:ok DisableSyntax.var; the tape grows
     private var partials: Array[Double] =
-      new Array[Double](32) // scalafix:ok DisableSyntax.var; the tape grows
+      new Array[Double](firstEdges) // scalafix:ok DisableSyntax.var; the tape grows
     private var nodes: Int = 0 // scalafix:ok DisableSyntax.var; the write cursor
     private var edges: Int = 0 // scalafix:ok DisableSyntax.var; the write cursor
 
     def size: Int = nodes
+
+    def edgeCount: Int = edges
+
+    /** Whether the room the tape started with was not enough. */
+    def grew: Boolean = values.length > firstNodes || parents.length > firstEdges
 
     def valueOf(node: Rev): Double = values(node)
 

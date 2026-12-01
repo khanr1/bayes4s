@@ -105,19 +105,21 @@ object Sampler:
       val target = Model.target(model)
       Stream.eval(RefRng.make[F](seed.fold(chainId.toLong))).flatMap { generator =>
         given Rng[F] = generator
-        val kernel = Nuts.kernel[F](target, settings.nuts)
         val begun = for
           start <- Mcmc
             .startingPoint[F, T](model, settings.init, None, settings)
             .flatMap(MonadThrow[F].fromEither)
+          // The chain's tape, sized where it starts, as `Mcmc.runNuts` does (D-171).
+          sized = Reverse.presized(target, start)
           progress <- Mcmc
-            .begin[F](target, start, settings.warmup, settings.samples, settings.adaptation)
+            .begin[F](sized, start, settings.warmup, settings.samples, settings.adaptation)
             .flatMap(MonadThrow[F].fromEither)
-        yield progress
-        Stream.eval(begun).flatMap { from =>
+        yield (sized, progress)
+        Stream.eval(begun).flatMap { (sized, from) =>
+          val kernel = Nuts.kernel[F](sized, settings.nuts)
           Stream.unfoldEval(from) { progress =>
             Mcmc
-              .step[F](kernel, target, progress)
+              .step[F](kernel, sized, progress)
               .flatMap(MonadThrow[F].fromEither)
               .map(
                 _.map { iteration =>

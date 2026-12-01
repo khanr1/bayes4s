@@ -164,6 +164,19 @@ object LogDensityTotalitySuite extends SimpleIOSuite with Checkers with Approx:
     }
   }
 
+  test("every category at once is total, and is each category in turn at any argument") {
+    forall(Gen.zip(anyDouble, anyDouble, anyDouble, anyDouble)) { (eta, first, second, third) =>
+      val cuts = IArray(first, second, third)
+      val together = LogDensity.orderedLogisticAll(eta, cuts)
+      def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+      val inTurn = (0 until 4).forall { i =>
+        bits(together(i)) == bits(LogDensity.orderedLogistic(i + 1, eta, cuts))
+      }
+      check(together.length == 4, s"${together.length} categories for three cut points")
+        .and(check(inTurn, s"at $eta, ($first, $second, $third): ${together.toList}"))
+    }
+  }
+
   /** The tape is handed the same arbitrary points, through a model that reads a scale and a
     * location, and must come back with a value and a gradient of the right length every time.
     */
