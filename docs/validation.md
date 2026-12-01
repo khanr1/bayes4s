@@ -2781,7 +2781,7 @@ gradient, not a draw.
 | every category of an ordered logistic at once, at `eta = 0.3` | mpmath at 50 digits, the four values `LogDensitySuite` already quotes | 1e-12 relative | green |
 | every category at once, fifteen cases: ordinary, saturated, two equal cut points, a gap of 7e9, one cut point, twenty-four, and seven refused ones | `orderedLogistic`, category by category | bit for bit | green |
 | the seven refused cases: cut points that decrease, are not a number or are infinite at either end, a log odds that is, and no cut point | `NaN` in every category, in both forms | exact | green |
-| the same at arbitrary doubles, `NaN` and infinities included | `orderedLogistic`, category by category | bit for bit | green, 100 cases |
+| the same at arbitrary doubles, `NaN` and infinities included | `orderedLogistic`, category by category | bit for bit | green, 80 cases |
 | the tape of every category at once | the tape of each category in turn: the gradient and the node count | bit for bit, exact | green at four points, one of them with two cut points 1e-6 apart |
 | its gradient | the oracle | 1e-12 relative | green at the three well-conditioned points (see the limit below) |
 | `OrderedLogitDrift.logPmf` and `OrderedLogitDriftByGroup.logPmf` on the tape | the ordered logistic delay by delay, written out in the suite | bit for bit, and the node count | green |
@@ -2909,11 +2909,80 @@ other is where to look if they ever part further.
    it would shorten the delay distribution's tape by about a fifth and move the last bit of every
    gradient (D-172).
 3. **`Convergence.averageRanks` is quadratic in the number of samples.** It indexes a `List` by
-   position inside a fold and appends to another, so the rank normalisation behind `rhatRank`,
-   `essBulk` and `essTail` costs the square of the sample size, per parameter. Found while
-   measuring this change — after the gradient, it is the largest cost of a fit with a few
-   hundred parameters — and **not changed here**: it is a different component with its own
-   references, and it was not what this change set out to do.
+   position inside a fold and appends to another, so the rank normalisation behind `rhatRank`
+   and `essBulk` costs the square of the sample size, per parameter. Found while measuring this
+   change — after the gradient, it is the largest cost of a fit with a few hundred parameters —
+   and not changed in it: it is a different component with its own references. **It is the next
+   section.**
 4. **`orderedLogisticAll` is private.** A model-writer with a delay component of their own that
    does not go through `OrderedLogitDrift` still pays the checks per category (D-172).
+
+## After phase 13 — the rank normalisation in one sort
+
+The limit the last section ended on. `Convergence.averageRanks` gave the right ranks and took the
+square of the sample to do it; it is now one sort (D-173). As with the gradient, the claim is that
+nothing moved: the ranks are the same doubles, so `rhatRank`, `essBulk` and every summary built on
+them are the same to the last bit.
+
+### What is asserted
+
+| Check | Against | Tolerance | Result |
+|---|---|---|---|
+| the fourteen values of `stan/diagnostics/expected.json` | Stan's own assertions | Stan's own | green, as before |
+| eight draws in two chains of unequal length, with three runs of ties and the two zeros | the average ranks written out by hand: 7, 3.5, 7 and 5, 3.5, 7, 1.5, 1.5 | bit for bit, through the Gaussian quantile | green |
+| eighty samples of up to five chains and forty draws each, mostly tied, with infinities and both zeros | the rank by its definition: one more than the draws below, plus half the other draws equal | bit for bit | green |
+| a sample with a draw that is not a number | `NaN` in every draw, chain lengths kept | exact | green; **the code before threw** `NoSuchElementException` |
+| no chain; an empty chain beside a chain of one draw | nothing; nothing and rank one | exact | green |
+| two hundred thousand increasing draws | ranks one to two hundred thousand, in order | bit for bit | green in half a second |
+| the antisymmetry and order properties of the fixture's list | themselves | 1e-12 | green, as before |
+
+### What it buys
+
+One call of `rankTransform` on four chains, the median of several after warming up, on an Apple
+M2 Pro with OpenJDK 25. The first column is the code before, from a copy of the repository:
+
+| Draws in all | Before | After |
+|---|---|---|
+| 2 400 | 44.9 ms | 2.8 ms |
+| 4 000 | 115.3 ms | 3.3 ms |
+| 8 000 | 687.9 ms | 5.3 ms |
+| 16 000 | 3 955.6 ms | 8.8 ms |
+
+Before, doubling the sample cost six times as much, which is worse than its square: a list of
+tuples walked by position misses the cache as well. After, it costs what a sort costs. A summary
+calls the transform three times per parameter, so at 2 400 draws a parameter's rank statistics
+went from about 135 ms to about 8.
+
+The two-hundred-thousand-draw test has no clock in it. On the code before it does not fail: at
+the rate of the table it takes the better part of an hour.
+
+### Mutations (6.6)
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `averageRanks` | tied draws given their lowest rank instead of their average | the ranks by hand, the ranks by definition, the antisymmetry — and Stan's fourteen values |
+| `averageRanks` | the ranks left in sorted order instead of given back to their draws | the same four, and the two properties of independent draws |
+| `averageRanks` | a run of equal values ended at its first place | the ranks by hand, by definition, the antisymmetry, Stan's fourteen values |
+| `averageRanks` | a draw that is not a number ranked like any other | `NaN` in every draw |
+| `rankTransform` | every chain read from the start of the first | the ranks by hand, by definition, the antisymmetry, the two hundred thousand, Stan's fourteen values |
+| `averageRanks` | the draws sorted downwards | the ranks by hand, by definition, the antisymmetry, the two hundred thousand |
+
+Four of the six are caught by the values Stan's own tests assert, which is the reference this
+file has always stood on; the new tests are what say *where* the ranks went wrong.
+
+### A test of this section that was wrong, and how
+
+The first version of the large test asserted that the transform of an increasing sample is
+mirrored about its middle to 1e-12, as the fixture's small case is. It failed, on a correct
+transform. At two hundred thousand draws the extreme ranks are probabilities of 3e-6, where the
+Gaussian quantile's slope is seventy thousand: the last bit of `1 - p` near one is worth 8e-12 in
+the quantile. The mirror is exact in the ranks and only approximate after the quantile, and the
+tolerance of a sixteen-draw case does not carry to the tails of a large one. The test now asserts
+what is exact — every draw's transform is the quantile of its own rank, bit for bit — and no
+tolerance was involved in the correction.
+
+### Still green
+
+`sbt test` under fatal warnings: 608 of 608. The slow suites, which summarise every fit they
+make through these statistics: 37 of 37.
 

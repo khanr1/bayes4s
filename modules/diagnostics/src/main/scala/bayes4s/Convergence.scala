@@ -101,39 +101,53 @@ object Convergence:
     *
     * It is what makes R-hat and ESS mean something for a parameter whose posterior has no
     * variance — a Cauchy scale, a funnel's neck — because the transformed sample always does.
+    *
+    * The chains need not be of one length, and an infinite draw is ranked where it belongs, at an
+    * end. A draw that is not a number has no rank, and then no draw has: the whole transform is
+    * `NaN`.
     */
   def rankTransform(chains: IArray[IArray[Double]]): IArray[IArray[Double]] =
-    val total = chains.toList.map(_.length).sum
-    val pooled = for
-      c <- (0 until chains.length).toList
-      i <- 0 until chains(c).length
-    yield ((c, i), chains(c)(i))
-    val ranks = averageRanks(pooled.map(_._2))
-    val byPosition = pooled.map(_._1).zip(ranks).toMap
+    // Where each chain starts once the chains are laid end to end, and the total after the last.
+    val starts = (0 until chains.length).scanLeft(0)((before, c) => before + chains(c).length)
+    val total = starts(chains.length)
+    val pooled = IArray.from(
+      for
+        c <- 0 until chains.length
+        i <- 0 until chains(c).length
+      yield chains(c)(i)
+    )
+    val ranks = averageRanks(pooled)
     IArray.tabulate(chains.length) { c =>
       IArray.tabulate(chains(c).length) { i =>
-        Special.invPhi((byPosition((c, i)) - 0.375) / (total + 0.25))
+        Special.invPhi((ranks(starts(c) + i) - 0.375) / (total + 0.25))
       }
     }
 
-  /** Ranks from one upwards, ties sharing their average: `rankdata(method = "average")`. */
-  private def averageRanks(values: List[Double]): List[Double] =
-    val sorted = values.zipWithIndex.sortBy(_._1)
-    val assigned = sorted
-      .foldLeft((List.empty[(Int, Double)], 0)) { case ((collected, from), _) =>
-        if from >= sorted.length then (collected, from)
-        else
-          val value = sorted(from)._1
-          val until = (from until sorted.length).takeWhile(i => sorted(i)._1 == value).length
-          val average = (from + 1 + from + until).toDouble / 2.0
-          (
-            collected ++ (from until from + until).map(i => (sorted(i)._2, average)),
-            from + until
-          )
+  /** Ranks from one upwards, ties sharing their average: `rankdata(method = "average")`.
+    *
+    * One sort, and then every draw is told where its run of equal values begins and ends: the
+    * average of the ranks `first + 1` to `last + 1` is half their sum. The sort is stable and the
+    * runs are found by `==`, so the two zeros are one value and an infinity equals itself.
+    */
+  private def averageRanks(values: IArray[Double]): IArray[Double] =
+    val n = values.length
+    if (0 until n).exists(i => values(i).isNaN) then IArray.fill(n)(Double.NaN)
+    else
+      // The draws in ascending order: `order(p)` is the draw in place `p`.
+      val order = IArray.from((0 until n).sortBy(i => values(i)))
+      // For each place, the first place of its run of equal values, and the last.
+      val first = IArray.from((1 until n).scanLeft(0) { (start, p) =>
+        if values(order(p)) == values(order(start)) then start else p
+      })
+      val last = IArray.from((0 until n - 1).scanRight(n - 1) { (p, end) =>
+        if first(p + 1) == first(p) then end else p
+      })
+      // The other way round: `place(i)` is where draw `i` came in the order.
+      val place = IArray.from((0 until n).sortBy(p => order(p)))
+      IArray.tabulate(n) { i =>
+        val p = place(i)
+        (first(p) + 1 + last(p) + 1).toDouble / 2.0
       }
-      ._1
-      .toMap
-    values.indices.toList.map(assigned)
 
   /** Stan's basic R-hat on the sample as given: `sqrt((B/W + n - 1) / n)`. */
   def rhat(chains: IArray[IArray[Double]]): Double =

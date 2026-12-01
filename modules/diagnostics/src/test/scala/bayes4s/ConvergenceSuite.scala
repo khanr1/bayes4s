@@ -268,6 +268,109 @@ object ConvergenceSuite extends SimpleIOSuite with Checkers with Approx:
     antisymmetric.and(mirrored).and(order)
   }
 
+  /** The rank of a draw, as its definition: one more than the number of draws below it, plus half
+    * the number of other draws equal to it. That is `rankdata(method = "average")`. It costs the
+    * square of the sample, which is why the implementation does something else and why this is
+    * what the implementation is checked against.
+    */
+  private def rankByDefinition(all: List[Double], x: Double): Double =
+    all.count(_ < x) + (all.count(_ == x) + 1) / 2.0
+
+  /** What a rank becomes: the Gaussian quantile of `(r - 3/8) / (S + 1/4)`. */
+  private def normalised(rank: Double, total: Int): Double =
+    Special.invPhi((rank - 0.375) / (total + 0.25))
+
+  private def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+
+  pureTest("the ranks of a sample with ties are the average ranks, written out by hand") {
+    // Eight draws in two chains of unequal length. In order: -0.0 and 0.0 are one value and share
+    // ranks 1 and 2; the two 1s share 3 and 4; the 2 is fifth; the three 3s share 6, 7 and 8.
+    val sample = IArray(IArray(3.0, 1.0, 3.0), IArray(2.0, 1.0, 3.0, -0.0, 0.0))
+    val ranks = IArray(IArray(7.0, 3.5, 7.0), IArray(5.0, 3.5, 7.0, 1.5, 1.5))
+    val got = Convergence.rankTransform(sample)
+    val places = for
+      c <- (0 until 2).toList
+      i <- 0 until sample(c).length
+    yield (c, i)
+    check(got.map(_.length).toList == List(3, 5), s"chains of ${got.map(_.length).toList} draws")
+      .and(forEach(places) { (c, i) =>
+        check(
+          bits(got(c)(i)) == bits(normalised(ranks(c)(i), 8)),
+          s"the draw at ($c, $i) is ${got(c)(i)}, expected rank ${ranks(c)(i)}"
+        )
+      })
+  }
+
+  // Mostly a handful of whole numbers, so that most draws are tied with others, and now and then
+  // the values an order can get wrong: the two zeros, the infinities, the ends of the range.
+  private val oftenTied: Gen[Double] = Gen.frequency(
+    6 -> Gen.choose(-3, 3).map(_.toDouble),
+    2 -> Gen.choose(-1e3, 1e3),
+    1 -> Gen.oneOf(
+      -0.0,
+      0.0,
+      Double.PositiveInfinity,
+      Double.NegativeInfinity,
+      Double.MaxValue,
+      Double.MinPositiveValue
+    )
+  )
+
+  private val anySample: Gen[List[List[Double]]] =
+    Gen.choose(0, 5).flatMap { chains =>
+      Gen.listOfN(chains, Gen.choose(0, 40).flatMap(draws => Gen.listOfN(draws, oftenTied)))
+    }
+
+  test("the rank transform gives every draw its average rank, whatever the ties and the chains") {
+    forall(anySample) { chains =>
+      val all = chains.flatten
+      val got = Convergence.rankTransform(IArray.from(chains.map(IArray.from)))
+      val expected = chains.map(_.map(x => normalised(rankByDefinition(all, x), all.length)))
+      check(
+        got.toList.map(_.toList.map(bits)) == expected.map(_.map(bits)),
+        s"${got.toList.map(_.toList)} for $chains"
+      )
+    }
+  }
+
+  /** A sample with a draw that is not a number cannot be ranked — there is no place to put it —
+    * and says so in every draw rather than failing or ranking it last.
+    */
+  pureTest("a draw that is not a number has no rank, and then no draw has: NaN, not a failure") {
+    val withNaN = IArray(IArray(1.0, Double.NaN, 3.0), IArray(2.0, 0.5))
+    val got = Convergence.rankTransform(withNaN)
+    val single = Convergence.rankTransform(IArray(IArray.empty[Double], IArray(4.0)))
+    check(got.map(_.length).toList == List(3, 2), s"chains of ${got.map(_.length).toList} draws")
+      .and(check(got.forall(_.forall(_.isNaN)), s"${got.map(_.toList).toList}"))
+      // Nothing to rank is nothing returned, chain by chain.
+      .and(check(Convergence.rankTransform(IArray.empty[IArray[Double]]).isEmpty, "no chain"))
+      .and(
+        check(
+          single.map(_.toList).toList == List(Nil, List(normalised(1.0, 1))),
+          s"an empty chain beside one draw: ${single.map(_.toList).toList}"
+        )
+      )
+  }
+
+  /** There is no clock in this test, and it does not need one. The transform it replaced walked a
+    * list for every draw: on this sample it does not fail, it takes the better part of an hour.
+    */
+  pureTest("two hundred thousand draws in order are ranked one to two hundred thousand") {
+    val draws = 100_000
+    val sample = IArray.tabulate(2)(c => IArray.tabulate(draws)(i => (c * draws + i).toDouble))
+    val got = Convergence.rankTransform(sample)
+    val pooled = IArray.tabulate(2 * draws)(k => got(k / draws)(k % draws))
+    val wrong =
+      (0 until 2 * draws).find(k => bits(pooled(k)) != bits(normalised(k + 1.0, 2 * draws)))
+    check(wrong.isEmpty, s"draw ${wrong.getOrElse(-1)} of an increasing sample is not ranked there")
+      .and(
+        check(
+          (1 until pooled.length).forall(k => pooled(k - 1) < pooled(k)),
+          "the transform of an increasing sample does not increase"
+        )
+      )
+  }
+
   pureTest("the split is two halves of floor(n/2), the second from floor((n+1)/2)") {
     val odd = IArray(IArray(1.0, 2.0, 3.0, 4.0, 5.0))
     val even = IArray(IArray(1.0, 2.0, 3.0, 4.0))

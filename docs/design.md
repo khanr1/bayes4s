@@ -2485,3 +2485,37 @@ need: the components are its only callers. A model-writer who needs a whole dist
 `increasing` also stopped building a `List` of the cut points to ask whether each is finite. That
 is the same answer by an index.
 
+### D-173. The rank transform is one sort, and a sample with a `NaN` has no ranks
+
+`averageRanks` was correct and quadratic. It sorted the draws into a `List`, then walked that list
+by position for every draw and appended to another: the square of the sample for each call, and
+`rhatRank` and `essBulk` call it three times per parameter. On four chains of six hundred draws
+that is 45 ms a call, and a summary of two hundred parameters spent half a minute there.
+
+It is now one stable sort and three passes over arrays: the order of the draws, for each place the
+first and last place of its run of equal values, and the order turned round. The rank of a draw is
+half the sum of the first and last ranks of its run, which is the same integer divided by two as
+before — so the ranks are **the same doubles**, and everything computed from them is unchanged to
+the last bit. The suite checks them against the definition (one more than the number of draws
+below, plus half the number of other draws equal), which costs the square too and is therefore
+kept to small samples, where it runs eighty of them.
+
+Two things about equality were kept exactly. The sort is by `Ordering[Double]`, which puts `-0.0`
+before `0.0`, and the runs are found by `==`, which calls them equal: the two zeros are one value
+and share their ranks, as SciPy's `rankdata` has it. And a run is compared with its **first**
+draw, as before, not with its neighbour.
+
+One thing changed, and it is a defect corrected rather than a behaviour altered.
+`Convergence.rankTransform` is public, and on a sample with a draw that was not a number it threw
+`NoSuchElementException: key not found` — an exception from a file whose first paragraph says it
+returns `NaN` for a sample it cannot summarise. Nothing in the library could reach it: `rhatRank`
+and `essBulk` refuse a sample that is not finite before they rank anything. A caller could. The
+choice was between ranking the `NaN` last, as the sort would, and saying that the sample has no
+ranks; the first returns sixteen plausible numbers for a sample with a hole in it, so it is the
+second. Every draw of the transform is `NaN`, which is also what `rankdata` does when asked to
+propagate.
+
+An infinite draw is not a `NaN` and is ranked where it belongs, at an end, as it was.
+
+No `var` and no `while` were needed, so the register above is unchanged.
+

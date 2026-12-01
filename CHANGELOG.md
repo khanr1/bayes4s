@@ -8,6 +8,22 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### The rank normalisation in one sort (1 December 2026)
+
+Changed
+
+- **`Convergence.rankTransform` costs a sort, not the square of the sample.** The ranks are the
+  same doubles, so `rhatRank`, `essBulk` and every summary are unchanged to the last bit. One call
+  on 2 400 draws: 44.9 ms before, 2.8 ms after; on 16 000: 3 956 ms before, 8.8 ms after. A summary
+  calls it three times per parameter.
+
+Fixed
+
+- **`Convergence.rankTransform` threw on a draw that was not a number** — `NoSuchElementException`,
+  from a file that promises `NaN`. Nothing in the library could reach it, since the statistics
+  refuse a sample that is not finite before ranking it; a caller could. Every draw of the
+  transform is now `NaN` (D-173).
+
 ### Two costs taken out of the gradient (1 December 2026)
 
 Nothing here changes a number: every value, every gradient and every draw of every chain is what it
@@ -39,9 +55,9 @@ Measured on `ar1PoissonOrdinal` with 24 delays, value and gradient, on one threa
 Added to the benchmarks: `DelayGradientBenchmark`, the triangle model delay by delay, at once and
 on a sized tape, at 12 and 24 delays.
 
-Found and recorded, not changed: the rank normalisation of the diagnostics is quadratic in the
-number of samples, and the reverse mode keeps ten digits rather than twelve where two cut points
-are a millionth apart.
+Found and recorded, not changed here: the rank normalisation of the diagnostics is quadratic in the
+number of samples (the entry above), and the reverse mode keeps ten digits rather than twelve
+where two cut points are a millionth apart.
 
 ### The stress failure, fixed at the cause (13 November 2026)
 
