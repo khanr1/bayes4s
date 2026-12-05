@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 import cats.Monad
 import cats.syntax.all.*
 
@@ -77,7 +79,9 @@ object Nuts:
       rho: IArray[Double]
   ): Boolean =
     def dot(x: IArray[Double]): Double =
-      (0 until rho.length).foldLeft(0.0)((sum, i) => sum + x(i) * rho(i))
+      @tailrec def loop(i: Int, sum: Double): Double =
+        if i < rho.length then loop(i + 1, sum + x(i) * rho(i)) else sum
+      loop(0, 0.0)
     dot(sharpEnd) > 0.0 && dot(sharpStart) > 0.0
 
   private def add(x: IArray[Double], y: IArray[Double]): IArray[Double] =
@@ -110,11 +114,11 @@ object Nuts:
   ): F[Subtree] =
     if depth == 0 then
       val (point, momentum) = Leapfrog.evolve(target, metric, from.point, from.momentum, epsilon)
-      val energy = Leapfrog.energy(metric, point, momentum)
+      val sharp = metric.velocity(momentum)
+      val energy = Leapfrog.energyWith(point, momentum, sharp)
       val error = energy - initialEnergy
       val divergent = error > settings.maxEnergyError
       val weight = initialEnergy - energy
-      val sharp = metric.velocity(momentum)
       val phase = Phase(point, momentum)
       Monad[F].pure(
         Subtree(
@@ -210,8 +214,8 @@ object Nuts:
     val metric = tuning.metric
     tuning.metric.sampleMomentum[F].flatMap { initial =>
       val start = Phase(current, initial)
-      val initialEnergy = Leapfrog.energy(metric, current, initial)
       val sharp = metric.velocity(initial)
+      val initialEnergy = Leapfrog.energyWith(current, initial, sharp)
 
       /** Everything the doubling loop carries. */
       final case class Doubling(

@@ -155,16 +155,29 @@ final case class DelayCountModel[R[_], D[_]](
       val logRate = rate.logRate(p.rate, g, data.t)
       val perMonth = (0 until data.months).map { m =>
         val logPmf = delay.logPmf(p.delay, g, data.t(m))
-        val visible = (0 to data.maxLag).filter(k => data.visible.isVisible(m, k))
+        val visible = visibleLags(m)
         if visible.isEmpty then r.const(0.0)
         else
-          val ks = IArray.from(visible.map(k => data.counts(g)(m)(k)))
           val logRates = r.vectorOf(visible.length)(i => logRate(m) + logPmf(visible(i)))
-          r.poissonLogSum(ks, logRates)
+          r.poissonLogSum(visibleCounts(g)(m), logRates)
       }
       perMonth.foldLeft(r.const(0.0))(_ + _)
     }
     perGroup.foldLeft(r.const(0.0))(_ + _)
+
+  /** Each month's visible delays, in increasing order. They are data, so they are found once here
+    * rather than in every reading of the likelihood (docs/design.md, D-174).
+    */
+  private val visibleLags: IArray[IArray[Int]] =
+    IArray.tabulate(data.months)(m =>
+      IArray.from((0 to data.maxLag).filter(k => data.visible.isVisible(m, k)))
+    )
+
+  /** The counts at those delays, group by group and month by month. */
+  private val visibleCounts: IArray[IArray[IArray[Int]]] =
+    IArray.tabulate(data.groups)(g =>
+      IArray.tabulate(data.months)(m => visibleLags(m).map(k => data.counts(g)(m)(k)))
+    )
 
   /** The rate itself, which is what a nowcast reports: `groups * months` values, group by group. */
   override def derived(p: DelayCountParams[R, D, Double]): Map[String, IArray[Double]] =

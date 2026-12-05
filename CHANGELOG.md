@@ -8,6 +8,32 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### A performance pass that moves no number: the fitting path (5 December 2026)
+
+Every value, gradient, draw and node count is the same to the last bit (D-174, D-175).
+
+Changed
+
+- **The vectorised primitives of the reverse mode no longer box.** `sum`, `logSumExp`, the
+  Poisson, normal, Bernoulli and binomial sums, `dot` and `cumulativeSum` add in the same order
+  from the same start. An AR(1) gradient: 145 µs before, 122 after.
+- **Log-factorials come from a table** of what `lgamma` returns, for every Poisson term.
+- **A leapfrog state's velocity is computed once**, for the criterion and the energy alike. A
+  NUTS chain on the eight schools: 20.0 ms before, 15.8 after on a dense metric; 12.2 ms before,
+  10.2 after on a diagonal one.
+- **A Gaussian draw is one step on the seed**, shared by the `State` interpreter and `Batch`. A
+  momentum of dimension 50: 25.3 µs before, 14.6 after.
+- **`Mcmc.row` writes each block into its place**, without the map of named values, wherever the
+  names are unique. `Mcmc.draws` on a fit of the eight schools: 2.41 ms before, 1.53 after.
+- **The triangle model finds its visible cells once**, when it is built. Its NUTS chain at one
+  group: 2.30 s before, 1.97 after.
+
+Added
+
+- `ReversePrimitivesSuite` and `RowSuite`, and bit-for-bit tests of the log-factorials, the
+  polar method, the leapfrog's arithmetic and the triangle model's likelihood written out.
+- `DiagnosticsBenchmark.drawsOfEightSchools`.
+
 ### A performance pass that moves no number: the measurements (5 December 2026)
 
 Nothing in the library changes here. The pass that follows may not move a value, a gradient, a draw

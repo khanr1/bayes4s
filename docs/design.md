@@ -197,8 +197,8 @@ argue the case in prose.
 | `modules/core/src/main/scala/bayes4s/Fft.scala` | `while` | 3 | The three nested loops of the same transform. A tail recursion over three indices would say the same thing less clearly and no faster. |
 | `modules/core/src/main/scala/bayes4s/Batch.scala` | `var` | 6 | The threaded seed and the fill index of each batch sampler. A simulation of a hundred thousand futures would otherwise allocate a `State` step per draw. `BatchSuite` asserts that each batch equals the `State` program of the same seed, element by element, so the fast path cannot drift into being a different sampler. |
 | `modules/core/src/main/scala/bayes4s/Batch.scala` | `while` | 3 | The fill loop of each batch sampler, over an array created and returned by the same function. |
-| `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `var` | 9 | The tape of one gradient: four growable arrays — node values, edge offsets, parents, partial derivatives — two write cursors, and the three index cursors of the reverse sweep. An immutable tape would allocate a structure per elementary operation, and a realistic model's gradient is hundreds of thousands of them; this is the one place in the library where that cost would decide whether a sampler is usable at all. The tape is created in `valueAndGradient` (and in the three functions that read a tape's length and nothing else: `nodeCount`, `presized` and `tapeGrew`), written only through the methods of `Tape`, read once backwards and dropped. A function sized by `presized` carries two integers and no tape (D-171). It appears in no public signature, `Rev` is opaque outside `ad`, and `LogDensityGradientSuite` asserts that sixteen gradients computed concurrently are bit for bit the sixteen computed in sequence. |
-| `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `while` | 3 | The edge-filling loop of a vectorised node and the two nested loops of the reverse sweep. The sweep walks node indices downwards and, for each, its own slice of a flat edge array; written as a fold it would allocate a map of adjoints per node, which is the allocation the flat arrays exist to avoid. |
+| `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `var` | 10 | The tape of one gradient: four growable arrays — node values, edge offsets, parents, partial derivatives — two write cursors, and the three index cursors of the reverse sweep; and the fill index of `doubles`, which computes a vectorised primitive's intermediate values into a fresh array without boxing them (D-174). An immutable tape would allocate a structure per elementary operation, and a realistic model's gradient is hundreds of thousands of them; this is the one place in the library where that cost would decide whether a sampler is usable at all. The tape is created in `valueAndGradient` (and in the three functions that read a tape's length and nothing else: `nodeCount`, `presized` and `tapeGrew`), written only through the methods of `Tape`, read once backwards and dropped. A function sized by `presized` carries two integers and no tape (D-171). It appears in no public signature, `Rev` is opaque outside `ad`, and `LogDensityGradientSuite` asserts that sixteen gradients computed concurrently are bit for bit the sixteen computed in sequence. |
+| `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `while` | 4 | The edge-filling loop of a vectorised node, the two nested loops of the reverse sweep, and the fill loop of `doubles`, over an array the primitive that asked for it creates and drops. The sweep walks node indices downwards and, for each, its own slice of a flat edge array; written as a fold it would allocate a map of adjoints per node, which is the allocation the flat arrays exist to avoid. |
 
 <!-- mutation-register:end -->
 
@@ -2588,3 +2588,70 @@ a local `@tailrec` function. A fresh array written in place and wrapped on the w
 - Overriding the vectorised primitives in `Real.double`, which would stop it inheriting the
   defaults that say what those primitives mean.
 - A cache of `logBinomialCoefficient` per cell, which would be state that outlives a call.
+
+### D-175. The fitting path: six changes kept, three tried and taken out
+
+The first of the three commits of D-174. Each change below is one of its five kinds, is compared
+in a suite with what defines it, and is kept because a benchmark that exercises it gained more
+than its error bars; where several changes share a benchmark, each was measured alone by taking it
+out again (the figures are in `docs/validation.md`).
+
+1. **The vectorised primitives of the tape** (B, O). `sum`, `logSumExp`, the Poisson, normal,
+   Bernoulli and binomial sums, `dot` and `cumulativeSum` summed with `foldLeft` over a range and
+   built their intermediate arrays with `IArray.tabulate`, and both box every double. The sums are
+   now local tail-recursive loops through an inline helper, `foldIndices`, which adds in the same
+   order from the same start; the arrays come from `doubles`, a `while` that fills a fresh array in
+   index order and is one more row of the register (D-13). `poissonLogSum` computes each
+   exponential once, for the value and for the partial, where it was the same `math.exp` of the
+   same log rate twice. `cumulativeSum` pushes the same additions in the same order into an array
+   instead of a vector, and `Tape.gradient` copies its adjoints with `Arrays.copyOf`.
+   `ReversePrimitivesSuite` compares every primitive with its formula written out — value,
+   partials, node count — on arguments that include both zeros, the infinities and `NaN`.
+2. **Log-factorials from a table** (T). `Special.lgammaPlusOne(k)` reads `lgamma(k + 1.0)` from an
+   immutable table of the 1 024 first counts, which `lgamma` itself filled, and calls `lgamma`
+   outside it. Every Poisson term used it: the tape's two sums, the defaults of `Real` (so the
+   `Double` interpreter), both laws, both log densities and both rejection samplers. The name says
+   what it returns and is not a Stan name; it is `private[bayes4s]`. A form for a count held in a
+   double serves the samplers and reads the table only for a whole number in it.
+3. **The leapfrog** (O, B, I). Every state of a trajectory needs its velocity `M⁻¹p` for the
+   criterion, and its energy computed the same velocity again: `Leapfrog.energyWith` takes the one
+   already computed, so a step costs two products with the metric instead of three. The dense
+   velocity, the kinetic term and the criterion's dot products are tail-recursive loops, and the
+   back substitution of a dense momentum keeps the entries it has found in a list instead of a map,
+   summing over them in the same increasing order. The public `velocity`, `kinetic` and `energy`
+   are unchanged; `Metric.upperSolve` became `private[bayes4s]` so that its suite can read it.
+4. **A Gaussian in one step** (O). Marsaglia's polar method was two `State` steps per attempt
+   inside `tailRecM` for the interpreter and a loop on the seed for the batch path. It is now one
+   function on the seed, `Seed.nextNormal`, which both call: the same uniforms in the same order,
+   and the same seed after it, which `RngSuite` checks over ten thousand seeds against the method
+   written out on `Rng[Rand].uniform`.
+5. **A row block by block** (I). `Mcmc.row`, which `Mcmc.draws` calls per draw and the effectful
+   sampler per iteration, built the map of named values and then looked every value up in it. It
+   now constrains each block straight into its place. The two are the same row wherever the block
+   names are unique; where they are not — a spec `validated` refuses, which a caller can still pass
+   — the map keeps only the last block of a name, and the row keeps the map, so even that case is
+   unchanged. `RowSuite` checks both, on every constraint.
+6. **The triangle model's data, indexed once** (O). Each month's visible delays and each group's
+   counts at them were found again in every reading of the likelihood; they are data, and are now
+   found when the model is built. The likelihood calls the same components in the same order, so
+   the tape is the same nodes: `DelayCountSuite` compares it with the likelihood written out cell
+   by cell, value, gradient and node count.
+
+**Tried and taken out.** Each was correct, kept the bits, and paid for nothing a benchmark could
+see:
+
+- `ParamSpec` keeping each block's transform and size, `layout` held rather than rebuilt, the
+  size of a block held, and the log of a bounded interval's width held: the eight-schools gradient
+  is 0.992 ± 0.039 µs without them and 0.983 ± 0.013 with them, and the rows did not move.
+- `Summary.flatten` block by block, as `Mcmc.row`: a summary spends its time elsewhere, and the
+  next commit is about that.
+- Three checks in `LogDensity` that build a list to ask a question of it, and `log1p` of the lag
+  computed once in the log-normal regression: no benchmark exercises them.
+
+**Not attempted.** Writing a primitive's edges without the closures of `nary`, which the plan made
+conditional on the profile showing them, and it did not single them out; the vector of pairs in
+an elementwise transform, which no profile showed.
+
+**What it leaves.** The gradients of `dogs` and of the Gaussian process did not move. The profile
+puts 59 % of the first in `Real.vectorOf` on the tape, a generic `tabulate` of boxed tape entries,
+which only the deferred refactoring of `Rev` (D-174) would change; the second was not profiled.

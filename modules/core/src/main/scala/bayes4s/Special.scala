@@ -43,6 +43,28 @@ object Special:
       val reflected = LogGamma.value(1.0 - x)
       LogPi - math.log(math.abs(sinPi(x))) - reflected
 
+  /** `lgamma(k + 1.0)`, the log of `k!`, read from a table for the counts a likelihood sees most.
+    *
+    * Every Poisson term pays for one, and a nowcast's gradient for thousands. The table holds
+    * exactly what `lgamma(k + 1.0)` returns, computed once by that function, so reading it is
+    * calling it: the same double, to the last bit (docs/design.md, D-174). Outside the table,
+    * negative counts included, it is the call itself.
+    */
+  private[bayes4s] def lgammaPlusOne(k: Int): Double =
+    if k >= 0 && k < FactorialTableSize then logFactorials(k) else lgamma(k + 1.0)
+
+  /** The same for a count held in a double, as a rejection sampler computes it. A double that is
+    * not a whole number in the table, `NaN` among them, is the call itself.
+    */
+  private[bayes4s] def lgammaPlusOne(k: Double): Double =
+    if k >= 0.0 && k < FactorialTableSize && k == math.rint(k) then logFactorials(k.toInt)
+    else lgamma(k + 1.0)
+
+  final private val FactorialTableSize = 1024
+
+  private val logFactorials: IArray[Double] =
+    IArray.tabulate(FactorialTableSize)(k => lgamma(k + 1.0))
+
   /** The derivative of `lgamma`, `NaN` at every pole: the two one-sided limits disagree there.
     *
     * Written here rather than taken from Commons Numbers, whose `Digamma` carries a relative error

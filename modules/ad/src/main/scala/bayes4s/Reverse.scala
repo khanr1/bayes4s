@@ -16,6 +16,7 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
 import scala.annotation.targetName
 import scala.reflect.ClassTag
 
@@ -130,6 +131,29 @@ object Rev:
     case sized: Sized => new Tape(x, sized.nodes, sized.edges)
     case _ => new Tape(x, 0, 0)
 
+  // --- loops without boxes ------------------------------------------------------------------
+
+  /** `step` applied to `start` and to 0, 1, ..., n - 1 in turn: `foldLeft` over the indices with an
+    * accumulator that stays a `double`. The same additions in the same order, so the same sum.
+    */
+  private inline def foldIndices(n: Int, start: Double)(
+      inline step: (Double, Int) => Double
+  ): Double =
+    @tailrec def loop(i: Int, acc: Double): Double =
+      if i < n then loop(i + 1, step(acc, i)) else acc
+    loop(0, start)
+
+  /** `f(0)`, ..., `f(n - 1)`, computed in that order into a fresh array: a `tabulate` that does not
+    * box. The array is created here and only read by the primitive that asked for it.
+    */
+  private inline def doubles(n: Int)(inline f: Int => Double): Array[Double] =
+    val out = new Array[Double](n)
+    var i = 0 // scalafix:ok DisableSyntax.var; the fill index of an array created here
+    while i < n do // scalafix:ok DisableSyntax.while; one entry per index, in order
+      out(i) = f(i)
+      i += 1
+    out
+
   // --- the tape -----------------------------------------------------------------------------
 
   /** The tape of one call: node values, and a flat edge list of (parent, partial derivative).
@@ -223,7 +247,7 @@ object Rev:
             adjoints(parents(e)) += adjoint * partials(e)
             e += 1
         node -= 1
-      IArray.tabulate(wanted)(i => adjoints(i))
+      IArray.unsafeFromArray(java.util.Arrays.copyOf(adjoints, wanted))
 
     /** Makes room for one node with `edgeCount` edges and returns its index. */
     private def reserve(edgeCount: Int): Int =
@@ -311,25 +335,30 @@ object Rev:
       )
 
     // --- one node per vectorised primitive --------------------------------------------------
+    //
+    // Each sum below runs left to right from its first term, exactly as the fold it replaced, and
+    // each array holds the numbers the tabulate it replaced held: the loops are there to keep the
+    // doubles out of boxes, and change no operation, operand or order (docs/design.md, D-174).
+    // `ReversePrimitivesSuite` checks every one against its formula, to the last bit.
 
     override def sum(xs: IArray[Rev]): Rev =
-      val total = (0 until xs.length).foldLeft(0.0)((s, i) => s + value(xs(i)))
+      val total = foldIndices(xs.length, 0.0)((s, i) => s + value(xs(i)))
       tape.nary(total, xs.length, i => xs(i), _ => 1.0)
 
     override def logSumExp(xs: IArray[Rev]): Rev =
       if xs.length == 0 then const(Double.NegativeInfinity)
       else
-        val primals = IArray.tabulate(xs.length)(i => value(xs(i)))
-        val total = LogExp.logSumExp(primals)
+        val primals = doubles(xs.length)(i => value(xs(i)))
+        val total = LogExp.logSumExp(IArray.unsafeFromArray(primals))
         if total.isInfinite then const(total)
         else tape.nary(total, xs.length, i => xs(i), i => math.exp(primals(i) - total))
 
     override def poissonSum(ks: IArray[Int], rates: IArray[Rev]): Rev =
-      val total = (0 until ks.length).foldLeft(0.0) { (s, i) =>
+      val total = foldIndices(ks.length, 0.0) { (s, i) =>
         val k = ks(i)
         val rate = value(rates(i))
         if k == 0 then s - rate
-        else s + k * math.log(rate) - rate - Special.lgamma(k + 1.0)
+        else s + k * math.log(rate) - rate - Special.lgammaPlusOne(k)
       }
       tape.nary(
         total,
@@ -339,20 +368,21 @@ object Rev:
       )
 
     override def poissonLogSum(ks: IArray[Int], logRates: IArray[Rev]): Rev =
-      val total = (0 until ks.length).foldLeft(0.0) { (s, i) =>
-        val logRate = value(logRates(i))
-        s + ks(i) * logRate - math.exp(logRate) - Special.lgamma(ks(i) + 1.0)
+      // Each rate is the exponential of its log, needed by the value and by the partial alike.
+      val rates = doubles(ks.length)(i => math.exp(value(logRates(i))))
+      val total = foldIndices(ks.length, 0.0) { (s, i) =>
+        s + ks(i) * value(logRates(i)) - rates(i) - Special.lgammaPlusOne(ks(i))
       }
-      tape.nary(total, ks.length, i => logRates(i), i => ks(i) - math.exp(value(logRates(i))))
+      tape.nary(total, ks.length, i => logRates(i), i => ks(i) - rates(i))
 
     override def normalSum(xs: IArray[Rev], mu: Rev, sigma: Rev): Rev =
       val n = xs.length
       val m = value(mu)
       val s = value(sigma)
-      val zs = IArray.tabulate(n)(i => (value(xs(i)) - m) / s)
-      val quadratic = zs.foldLeft(0.0)((acc, z) => acc + z * z)
+      val zs = doubles(n)(i => (value(xs(i)) - m) / s)
+      val quadratic = foldIndices(n, 0.0)((acc, i) => acc + zs(i) * zs(i))
       val total = -0.5 * quadratic - n * (math.log(s) + Real.HalfLog2Pi)
-      val dMu = zs.foldLeft(0.0)((acc, z) => acc + z) / s
+      val dMu = foldIndices(n, 0.0)((acc, i) => acc + zs(i)) / s
       val dSigma = quadratic / s - n / s
       tape.nary(
         total,
@@ -364,8 +394,8 @@ object Rev:
     override def normalSum(ys: IArray[Double], mus: IArray[Rev], sigma: Rev): Rev =
       val n = ys.length
       val s = value(sigma)
-      val zs = IArray.tabulate(n)(i => (ys(i) - value(mus(i))) / s)
-      val quadratic = zs.foldLeft(0.0)((acc, z) => acc + z * z)
+      val zs = doubles(n)(i => (ys(i) - value(mus(i))) / s)
+      val quadratic = foldIndices(n, 0.0)((acc, i) => acc + zs(i) * zs(i))
       val total = -0.5 * quadratic - n * (math.log(s) + Real.HalfLog2Pi)
       val dSigma = quadratic / s - n / s
       tape.nary(
@@ -378,8 +408,8 @@ object Rev:
     @targetName("normalSumVaryingScale")
     override def normalSum(ys: IArray[Double], mus: IArray[Rev], sigmas: IArray[Rev]): Rev =
       val n = ys.length
-      val zs = IArray.tabulate(n)(i => (ys(i) - value(mus(i))) / value(sigmas(i)))
-      val total = (0 until n).foldLeft(0.0) { (acc, i) =>
+      val zs = doubles(n)(i => (ys(i) - value(mus(i))) / value(sigmas(i)))
+      val total = foldIndices(n, 0.0) { (acc, i) =>
         acc - 0.5 * zs(i) * zs(i) - math.log(value(sigmas(i))) - Real.HalfLog2Pi
       }
       tape.nary(
@@ -394,14 +424,14 @@ object Rev:
       )
 
     override def bernoulliLogitSum(ks: IArray[Int], etas: IArray[Rev]): Rev =
-      val total = (0 until ks.length).foldLeft(0.0) { (s, i) =>
+      val total = foldIndices(ks.length, 0.0) { (s, i) =>
         val eta = value(etas(i))
         s + (if ks(i) == 1 then LogExp.logInvLogit(eta) else LogExp.log1mInvLogit(eta))
       }
       tape.nary(total, ks.length, i => etas(i), i => ks(i) - LogExp.invLogit(value(etas(i))))
 
     override def binomialLogitSum(ks: IArray[Int], ns: IArray[Int], etas: IArray[Rev]): Rev =
-      val total = (0 until ks.length).foldLeft(0.0) { (s, i) =>
+      val total = foldIndices(ks.length, 0.0) { (s, i) =>
         val eta = value(etas(i))
         s + ks(i) * LogExp.logInvLogit(eta) + (ns(i) - ks(i)) * LogExp.log1mInvLogit(eta) +
           Real.logBinomialCoefficient(ns(i).toDouble, ks(i).toDouble)
@@ -415,7 +445,7 @@ object Rev:
 
     override def dot(xs: IArray[Rev], ys: IArray[Rev]): Rev =
       val n = xs.length
-      val total = (0 until n).foldLeft(0.0)((s, i) => s + value(xs(i)) * value(ys(i)))
+      val total = foldIndices(n, 0.0)((s, i) => s + value(xs(i)) * value(ys(i)))
       tape.nary(
         total,
         2 * n,
@@ -423,10 +453,19 @@ object Rev:
         i => if i < n then value(ys(i)) else value(xs(i - n))
       )
 
-    /** A chain of additions rather than one node per prefix: the same numbers, linear in n. */
+    /** A chain of additions rather than one node per prefix: the same numbers, linear in n. The
+      * additions are pushed in the order of the entries, each onto the one before, into an array
+      * that is created here and only read once it is full.
+      */
     override def cumulativeSum(xs: IArray[Rev]): IArray[Rev] =
       if xs.length == 0 then IArray.empty[Rev]
       else
-        val running =
-          (1 until xs.length).foldLeft(Vector(xs(0)))((acc, i) => acc :+ plus(acc(i - 1), xs(i)))
-        IArray.from(running)
+        val running = new Array[Int](xs.length)
+        @tailrec def chain(i: Int, previous: Rev): Unit =
+          if i < xs.length then
+            val next = plus(previous, xs(i))
+            running(i) = next
+            chain(i + 1, next)
+        running(0) = xs(0)
+        chain(1, xs(0))
+        IArray.unsafeFromArray(running)

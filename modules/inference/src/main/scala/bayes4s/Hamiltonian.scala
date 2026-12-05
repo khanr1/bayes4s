@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 import cats.Monad
 import cats.syntax.all.*
 
@@ -73,13 +75,13 @@ object Metric:
       case Metric.Diagonal(inverse) => IArray.tabulate(p.length)(i => inverse(i) * p(i))
       case Metric.Dense(inverse, _) =>
         IArray.tabulate(p.length) { i =>
-          (0 until p.length).foldLeft(0.0)((sum, j) => sum + inverse(i, j) * p(j))
+          @tailrec def row(j: Int, sum: Double): Double =
+            if j < p.length then row(j + 1, sum + inverse(i, j) * p(j)) else sum
+          row(0, 0.0)
         }
 
     /** `0.5 p' M^-1 p`, Stan's `tau`. */
-    def kinetic(p: IArray[Double]): Double =
-      val v = metric.velocity(p)
-      0.5 * (0 until p.length).foldLeft(0.0)((sum, i) => sum + p(i) * v(i))
+    def kinetic(p: IArray[Double]): Double = 0.5 * Leapfrog.dot(p, metric.velocity(p))
 
     /** A momentum from `N(0, M)`.
       *
@@ -97,14 +99,21 @@ object Metric:
           case Metric.Dense(_, factor) => upperSolve(factor, z)
       }
 
-  /** Solves `L' p = z` for a lower triangular `L`, by back substitution. */
-  private def upperSolve(factor: Cholesky, z: IArray[Double]): IArray[Double] =
+  /** Solves `L' p = z` for a lower triangular `L`, by back substitution.
+    *
+    * The entries are found from the last to the first, each from the ones after it, which are
+    * kept in a list in increasing order: the sum over them runs in increasing `k`, as the
+    * definition writes it.
+    */
+  private[bayes4s] def upperSolve(factor: Cholesky, z: IArray[Double]): IArray[Double] =
     val n = factor.dimension
-    val solved = (n - 1 to 0 by -1).foldLeft(Map.empty[Int, Double]) { (known, i) =>
-      val above = (i + 1 until n).foldLeft(0.0)((sum, k) => sum + factor.matrix(k, i) * known(k))
-      known + (i -> (z(i) - above) / factor.diagonal(i))
-    }
-    IArray.tabulate(n)(solved)
+    @tailrec def above(i: Int, k: Int, known: List[Double], sum: Double): Double = known match
+      case x :: later => above(i, k + 1, later, sum + factor.matrix(k, i) * x)
+      case Nil => sum
+    @tailrec def back(i: Int, known: List[Double]): List[Double] =
+      if i < 0 then known
+      else back(i - 1, ((z(i) - above(i, i + 1, known, 0.0)) / factor.diagonal(i)) :: known)
+    IArray.from(back(n - 1, Nil))
 
 /** The step size and the metric a transition is run with. */
 final case class Tuning(stepSize: Double, metric: Metric)
@@ -165,3 +174,16 @@ private[bayes4s] object Leapfrog:
   def energy(metric: Metric, point: Point, p: IArray[Double]): Double =
     val h = point.potential + metric.kinetic(p)
     if h.isNaN then Double.PositiveInfinity else h
+
+  /** The same Hamiltonian from a velocity `M^-1 p` already computed, which every state of a
+    * trajectory has: the tree needs it for the criterion anyway (docs/design.md, D-174).
+    */
+  def energyWith(point: Point, p: IArray[Double], velocity: IArray[Double]): Double =
+    val h = point.potential + 0.5 * dot(p, velocity)
+    if h.isNaN then Double.PositiveInfinity else h
+
+  /** `x . y`, summed in increasing index from zero. */
+  def dot(x: IArray[Double], y: IArray[Double]): Double =
+    @tailrec def loop(i: Int, sum: Double): Double =
+      if i < x.length then loop(i + 1, sum + x(i) * y(i)) else sum
+    loop(0, 0.0)

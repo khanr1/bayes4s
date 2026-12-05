@@ -149,7 +149,7 @@ trait Real[A]:
       else
         minus(
           minus(times(const(k.toDouble), log(rates(i))), rates(i)),
-          const(Special.lgamma(k + 1.0))
+          const(Special.lgammaPlusOne(k))
         )
     }
     terms.foldLeft(const(0.0))(plus)
@@ -159,7 +159,7 @@ trait Real[A]:
       val k = ks(i)
       minus(
         minus(times(const(k.toDouble), logRates(i)), exp(logRates(i))),
-        const(Special.lgamma(k + 1.0))
+        const(Special.lgammaPlusOne(k))
       )
     }
     terms.foldLeft(const(0.0))(plus)

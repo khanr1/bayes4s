@@ -16,7 +16,6 @@
 
 package bayes4s
 
-import cats.Monad
 import cats.data.State
 
 /** A pure, deterministic program that consumes randomness. */
@@ -71,17 +70,7 @@ object Rng:
 
     /** Marsaglia's polar method. The second variate it produces is discarded, which costs draws
       * and buys something worth more: one deterministic sequence of uniforms, identical in every
-      * interpreter and in the batch path, with no state carried between calls.
+      * interpreter and in the batch path, with no state carried between calls. The method is
+      * `Seed.nextNormal`, which the batch path calls too.
       */
-    def normal: Rand[Double] =
-      Monad[Rand].tailRecM(()) { _ =>
-        for
-          first <- uniform
-          second <- uniform
-        yield
-          val u = 2.0 * first - 1.0
-          val v = 2.0 * second - 1.0
-          val s = u * u + v * v
-          if s >= 1.0 || s == 0.0 then Left(())
-          else Right(u * math.sqrt(-2.0 * math.log(s) / s))
-      }
+    def normal: Rand[Double] = State(s => s.nextNormal)

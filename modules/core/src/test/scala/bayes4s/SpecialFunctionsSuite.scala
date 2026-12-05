@@ -139,3 +139,24 @@ object SpecialFunctionsSuite extends SimpleIOSuite with Approx:
         }
     lgammaPoles.and(digammaPoles)
   }
+
+  /** The table of log-factorials is a cache of `lgamma` and nothing else: the same doubles, inside
+    * the table and on both sides of it (docs/design.md, D-174).
+    */
+  pureTest("lgammaPlusOne(k) is lgamma(k + 1) to the last bit, in its table and outside it") {
+    val wrong = (-3 to 1100).toList.filterNot { k =>
+      java.lang.Double.doubleToRawLongBits(Special.lgammaPlusOne(k)) ==
+        java.lang.Double.doubleToRawLongBits(Special.lgamma(k + 1.0))
+    }
+    // A count held in a double: every whole number in the same range, and the doubles that are not
+    // one — halves, the neighbours of whole numbers, the infinities, NaN.
+    val inDoubles = (-3 to 1100).toList.map(_.toDouble) ++ (-3 to 1100).toList.map(_ + 0.5) ++
+      List(1023.0, 1024.0, Math.nextUp(5.0), Math.nextDown(5.0), -0.0, 1e300) ++
+      List(Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    val wrongInDoubles = inDoubles.filterNot { k =>
+      java.lang.Double.doubleToRawLongBits(Special.lgammaPlusOne(k)) ==
+        java.lang.Double.doubleToRawLongBits(Special.lgamma(k + 1.0))
+    }
+    check(wrong.isEmpty, s"lgammaPlusOne differs from lgamma(k + 1) at $wrong")
+      .and(check(wrongInDoubles.isEmpty, s"and on doubles at $wrongInDoubles"))
+  }

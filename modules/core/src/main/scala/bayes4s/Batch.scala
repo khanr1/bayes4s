@@ -104,7 +104,7 @@ object Batch:
       var state = seed // scalafix:ok DisableSyntax.var; the threaded seed, local to this call
       var i = 0 // scalafix:ok DisableSyntax.var; the index being filled
       while i < n do // scalafix:ok DisableSyntax.while; one normal per slot
-        val (next, z) = drawNormal(state)
+        val (next, z) = state.nextNormal
         out(i) = z
         state = next
         i = i + 1
@@ -139,16 +139,6 @@ object Batch:
 
   // --- the same algorithms as `Sampling`, over a threaded seed -------------------------------
 
-  @tailrec
-  private def drawNormal(seed: Seed): (Seed, Double) =
-    val (afterFirst, first) = seed.nextUniform
-    val (afterSecond, second) = afterFirst.nextUniform
-    val u = 2.0 * first - 1.0
-    val v = 2.0 * second - 1.0
-    val s = u * u + v * v
-    if s >= 1.0 || s == 0.0 then drawNormal(afterSecond)
-    else (afterSecond, u * math.sqrt(-2.0 * math.log(s) / s))
-
   private def drawPoisson(seed: Seed, mean: Double): (Seed, Int) =
     if mean.isNaN || mean < 0.0 then (seed, -1)
     else if mean == 0.0 then (seed, 0)
@@ -180,7 +170,7 @@ object Batch:
         else if k < 0.0 || (us < 0.013 && second > us) then attempt(afterSecond)
         else
           val accepted = math.log(second * inverseAlpha / (a / (us * us) + b)) <=
-            k * logMean - mean - Special.lgamma(k + 1.0)
+            k * logMean - mean - Special.lgammaPlusOne(k)
           if accepted then (afterSecond, k.toInt) else attempt(afterSecond)
       attempt(seed)
 

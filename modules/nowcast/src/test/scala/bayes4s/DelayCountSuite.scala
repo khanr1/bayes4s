@@ -184,6 +184,64 @@ object DelayCountSuite extends SimpleIOSuite with Approx with MonteCarlo:
       )
   }
 
+  /** The target as the model wrote it before its data was indexed once (docs/design.md, D-174): the
+    * visible delays found and the counts gathered month by month, inside every reading. The tape
+    * of the model has to be this tape — the same nodes in the same order — and not merely the same
+    * answer.
+    */
+  private def writtenOut(
+      large: DelayCountModel[Ar1TrendParams, OrderedLogitDriftParams]
+  ): DiffFn = new DiffFn:
+    def apply[A: Real](u: IArray[A]): A =
+      val r = Real[A]
+      val (p, jacobian) = large.params.read(u)
+      val cells = large.data
+      val prior = large.logPrior(p)
+      val perGroup = (0 until cells.groups).map { g =>
+        val logRate = large.rate.logRate(p.rate, g, cells.t)
+        val perMonth = (0 until cells.months).map { m =>
+          val logPmf = large.delay.logPmf(p.delay, g, cells.t(m))
+          val visible = (0 to cells.maxLag).filter(k => cells.visible.isVisible(m, k))
+          if visible.isEmpty then r.const(0.0)
+          else
+            val ks = IArray.from(visible.map(k => cells.counts(g)(m)(k)))
+            r.poissonLogSum(
+              ks,
+              r.vectorOf(visible.length)(i => r.plus(logRate(m), logPmf(visible(i))))
+            )
+        }
+        perMonth.foldLeft(r.const(0.0))(r.plus)
+      }
+      r.plus(r.plus(prior, perGroup.foldLeft(r.const(0.0))(r.plus)), jacobian)
+
+  pureTest(
+    "the target is the likelihood written out cell by cell: the same tape, to the last bit"
+  ) {
+    def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    val models = List(
+      ("small", model),
+      ("one group", DelayCountFixtures.model(groups = 1)),
+      ("three groups", DelayCountFixtures.model(groups = 3))
+    )
+    forEach(models) { (label, m) =>
+      val target = Model.target(m)
+      val reference = writtenOut(m)
+      val point = DelayCountFixtures.at(m.params.unconstrainedSize)
+      forEach(List(point, point.map(_ * -1.7), point.map(_ + 0.4))) { q =>
+        val got = Reverse.valueAndGradient(target, q)
+        val expected = Reverse.valueAndGradient(reference, q)
+        expect
+          .same(
+            (expected.value :: expected.gradient.toList).map(bits),
+            (got.value :: got.gradient.toList).map(bits)
+          )
+          .and(expect.same(Reverse.nodeCount(reference, q), Reverse.nodeCount(target, q)))
+          .and(expect.same(bits(Reverse.value(reference, q)), bits(Reverse.value(target, q))))
+          .and(check(got.value.isFinite, s"$label: the target is ${got.value}"))
+      }
+    }
+  }
+
   pureTest("the derived rate is the rate the component computed") {
     val lambda = model.derived(point)("lambda")
     val logRate = Ar1Trend().logRate[Double](point.rate, 0, t)

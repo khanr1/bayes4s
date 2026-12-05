@@ -25,7 +25,7 @@ final case class Poisson private (rate: Double) extends DiscreteLaw:
   def logMass(k: Int): Double =
     if k < 0 then Double.NegativeInfinity
     else if rate == 0.0 then if k == 0 then 0.0 else Double.NegativeInfinity
-    else k * math.log(rate) - rate - Special.lgamma(k + 1.0)
+    else k * math.log(rate) - rate - Special.lgammaPlusOne(k)
   def mean: Double = rate
   def variance: Double = rate
   def sample[F[_]: Monad: Rng]: F[Int] = Sampling.poisson[F](rate)
@@ -43,7 +43,7 @@ object Poisson:
 final case class PoissonLog private (logRate: Double) extends DiscreteLaw:
   def logMass(k: Int): Double =
     if k < 0 then Double.NegativeInfinity
-    else k * logRate - math.exp(logRate) - Special.lgamma(k + 1.0)
+    else k * logRate - math.exp(logRate) - Special.lgammaPlusOne(k)
   def mean: Double = math.exp(logRate)
   def variance: Double = math.exp(logRate)
   def sample[F[_]: Monad: Rng]: F[Int] = Sampling.poisson[F](math.exp(logRate))

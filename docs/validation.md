@@ -3100,3 +3100,144 @@ folds of the vectorised primitives, which the next commit removes, and the gener
 `Real` on the tape, which only a refactoring of `Rev` would remove. That refactoring touches an
 agreed design and is deferred (D-174); the next commit's figures say how much of the quarter was
 the first.
+
+## After phase 13 — the fitting path, with no number moved
+
+The first of the three commits of the pass (D-174, D-175): what a gradient, a leapfrog step and a
+draw cost. Six changes are kept; three were tried, kept every bit, and were taken out because no
+benchmark could see them.
+
+### What is asserted
+
+Each change is compared with what defines it — its formula written out in the suite, or the public
+function it stands for — bit for bit, on arguments that include both zeros, the infinities and
+`NaN` wherever the function accepts them:
+
+| Check | Against | Result |
+|---|---|---|
+| the eleven vectorised primitives of the tape, value, partials and node count, arguments as tape inputs | each formula written out in `ReversePrimitivesSuite`, summed left to right from zero | green |
+| `lgammaPlusOne` at every count from −3 to 1 100, and at halves, neighbours of whole numbers, both zeros, 1e300, the infinities and `NaN` held in a double | `lgamma(k + 1.0)` | green |
+| a Gaussian draw, over ten thousand seeds: the value and the seed after it | Marsaglia's polar method written out on `Rng[Rand].uniform` with `tailRecM` | green |
+| the velocity and the kinetic term, on random dense and diagonal metrics up to dimension 7 | the sums written out, left to right | green |
+| the energy from a velocity already computed | `Leapfrog.energy`, on log densities that include `NaN` | green |
+| a dense momentum's back substitution | the substitution written out with its map, summed in increasing `k` | green |
+| a row of a model carrying every constraint there is | the public `Model.values`, read through the layout | green |
+| a row of a spec whose two blocks share a name | the same, where the last block wins — and the row written out by hand | green |
+| the triangle model's target at one and three groups: value, gradient, node count | the likelihood written out cell by cell | green |
+| Stan's tree of `NutsTreeSuite`, `BatchSuite`'s element-by-element equality with `Sampling` | unchanged | green |
+
+### Nothing moved
+
+The harness of the previous section, 10 059 lines and about 145 000 numbers, on this commit: the
+same file as on the copy of `feb596d`. It was run again after each change was taken out.
+
+### What it buys
+
+The same JMH settings as the baseline, measured on the same day. The "before" column is the
+baseline above; `drawsOfEightSchools`, added by this commit to time `Mcmc.draws`, was measured on
+the copy of `feb596d`. "Within the errors" marks a change smaller than the two error bars together.
+
+| Benchmark | Before | After | Change | Allocated per operation |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnce` | 113 ± 1 µs | 96.1 ± 2.4 µs | -15 % | 508 kB → 451 kB |
+| `DelayGradientBenchmark.twelveAtOnceSized` | 101 ± 3 µs | 87.6 ± 1.5 µs | -13 % | 305 kB → 248 kB |
+| `DelayGradientBenchmark.twelveDelayByDelay` | 143 ± 1 µs | 115 ± 2 µs | -20 % | 683 kB → 468 kB |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 132 ± 3 µs | 107 ± 0 µs | -19 % | 480 kB → 265 kB |
+| `DelayGradientBenchmark.twentyFourAtOnce` | 253 ± 1 µs | 183 ± 11 µs | -28 % | 1.1 MB → 957 kB |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 238 ± 6 µs | 166 ± 7 µs | -30 % | 599 kB → 475 kB |
+| `DelayGradientBenchmark.twentyFourDelayByDelay` | 340 ± 2 µs | 249 ± 4 µs | -27 % | 1.9 MB → 999 kB |
+| `DiagnosticsBenchmark.drawsOfEightSchools` | 2.41 ± 0.03 ms | 1.53 ± 0.66 ms | -37 % | 20.7 MB → 13.6 MB |
+| `GradientBenchmark.ar1Gradient` | 145 ± 2 µs | 122 ± 6 µs | -16 % | 679 kB → 463 kB |
+| `GradientBenchmark.ar1Value` | 50.1 ± 0.8 µs | 45.5 ± 2.9 µs | -9 % | 63.6 kB → 63.6 kB |
+| `GradientBenchmark.varyingGradient` | 95.1 ± 93.3 µs | 43.7 ± 0.9 µs | -54 % (within the errors) | 969 kB → 484 kB |
+| `GradientBenchmark.varyingGradientSmall` | 2.61 ± 0.50 µs | 1.20 ± 0.05 µs | -54 % | 18.6 kB → 8.9 kB |
+| `GradientBenchmark.varyingGradientWithWrittenOutSlope` | 448 ± 39 µs | 410 ± 9 µs | -9 % (within the errors) | 4.1 MB → 3.6 MB |
+| `GradientBenchmark.varyingValue` | 84.2 ± 2.2 µs | 84.0 ± 1.2 µs | -0 % (within the errors) | 611 kB → 611 kB |
+| `ModelGradientBenchmark.countsFourGroups` | 685 ± 62 µs | 573 ± 3 µs | -16 % | 1.9 MB → 1.6 MB |
+| `ModelGradientBenchmark.countsOneGroup` | 169 ± 5 µs | 150 ± 5 µs | -12 % | 482 kB → 423 kB |
+| `ModelGradientBenchmark.countsOneGroupValue` | 88.3 ± 3.5 µs | 78.7 ± 0.7 µs | -11 % | 356 kB → 341 kB |
+| `ModelGradientBenchmark.dogsGradient` | 75.5 ± 8.0 µs | 78.0 ± 2.3 µs | +3 % (within the errors) | 274 kB → 255 kB |
+| `ModelGradientBenchmark.eightSchools` | 1.17 ± 0.04 µs | 0.992 ± 0.013 µs | -15 % | 6.6 kB → 5.1 kB |
+| `ModelGradientBenchmark.gaussianProcessGradient` | 23.7 ± 2.1 µs | 23.0 ± 0.3 µs | -3 % (within the errors) | 106 kB → 101 kB |
+| `NutsBenchmark.countsOneGroup` | 2 301 ± 106 ms | 1 970 ± 15 ms | -14 % | 7.0 GB → 6.0 GB |
+| `NutsBenchmark.eightSchoolsDense` | 20.0 ± 0.5 ms | 15.8 ± 0.1 ms | -21 % | 169 MB → 85.9 MB |
+| `NutsBenchmark.eightSchoolsDiagonal` | 12.2 ± 0.7 ms | 10.2 ± 0.0 ms | -16 % | 80.2 MB → 58.6 MB |
+| `NutsBenchmark.momentumOf50` | 25.3 ± 0.6 µs | 14.6 ± 0.2 µs | -42 % | 168 kB → 85.6 kB |
+
+The triangle model's NUTS chain is 14 % faster and allocates a gigabyte less; the eight schools are
+16 % faster on a diagonal metric and 21 % on a dense one, where the leapfrog's third product with
+the metric was the larger cost. `varyingGradient` is the bimodal benchmark of the earlier section
+and is not read as evidence; its after-figure is the lower of its two modes. `dogs`, the Gaussian
+process and `varyingValue`, which runs on doubles and not on the tape, did not move (D-175).
+
+### Each change, alone
+
+Where two changes share a benchmark, each was measured by taking it out of the commit again,
+everything else in place:
+
+| Change | Benchmark | Without it | With it |
+|---|---|---|---|
+| the vectorised primitives | `ar1Gradient`, `varyingGradientSmall` | the baseline: no other change touches them | −16 %, −54 % |
+| the log-factorial table | `countsFourGroups` | 621 ± 3 µs | 573 ± 3 µs |
+| | `countsOneGroupValue` | 84.6 ± 0.3 µs | 78.7 ± 0.7 µs |
+| the velocity once per state | `NutsBenchmark.eightSchoolsDense` | 18.26 ± 0.10 ms | 14.82 ± 0.43 ms |
+| | `NutsBenchmark.eightSchoolsDiagonal` | 10.26 ± 0.19 ms | 9.93 ± 0.13 ms |
+| a Gaussian in one step | `momentumOf50` | the baseline: nothing else draws a momentum | −42 % |
+| a row block by block | `drawsOfEightSchools` | the baseline: `Mcmc.draws` is rows and nothing else this commit kept | −37 % |
+| the triangle model's data indexed once | `countsOneGroupValue` | 85.2 ± 0.7 µs | 75.3 ± 0.5 µs |
+| | `countsOneGroup` | 150.4 ± 3.8 µs | 147.5 ± 2.7 µs, within the errors |
+
+### The quarter spent boxing
+
+The previous section left open how much of the triangle gradient's boxing was the folds of the
+vectorised primitives. `-prof jfr` again, with the same settings, on this commit: `boxToDouble` 24 %
+and `boxToInteger` 7 % of the samples, against 21 % and 10 % before. The folds no longer box, so
+what remains comes from the other source that section named, the generic interface of `Real` on
+the tape, which only the refactoring of `Rev` that D-174 defers would remove. The gradient is 12 %
+faster and allocates 12 % less, and the share did not fall: the folds were the smaller part.
+
+### Tried and taken out
+
+| Change | Benchmark | Without it | With it |
+|---|---|---|---|
+| `ParamSpec` keeping each block's transform, size and layout; a bounded interval's log width held | `ModelGradientBenchmark.eightSchools` | 0.992 ± 0.039 µs | 0.983 ± 0.013 µs |
+| | `drawsOfEightSchools` | 1.349 ± 0.021 ms | 1.349 ± 0.146 ms |
+| `Summary.flatten` block by block | `summaryOfEightSchools` | 171 ± 2 ms (the baseline) | 169 ± 8 ms, with every change of this commit |
+| three checks in `LogDensity` without a list; `log1p` of the lag held in the log-normal regression | none exercises them | | |
+
+### Mutations (6.6)
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `foldIndices` | every sum started at its second term | every primitive's formula, the dual-number oracle, the three interpreters, the sized function, finite differences |
+| `doubles` | the last entry of every array left at zero | the formulas of `logSumExp`, the three normal sums and `poissonLogSum`; the oracle, the interpreters, the sized function |
+| `sum` | summed from the right | `sum`, left to right |
+| the normal sum | the derivative in the mean divided term by term instead of once | the normal sum with one location and one scale |
+| `poissonLogSum` | each partial given its neighbour's rate | its formula; the sized function |
+| `cumulativeSum` | the chain started from twice the first entry | its formula; the sized function |
+| `lgammaPlusOne` | the table holding `lgamma(k)`, one count off | `lgamma(k + 1)` to the last bit |
+| `lgammaPlusOne` on a double | a count that is not whole read from the table | the same, at the halves |
+| `Seed.nextNormal` | the second variate returned instead of the first | the polar method on the uniforms — and nothing else: `v` is as Gaussian as `u`, and `BatchSuite` compares two paths that share the function |
+| `energyWith` | the kinetic term from the velocity alone | the energy from a velocity already known |
+| `kinetic` | the momentum read as its own velocity | the sums written out, the energy, a momentum's covariance, a metric as a change of variables |
+| the dense velocity | each row summed from its second entry | the sums written out, a dense metric against the diagonal it contains, a momentum's covariance |
+| `upperSolve` | the sum above the diagonal taken in decreasing `k` | the back substitution written out |
+| `buildTree` | the velocity of the momentum before the step | Stan's tree at depth 3 on `gauss3D` |
+| the transition | the starting energy with the momentum as its velocity | none of the three suites aimed at the step, because a unit metric cannot tell them apart; in the whole module, ten: the posteriors of the three conjugate cases and of the eight schools, both adapted metrics, the step size, the five-dimensional Gaussian, the prior-median start, the funnel |
+| the criterion | its dot product started at its second term | the two cases Stan asserts, and the case that needs both ends |
+| `Mcmc.row` | the blocks written in reverse | the row read through the layout |
+| `Model.namesAreUnique` | every layout taken as unique | the spec whose names repeat |
+| the triangle model | the longest visible delay dropped | the likelihood by hand, and written out cell by cell |
+| the triangle model | the counts read one delay early | the same two |
+
+The `nextNormal` row is the reason the polar method is written out in `RngSuite`: a test of the
+draws' distribution cannot see which of the two variates is returned, and the batch path cannot
+disagree with a function it shares.
+
+### Still green
+
+
+`sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test` under fatal warnings: 628 of 628.
+The slow suites — SBC and posteriordb, which run chains through every changed line of the step:
+37 of 37. `docs/mdoc` and `doc` compile; the register, private-term, manual, Scaladoc,
+terminology, Stan-name and provenance scripts pass.

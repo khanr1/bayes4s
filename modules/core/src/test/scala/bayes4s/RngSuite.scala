@@ -232,3 +232,32 @@ object RngSuite extends SimpleIOSuite with Approx with MonteCarlo:
     val limit = 4.0 / math.sqrt(count)
     check(math.abs(r) <= limit, s"the sample correlation was $r against the limit $limit")
   }
+
+  /** The polar method as Marsaglia wrote it, on `Rng`'s own uniforms: two uniforms, a point in the
+    * square, kept if it falls inside the circle. The `State` interpreter draws its Gaussian in one
+    * step over the seed (docs/design.md, D-174); this is what that step has to be, uniform for
+    * uniform.
+    */
+  private val polar: Rand[Double] =
+    Monad[Rand].tailRecM(()) { _ =>
+      for
+        first <- Rng[Rand].uniform
+        second <- Rng[Rand].uniform
+      yield
+        val u = 2.0 * first - 1.0
+        val v = 2.0 * second - 1.0
+        val s = u * u + v * v
+        if s >= 1.0 || s == 0.0 then Left(())
+        else Right(u * math.sqrt(-2.0 * math.log(s) / s))
+    }
+
+  pureTest("a Gaussian is the polar method on the uniforms: the value and the seed after it") {
+    val wrong = (0 until 10_000).toList.filterNot { k =>
+      val start = seed.fold(k.toLong)
+      val (afterGot, got) = Rng[Rand].normal.run(start).value
+      val (afterExpected, expected) = polar.run(start).value
+      afterGot.toLong == afterExpected.toLong &&
+      java.lang.Double.doubleToRawLongBits(got) == java.lang.Double.doubleToRawLongBits(expected)
+    }
+    check(wrong.isEmpty, s"${wrong.length} seeds differ, the first ${wrong.take(5)}")
+  }

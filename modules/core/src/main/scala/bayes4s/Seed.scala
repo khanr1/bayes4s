@@ -87,7 +87,26 @@ object Seed:
       val (advanced, bits) = s.next
       (advanced, ((bits >>> 11) + 0.5) * TwoPowMinus53)
 
+    /** The next state and a standard normal, by Marsaglia's polar method on [[nextUniform]].
+      *
+      * Two uniforms make a point in the square, kept if it falls inside the unit circle and drawn
+      * again if not; the second variate is discarded. This is the `State` interpreter's normal and
+      * the batch path's, one function for both, so that they cannot disagree; written on the seed,
+      * it costs no monadic step per uniform (docs/design.md, D-174).
+      */
+    private[bayes4s] def nextNormal: (Seed, Double) = polar(s)
+
   private val TwoPowMinus53: Double = 1.0 / 9007199254740992.0
+
+  @scala.annotation.tailrec
+  private def polar(seed: Seed): (Seed, Double) =
+    val (afterFirst, first) = seed.nextUniform
+    val (afterSecond, second) = afterFirst.nextUniform
+    val u = 2.0 * first - 1.0
+    val v = 2.0 * second - 1.0
+    val r = u * u + v * v
+    if r >= 1.0 || r == 0.0 then polar(afterSecond)
+    else (afterSecond, u * math.sqrt(-2.0 * math.log(r) / r))
 
   /** The finaliser of SplitMix64: two xor-shift-multiply rounds and a last shift. */
   private def mix64(z0: Long): Long =

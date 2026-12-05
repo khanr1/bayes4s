@@ -170,7 +170,7 @@ object Sampling:
         else if k < 0.0 || (us < 0.013 && second > us) then Left(())
         else
           val accepted = math.log(second * inverseAlpha / (a / (us * us) + b)) <=
-            k * logMean - mean - Special.lgamma(k + 1.0)
+            k * logMean - mean - Special.lgammaPlusOne(k)
           if accepted then Right(k.toInt) else Left(())
     }
 

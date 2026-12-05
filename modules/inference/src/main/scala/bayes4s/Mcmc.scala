@@ -478,14 +478,26 @@ object Mcmc:
     * that knows how a point becomes a row.
     */
   def row[T[_]](model: Model[T], q: IArray[Double]): IArray[Double] =
-    val values = Model.values(model, q)
-    IArray.from(
-      model.params.layout.flatMap(block =>
-        (0 until block.size).map(i =>
-          values.get(block.name).map(column => column(i)).getOrElse(Double.NaN)
+    val layout = model.params.layout
+    if Model.namesAreUnique(layout) then
+      // Each block's values straight into their place in the row: what the map below gives when no
+      // two blocks share a name, without a map or a lookup per value (docs/design.md, D-174). The
+      // row is created here and only read once it is full.
+      val out = new Array[Double](layout.map(_.size).sum)
+      layout.zip(Model.constrainedBlocks(layout, q)).foldLeft(0) { case (at, (block, values)) =>
+        values.copyToArray(out, at, block.size)
+        at + block.size
+      }
+      IArray.unsafeFromArray(out)
+    else
+      val values = Model.values(model, q)
+      IArray.from(
+        layout.flatMap(block =>
+          (0 until block.size).map(i =>
+            values.get(block.name).map(column => column(i)).getOrElse(Double.NaN)
+          )
         )
       )
-    )
 
   def runNuts[T[_]](
       model: Model[T],

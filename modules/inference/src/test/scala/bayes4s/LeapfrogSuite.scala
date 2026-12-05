@@ -247,3 +247,87 @@ object LeapfrogSuite extends SimpleIOSuite with Checkers with Approx:
           )
         }
   }
+
+  // --- the arithmetic of a step, to the last bit (docs/design.md, D-174) -------------------------
+
+  private def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+
+  private def describe(metric: Metric): String = metric match
+    case Metric.Diagonal(inverse) => s"diagonal [${inverse.mkString(", ")}]"
+    case Metric.Dense(inverse, _) =>
+      s"dense ${(0 until inverse.rows).map(i => (0 until inverse.rows).map(inverse(i, _)).mkString("[", ", ", "]")).mkString("[", ", ", "]")}"
+
+  given cats.Show[(Metric, IArray[Double], Double)] =
+    cats.Show.show((m, p, v) => s"${describe(m)}, p = [${p.mkString(", ")}], log density $v")
+
+  given cats.Show[(Metric, List[Double])] =
+    cats.Show.show((m, z) => s"${describe(m)}, z = $z")
+
+  /** A random positive definite metric of dimension `n`, `A A' + I / 2`, and a momentum. */
+  private val denseCase: Gen[(Metric, IArray[Double], Double)] =
+    for
+      n <- Gen.choose(1, 7)
+      entries <- Gen.listOfN(n * n, Gen.choose(-1.0, 1.0))
+      p <- Gen.listOfN(n, Gen.choose(-3.0, 3.0))
+      logDensity <- Gen.frequency(9 -> Gen.choose(-50.0, 5.0), 1 -> Gen.const(Double.NaN))
+    yield
+      val a = IArray.tabulate(n)(i => IArray.tabulate(n)(j => entries(i * n + j)))
+      val s = IArray.tabulate(n)(i =>
+        IArray.tabulate(n)(j =>
+          (0 until n).foldLeft(if i == j then 0.5 else 0.0)((acc, k) => acc + a(i)(k) * a(j)(k))
+        )
+      )
+      val metric = Matrix.ofRows(s).flatMap(Metric.dense).toOption.get
+      (metric, IArray.from(p), logDensity)
+
+  private val diagonalCase: Gen[(Metric, IArray[Double], Double)] =
+    for
+      n <- Gen.choose(1, 7)
+      inverse <- Gen.listOfN(n, Gen.choose(0.01, 20.0))
+      p <- Gen.listOfN(n, Gen.choose(-3.0, 3.0))
+      logDensity <- Gen.frequency(9 -> Gen.choose(-50.0, 5.0), 1 -> Gen.const(Double.NaN))
+    yield (Metric.Diagonal(IArray.from(inverse)), IArray.from(p), logDensity)
+
+  test("the velocity and the kinetic term are the sums written out, left to right") {
+    forall(Gen.oneOf(denseCase, diagonalCase)) { (metric, p, _) =>
+      val n = p.length
+      val velocity = metric match
+        case Metric.Diagonal(inverse) => IArray.tabulate(n)(i => inverse(i) * p(i))
+        case Metric.Dense(inverse, _) =>
+          IArray.tabulate(n)(i => (0 until n).foldLeft(0.0)((s, j) => s + inverse(i, j) * p(j)))
+      val kinetic = 0.5 * (0 until n).foldLeft(0.0)((s, i) => s + p(i) * velocity(i))
+      expect
+        .same(velocity.toList.map(bits), metric.velocity(p).toList.map(bits))
+        .and(expect.same(bits(kinetic), bits(metric.kinetic(p))))
+    }
+  }
+
+  test("the energy from a velocity already known is the energy") {
+    forall(Gen.oneOf(denseCase, diagonalCase)) { (metric, p, logDensity) =>
+      val point = Point(IArray.fill(p.length)(0.1), logDensity, IArray.fill(p.length)(0.0))
+      val known = Leapfrog.energyWith(point, p, metric.velocity(p))
+      expect.same(bits(Leapfrog.energy(metric, point, p)), bits(known))
+    }
+  }
+
+  test("a dense momentum solves L' p = z by back substitution, summed in increasing k") {
+    forall(
+      denseCase.flatMap((metric, p, _) =>
+        Gen.listOfN(p.length, Gen.choose(-4.0, 4.0)).map((metric, _))
+      )
+    ) { (metric, zs) =>
+      metric match
+        case Metric.Diagonal(_) => success
+        case Metric.Dense(_, factor) =>
+          val z = IArray.from(zs)
+          val n = factor.dimension
+          val expected = (n - 1 to 0 by -1).foldLeft(Map.empty[Int, Double]) { (known, i) =>
+            val above = (i + 1 until n).foldLeft(0.0)((s, k) => s + factor.matrix(k, i) * known(k))
+            known + (i -> (z(i) - above) / factor.diagonal(i))
+          }
+          expect.same(
+            (0 until n).toList.map(i => bits(expected(i))),
+            Metric.upperSolve(factor, z).toList.map(bits)
+          )
+    }
+  }

@@ -73,6 +73,10 @@ class DiagnosticsBenchmark:
   @Benchmark
   def summaryOfEightSchools: List[Summary] = Summary.of(schools, fit)
 
+  /** The four thousand draws of the fit as rows of named values: what a CSV file is written from. */
+  @Benchmark
+  def drawsOfEightSchools: Either[BayesError, Draws] = Mcmc.draws(schools, fit)
+
   @Benchmark
   def powerScalingOfEightSchools: List[Sensitivity] = PowerScaling.analyse(schools, fit)
 

@@ -424,12 +424,12 @@ object LogMass:
       // it is a large number whose product with zero is zero, and at a rate of zero its
       // derivative would be an infinity times zero. Not forming it gives the exact gradient, -1.
       -rate
-    else k.toDouble.timesLifted(log(rate)) - rate - Special.lgamma(k + 1.0)
+    else k.toDouble.timesLifted(log(rate)) - rate - Special.lgammaPlusOne(k)
 
   def poissonLog[A: Real](k: Int, logRate: A): A =
     if !Domain.finite(logRate) then Domain.nan
     else if k < 0 then Domain.negativeInfinite
-    else k.toDouble.timesLifted(logRate) - exp(logRate) - Special.lgamma(k + 1.0)
+    else k.toDouble.timesLifted(logRate) - exp(logRate) - Special.lgammaPlusOne(k)
 
   /** Poisson with an excess of zeros: the package's `dzipois(x, p, lambda)`.
     *

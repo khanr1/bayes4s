@@ -16,6 +16,7 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
 import scala.annotation.unused
 
 import cats.Monad
@@ -180,6 +181,33 @@ object Model:
         (collected + (block.name -> constrained), from + size)
       }
       ._1
+
+  /** The constrained values of each block, in the order of the layout: what [[values]] holds, read
+    * by the same transforms from the same slices of `q`, without the map. A row of named values is
+    * these, one block after another, wherever the block names are unique — and where they are not,
+    * the map keeps only the last block of a name, so its callers keep the map for that case
+    * (docs/design.md, D-174).
+    */
+  private[bayes4s] def constrainedBlocks(
+      layout: List[Block],
+      q: IArray[Double]
+  ): List[IArray[Double]] =
+    layout
+      .foldLeft((List.empty[IArray[Double]], 0)) { case ((collected, from), block) =>
+        val size = block.unconstrainedSize
+        val (constrained, _) =
+          Transform.of(block.constraint).constrain[Double](IArray.tabulate(size)(i => q(from + i)))
+        (constrained :: collected, from + size)
+      }
+      ._1
+      .reverse
+
+  /** Whether no two blocks share a name: the case where a row needs no map. */
+  private[bayes4s] def namesAreUnique(layout: List[Block]): Boolean =
+    @tailrec def unique(rest: List[Block]): Boolean = rest match
+      case first :: later => !later.exists(_.name == first.name) && unique(later)
+      case Nil => true
+    unique(layout)
 
   /** The unconstrained point that a set of named constrained values came from.
     *
