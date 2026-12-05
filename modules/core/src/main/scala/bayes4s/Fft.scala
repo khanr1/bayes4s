@@ -31,9 +31,11 @@ final case class Spectrum(re: IArray[Double], im: IArray[Double])
   * arrays per stage and per block, which for the thousand-draw autocovariance of the diagnostics
   * means tens of thousands of allocations where two suffice. The arrays are created here, written
   * here, wrapped as `IArray` and returned; no caller can reach them while they are mutable and no
-  * two calls share anything. The twiddle factors are recomputed per butterfly rather than carried
-  * by a recurrence: a recurrence drifts by a few ulps per stage, and the diagnostics compare
-  * against Stan at 1e-10.
+  * two calls share anything. The twiddle factors are computed afresh for each stage, from the same
+  * angle each butterfly would use, rather than carried by a recurrence: a recurrence drifts by a
+  * few ulps per stage, and the diagnostics compare against Stan at 1e-10. Once per stage rather
+  * than once per butterfly is `n - 1` cosines and sines instead of `(n / 2) log2 n`, and the same
+  * numbers (docs/design.md, D-174).
   */
 object Fft:
 
@@ -67,17 +69,22 @@ object Fft:
       var size = 2 // scalafix:ok DisableSyntax.var; stage width, local to this call
       while size <= n do // scalafix:ok DisableSyntax.while; log2(n) stages
         val half = size / 2
+        val wr = new Array[Double](half)
+        val wi = new Array[Double](half)
+        var t = 0 // scalafix:ok DisableSyntax.var; the twiddle of this stage being computed
+        while t < half do // scalafix:ok DisableSyntax.while; one twiddle per butterfly of a block
+          val angle = sign * math.Pi * t / size
+          wr(t) = math.cos(angle)
+          wi(t) = math.sin(angle)
+          t = t + 1
         var start = 0 // scalafix:ok DisableSyntax.var; first index of the current block
         while start < n do // scalafix:ok DisableSyntax.while; n/size blocks per stage
           var k = 0 // scalafix:ok DisableSyntax.var; butterfly within the block
           while k < half do // scalafix:ok DisableSyntax.while; half butterflies per block
-            val angle = sign * math.Pi * k / size
-            val wr = math.cos(angle)
-            val wi = math.sin(angle)
             val i = start + k
             val j = i + half
-            val tr = re(j) * wr - im(j) * wi
-            val ti = re(j) * wi + im(j) * wr
+            val tr = re(j) * wr(k) - im(j) * wi(k)
+            val ti = re(j) * wi(k) + im(j) * wr(k)
             re(j) = re(i) - tr
             im(j) = im(i) - ti
             re(i) = re(i) + tr

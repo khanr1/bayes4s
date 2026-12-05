@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** How much a parameter's posterior moves when the prior or the likelihood is given slightly more
   * or less weight, and what that combination means.
   */
@@ -95,28 +97,59 @@ object PowerScaling:
     val n = draws.length
     if n < 4 || component.length != n then Double.NaN
     else
-      val reff = relativeEss.getOrElse {
-        val tail = Convergence.essTail(IArray(component))
-        if tail.isNaN || !(tail > 0.0) then 1.0 else tail / n
-      }
-      val tailDraws = Pareto.tailLength(n, reff, bothTails = true)
-      def weights(alpha: Double): IArray[Double] =
-        val logWeights = IArray.tabulate(n)(i => (alpha - 1.0) * component(i))
-        val (smoothed, _) = Pareto.smoothRightTail(logWeights, tailDraws)
-        val raw = IArray.tabulate(n)(i => math.exp(smoothed(i)))
-        val total = (0 until n).foldLeft(0.0)((sum, i) => sum + raw(i))
-        IArray.tabulate(n)(i => raw(i) / total)
-      val negated = IArray.tabulate(n)(i => -draws(i))
-      val lower = weights(lowerAlpha)
-      val upper = weights(upperAlpha)
-      // The larger of the distance and the distance of the reflected sample: the cumulative
-      // Jensen-Shannon distance is not symmetric in the direction the sample is sorted, and taking
-      // the larger is what makes the answer one.
-      val lowerDistance = math.max(jensenShannon(draws, lower), jensenShannon(negated, lower))
-      val upperDistance = math.max(jensenShannon(draws, upper), jensenShannon(negated, upper))
-      val below = -lowerDistance / (math.log(lowerAlpha) / math.log(2.0))
-      val above = upperDistance / (math.log(upperAlpha) / math.log(2.0))
-      (below + above) / 2.0
+      val (lower, upper) = reweighted(component, lowerAlpha, upperAlpha, relativeEss)
+      sensitivityOf(
+        Sorted.of(draws),
+        Sorted.of(IArray.tabulate(n)(i => -draws(i))),
+        lower,
+        upper,
+        lowerAlpha,
+        upperAlpha
+      )
+
+  /** The two reweightings of the posterior by a power of one component, at `lowerAlpha` and at
+    * `upperAlpha`, normalised. They depend on the component and not on the parameter, so
+    * [[analyse]] computes them once per component rather than once per parameter (D-174).
+    */
+  private def reweighted(
+      component: IArray[Double],
+      lowerAlpha: Double,
+      upperAlpha: Double,
+      relativeEss: Option[Double]
+  ): (IArray[Double], IArray[Double]) =
+    val n = component.length
+    val reff = relativeEss.getOrElse {
+      val tail = Convergence.essTail(IArray(component))
+      if tail.isNaN || !(tail > 0.0) then 1.0 else tail / n
+    }
+    val tailDraws = Pareto.tailLength(n, reff, bothTails = true)
+    def weights(alpha: Double): IArray[Double] =
+      val logWeights = IArray.tabulate(n)(i => (alpha - 1.0) * component(i))
+      val (smoothed, _) = Pareto.smoothRightTail(logWeights, tailDraws)
+      val raw = IArray.tabulate(n)(i => math.exp(smoothed(i)))
+      @tailrec def total(i: Int, sum: Double): Double =
+        if i < n then total(i + 1, sum + raw(i)) else sum
+      val sum = total(0, 0.0)
+      IArray.tabulate(n)(i => raw(i) / sum)
+    (weights(lowerAlpha), weights(upperAlpha))
+
+  /** The sensitivity of one parameter, from its sample and its reflection already sorted. */
+  private def sensitivityOf(
+      draws: Sorted,
+      negated: Sorted,
+      lower: IArray[Double],
+      upper: IArray[Double],
+      lowerAlpha: Double,
+      upperAlpha: Double
+  ): Double =
+    // The larger of the distance and the distance of the reflected sample: the cumulative
+    // Jensen-Shannon distance is not symmetric in the direction the sample is sorted, and taking
+    // the larger is what makes the answer one.
+    val lowerDistance = math.max(draws.distance(lower), negated.distance(lower))
+    val upperDistance = math.max(draws.distance(upper), negated.distance(upper))
+    val below = -lowerDistance / (math.log(lowerAlpha) / math.log(2.0))
+    val above = upperDistance / (math.log(upperAlpha) / math.log(2.0))
+    (below + above) / 2.0
 
   /** The cumulative Jensen-Shannon distance between a sample and the same sample reweighted.
     *
@@ -124,13 +157,60 @@ object PowerScaling:
     * integrated over the sample's own spacing — which is why it needs no bins and no bandwidth.
     */
   private[bayes4s] def jensenShannon(draws: IArray[Double], weights: IArray[Double]): Double =
-    val n = draws.length
-    if n < 2 then Double.NaN
-    else
-      val order = IArray.from((0 until n).sortBy(draws.apply))
-      val sorted = IArray.tabulate(n)(i => draws(order(i)))
+    if draws.length < 2 then Double.NaN else Sorted.of(draws).distance(weights)
+
+  /** A sample of at least two draws, sorted once, with everything the distance needs from the
+    * sample alone: the order, the spacings, the uniform cumulative function and its integral.
+    * Four distances are asked of each sample per component, so sorting it once instead of four
+    * times is the same order, the same spacings and the same sums (docs/design.md, D-174).
+    */
+  final private class Sorted private (
+      order: IArray[Int],
+      widths: IArray[Double],
+      cdfP: IArray[Double],
+      integralP: Double
+  ):
+    private val n = order.length
+
+    /** The cumulative Jensen-Shannon distance between the sample and the sample reweighted. */
+    def distance(weights: IArray[Double]): Double =
       val ordered = IArray.tabulate(n)(i => weights(order(i)))
-      val mass = (0 until n).foldLeft(0.0)((sum, i) => sum + ordered(i))
+      @tailrec def total(i: Int, sum: Double): Double =
+        if i < n then total(i + 1, sum + ordered(i)) else sum
+      val mass = total(0, 0.0)
+      // The running sum of the reweighted mass, in a fresh array filled from the first place on.
+      val cdfQ = new Array[Double](n - 1)
+      @tailrec def accumulate(i: Int, sum: Double): Unit =
+        if i < n - 1 then
+          val next = sum + ordered(i) / mass
+          cdfQ(i) = next
+          accumulate(i + 1, next)
+      accumulate(0, 0.0)
+      @tailrec def integral(i: Int, sum: Double): Double =
+        if i < n - 1 then integral(i + 1, sum + cdfQ(i) * widths(i)) else sum
+      val integralQ = integral(0, 0.0)
+      def log2(x: Double): Double = if x == 0.0 then 0.0 else math.log(x) / math.log(2.0)
+      val halfOverLog2 = 0.5 / math.log(2.0)
+      // Both sums divide by the log of the same midpoint: computed once per place.
+      val denominators = IArray.tabulate(n - 1)(i => log2(0.5 * (cdfP(i) + cdfQ(i))))
+      @tailrec def fromP(i: Int, sum: Double): Double =
+        if i < n - 1 then
+          fromP(i + 1, sum + widths(i) * cdfP(i) * (log2(cdfP(i)) - denominators(i)))
+        else sum
+      @tailrec def fromQ(i: Int, sum: Double): Double =
+        if i < n - 1 then
+          fromQ(i + 1, sum + widths(i) * cdfQ(i) * (log2(cdfQ(i)) - denominators(i)))
+        else sum
+      val pq = fromP(0, 0.0) + halfOverLog2 * (integralQ - integralP)
+      val qp = fromQ(0, 0.0) + halfOverLog2 * (integralP - integralQ)
+      val bound = integralP + integralQ
+      math.sqrt((math.max(0.0, pq) + math.max(0.0, qp)) / bound)
+
+  private object Sorted:
+    def of(draws: IArray[Double]): Sorted =
+      val n = draws.length
+      val order = Quantile.stableOrder(draws)
+      val sorted = IArray.tabulate(n)(i => draws(order(i)))
       val widths = IArray.tabulate(n - 1)(i => sorted(i + 1) - sorted(i))
       val cdfP = IArray.tabulate(n - 1) { i =>
         // `linspace(1/n, 1 - 1/n, n - 1)`.
@@ -138,27 +218,9 @@ object PowerScaling:
         val last = 1.0 - 1.0 / n
         if n == 2 then first else first + (last - first) * i / (n - 2.0)
       }
-      val cdfQ =
-        val running = (0 until n - 1).foldLeft((Vector.empty[Double], 0.0)) {
-          case ((collected, total), i) =>
-            val next = total + ordered(i) / mass
-            (collected :+ next, next)
-        }
-        IArray.from(running._1)
-      val integralP = (0 until n - 1).foldLeft(0.0)((sum, i) => sum + cdfP(i) * widths(i))
-      val integralQ = (0 until n - 1).foldLeft(0.0)((sum, i) => sum + cdfQ(i) * widths(i))
-      def log2(x: Double): Double = if x == 0.0 then 0.0 else math.log(x) / math.log(2.0)
-      val halfOverLog2 = 0.5 / math.log(2.0)
-      val pq = (0 until n - 1).foldLeft(0.0) { (sum, i) =>
-        val denominator = log2(0.5 * (cdfP(i) + cdfQ(i)))
-        sum + widths(i) * cdfP(i) * (log2(cdfP(i)) - denominator)
-      } + halfOverLog2 * (integralQ - integralP)
-      val qp = (0 until n - 1).foldLeft(0.0) { (sum, i) =>
-        val denominator = log2(0.5 * (cdfP(i) + cdfQ(i)))
-        sum + widths(i) * cdfQ(i) * (log2(cdfQ(i)) - denominator)
-      } + halfOverLog2 * (integralP - integralQ)
-      val bound = integralP + integralQ
-      math.sqrt((math.max(0.0, pq) + math.max(0.0, qp)) / bound)
+      @tailrec def integral(i: Int, sum: Double): Double =
+        if i < n - 1 then integral(i + 1, sum + cdfP(i) * widths(i)) else sum
+      new Sorted(order, widths, cdfP, integral(0, 0.0))
 
   /** The diagnosis the two numbers together give. */
   def diagnose(prior: Double, likelihood: Double, threshold: Double): String =
@@ -187,12 +249,38 @@ object PowerScaling:
       val logPrior = IArray.from(parameters.map(p => model.logPrior(p)))
       val logLikelihood = IArray.from(parameters.map(p => model.logLikelihood(p)))
       val named = points.map(q => Model.values(model, q))
+      val n = points.length
+      // The reweightings depend on the component alone: once each, for every parameter. Below
+      // four draws `sensitivity` is `NaN` and computes none.
+      val weights =
+        if n < 4 then None
+        else
+          Some(
+            (
+              reweighted(logPrior, lowerAlpha, upperAlpha, None),
+              reweighted(logLikelihood, lowerAlpha, upperAlpha, None)
+            )
+          )
       model.params.layout.flatMap { block =>
         (0 until block.size).map { index =>
           val name = if block.size == 1 then block.name else s"${block.name}.${index + 1}"
           val column = IArray.from(named.map(values => values(block.name)(index)))
-          val prior = sensitivity(column, logPrior, lowerAlpha, upperAlpha)
-          val likelihood = sensitivity(column, logLikelihood, lowerAlpha, upperAlpha)
+          val (prior, likelihood) = weights match
+            case None => (Double.NaN, Double.NaN)
+            case Some(((priorLower, priorUpper), (likelihoodLower, likelihoodUpper))) =>
+              val draws = Sorted.of(column)
+              val negated = Sorted.of(IArray.tabulate(n)(i => -column(i)))
+              (
+                sensitivityOf(draws, negated, priorLower, priorUpper, lowerAlpha, upperAlpha),
+                sensitivityOf(
+                  draws,
+                  negated,
+                  likelihoodLower,
+                  likelihoodUpper,
+                  lowerAlpha,
+                  upperAlpha
+                )
+              )
           Sensitivity(name, prior, likelihood, diagnose(prior, likelihood, threshold))
         }
       }

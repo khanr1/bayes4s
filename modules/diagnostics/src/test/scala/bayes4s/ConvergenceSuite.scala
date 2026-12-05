@@ -506,3 +506,51 @@ object ConvergenceSuite extends SimpleIOSuite with Checkers with Approx:
           )
         )
   }
+
+  // --- the four statistics of a summary row, computed together (docs/design.md, D-174) --------
+
+  private def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+
+  /** Chains of one length, as a sampler makes them: mostly tied draws, now and then an infinity,
+    * a `NaN` or a chain that never moves, and lengths on both sides of four and of eight.
+    */
+  private val oneLength: Gen[List[List[Double]]] =
+    for
+      chains <- Gen.choose(1, 5)
+      draws <- Gen.frequency(1 -> Gen.choose(0, 9), 3 -> Gen.choose(10, 60))
+      constant <- Gen.frequency(5 -> Gen.const(false), 1 -> Gen.const(true))
+      values <- Gen.listOfN(
+        chains,
+        Gen.listOfN(
+          draws,
+          Gen.frequency(30 -> oftenTied, 1 -> Gen.const(Double.NaN))
+        )
+      )
+    yield values.zipWithIndex.map((chain, c) =>
+      if constant && c == 0 then chain.map(_ => 1.5) else chain
+    )
+
+  test("the four statistics at once are the four public functions, to the last bit") {
+    forall(oneLength) { sample =>
+      val chains = IArray.from(sample.map(IArray.from))
+      val (rhat, bulk, tail, mcse) = Convergence.summaryStatistics(chains)
+      expect.same(
+        List(
+          Convergence.rhatRank(chains),
+          Convergence.essBulk(chains),
+          Convergence.essTail(chains),
+          Convergence.mcseMean(chains)
+        ).map(rawBits),
+        List(rhat, bulk, tail, mcse).map(rawBits)
+      )
+    }
+  }
+
+  test("a sample moves where its largest draw is above its smallest, and is finite") {
+    forall(oneLength) { sample =>
+      val byDefinition = sample.nonEmpty && sample.head.nonEmpty && sample.forall { chain =>
+        chain.forall(_.isFinite) && chain.max > chain.min
+      }
+      expect.same(byDefinition, Convergence.isFiniteAndVaries(IArray.from(sample.map(IArray.from))))
+    }
+  }

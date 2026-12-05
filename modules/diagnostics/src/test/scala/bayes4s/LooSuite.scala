@@ -18,7 +18,9 @@ package bayes4s
 
 import bayes4s.testkit.Approx
 import bayes4s.testkit.Fixtures
+import org.scalacheck.Gen
 import weaver.SimpleIOSuite
+import weaver.scalacheck.Checkers
 
 /** Pareto-smoothed leave-one-out cross-validation, against ArviZ.
   *
@@ -28,7 +30,7 @@ import weaver.SimpleIOSuite
   * whose twentieth observation is an outlier, so the Pareto shape has to come out above 0.7 there
   * and below it everywhere else — which is the whole diagnostic.
   */
-object LooSuite extends SimpleIOSuite with Approx:
+object LooSuite extends SimpleIOSuite with Checkers with Approx:
 
   /** The fixture stores the log likelihood by draw; `Loo` takes it by observation. */
   private val transposed: Either[String, (IArray[IArray[Double]], Int, Int)] =
@@ -147,4 +149,64 @@ object LooSuite extends SimpleIOSuite with Approx:
     check(single.se == 0.0, s"one observation gave a standard error of ${single.se}")
       .and(check(single.elpd.isFinite, s"its elpd is ${single.elpd}"))
       .and(check(none.elpd.isNaN, s"no observations gave an elpd of ${none.elpd}"))
+  }
+
+  private def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+
+  /** The tail as it was smoothed before its sort became a primitive one (docs/design.md, D-174):
+    * the draws ordered by a stable `sortBy`, and the smoothed values put back through a map.
+    */
+  private def writtenOutTail(logWeights: IArray[Double], tailDraws: Int): (IArray[Double], Double) =
+    def normalised(xs: IArray[Double]): IArray[Double] =
+      val total = LogExp.logSumExp(xs)
+      IArray.tabulate(xs.length)(i => xs(i) - total)
+    val n = logWeights.length
+    if n == 0 || tailDraws < 5 || tailDraws >= n then (normalised(logWeights), Double.NaN)
+    else
+      val largest =
+        (0 until n).foldLeft(Double.NegativeInfinity)((m, i) => math.max(m, logWeights(i)))
+      val shifted = IArray.tabulate(n)(i => logWeights(i) - largest)
+      val order = IArray.from((0 until n).sortBy(shifted.apply))
+      val tail = IArray.tabulate(tailDraws)(i => shifted(order(n - tailDraws + i)))
+      val cutoff = shifted(order(n - tailDraws - 1))
+      val highest = tail(tailDraws - 1)
+      val lowest = tail(0)
+      if math.abs(highest - lowest) < java.lang.Double.MIN_NORMAL then
+        (normalised(shifted), Double.NaN)
+      else
+        val excesses = IArray.tabulate(tailDraws)(i => math.exp(tail(i)) - math.exp(cutoff))
+        val fitted = Pareto.fit(excesses)
+        val smoothed =
+          if !fitted.k.isFinite then None
+          else
+            Some(IArray.tabulate(tailDraws) { i =>
+              val p = (i + 0.5) / tailDraws
+              val value = math.log(Pareto.inverse(p, fitted, math.exp(cutoff)))
+              if value > highest then highest else value
+            })
+        val replaced = smoothed.fold(shifted) { values =>
+          val byPosition = (0 until tailDraws).map(i => order(n - tailDraws + i) -> values(i)).toMap
+          IArray.tabulate(n)(i => byPosition.getOrElse(i, shifted(i)))
+        }
+        (normalised(replaced), fitted.k)
+
+  test("the smoothed tail is the written-out one to the last bit, ties deciding the tail") {
+    val logWeight = Gen.frequency(
+      5 -> Gen.choose(-6.0, 3.0),
+      4 -> Gen.choose(-4, 2).map(_.toDouble),
+      1 -> Gen.oneOf(-0.0, 0.0, Double.NegativeInfinity)
+    )
+    val case_ = for
+      n <- Gen.choose(0, 400)
+      weights <- Gen.listOfN(n, logWeight)
+      tail <- Gen.choose(0, n + 2)
+    yield (weights, tail)
+    forall(case_) { (list, tail) =>
+      val weights = IArray.from(list)
+      val (expected, expectedK) = writtenOutTail(weights, tail)
+      val (got, k) = Pareto.smoothRightTail(weights, tail)
+      expect
+        .same(expected.toList.map(bits), got.toList.map(bits))
+        .and(expect.same(bits(expectedK), bits(k)))
+    }
   }

@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** The generalised Pareto distribution, fitted to the tail of a sample.
   *
   * The one piece of machinery shared by Pareto-smoothed importance sampling and by power scaling:
@@ -105,10 +107,13 @@ object Pareto:
     val n = logWeights.length
     if n == 0 || tailDraws < 5 || tailDraws >= n then (normalised(logWeights), Double.NaN)
     else
-      val largest =
-        (0 until n).foldLeft(Double.NegativeInfinity)((m, i) => math.max(m, logWeights(i)))
+      @tailrec def maximum(i: Int, m: Double): Double =
+        if i < n then maximum(i + 1, math.max(m, logWeights(i))) else m
+      val largest = maximum(0, Double.NegativeInfinity)
       val shifted = IArray.tabulate(n)(i => logWeights(i) - largest)
-      val order = IArray.from((0 until n).sortBy(shifted.apply))
+      // The permutation of a stable sort, by a sort of primitive doubles: ties decide which draws
+      // are in the tail, so it is the stable order and not merely a sorted one (D-174).
+      val order = Quantile.stableOrder(shifted)
       val tail = IArray.tabulate(tailDraws)(i => shifted(order(n - tailDraws + i)))
       val cutoff = shifted(order(n - tailDraws - 1))
       val highest = tail(tailDraws - 1)
@@ -129,8 +134,16 @@ object Pareto:
               if value > highest then highest else value
             })
         val replaced = smoothed.fold(shifted) { values =>
-          val byPosition = (0 until tailDraws).map(i => order(n - tailDraws + i) -> values(i)).toMap
-          IArray.tabulate(n)(i => byPosition.getOrElse(i, shifted(i)))
+          // Each smoothed value back in the place its draw came from, in a fresh copy of the
+          // weights: the tail's places are distinct, so the order of writing them does not matter.
+          val out = new Array[Double](n)
+          shifted.copyToArray(out)
+          @tailrec def put(i: Int): Unit =
+            if i < tailDraws then
+              out(order(n - tailDraws + i)) = values(i)
+              put(i + 1)
+          put(0)
+          IArray.unsafeFromArray(out)
         }
         (normalised(replaced), fitted.k)
 

@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** The convergence diagnostics of Vehtari et al. (2021), **as Stan implements them**.
   *
   * The qualification is the whole of this file. ArviZ 1.x computes three of these differently —
@@ -110,12 +112,7 @@ object Convergence:
     // Where each chain starts once the chains are laid end to end, and the total after the last.
     val starts = (0 until chains.length).scanLeft(0)((before, c) => before + chains(c).length)
     val total = starts(chains.length)
-    val pooled = IArray.from(
-      for
-        c <- 0 until chains.length
-        i <- 0 until chains(c).length
-      yield chains(c)(i)
-    )
+    val pooled = IArray.concat(chains.toSeq*)
     val ranks = averageRanks(pooled)
     IArray.tabulate(chains.length) { c =>
       IArray.tabulate(chains(c).length) { i =>
@@ -131,19 +128,37 @@ object Convergence:
     */
   private def averageRanks(values: IArray[Double]): IArray[Double] =
     val n = values.length
-    if (0 until n).exists(i => values(i).isNaN) then IArray.fill(n)(Double.NaN)
+    @tailrec def anyNaN(i: Int): Boolean = i < n && (values(i).isNaN || anyNaN(i + 1))
+    if anyNaN(0) then IArray.fill(n)(Double.NaN)
     else
-      // The draws in ascending order: `order(p)` is the draw in place `p`.
-      val order = IArray.from((0 until n).sortBy(i => values(i)))
-      // For each place, the first place of its run of equal values, and the last.
-      val first = IArray.from((1 until n).scanLeft(0) { (start, p) =>
-        if values(order(p)) == values(order(start)) then start else p
-      })
-      val last = IArray.from((0 until n - 1).scanRight(n - 1) { (p, end) =>
-        if first(p + 1) == first(p) then end else p
-      })
+      // The draws in ascending order: `order(p)` is the draw in place `p`. The permutation of a
+      // stable sort, found by a sort of primitive doubles (docs/design.md, D-174).
+      val order = Quantile.stableOrder(values)
+      // For each place, the first place of its run of equal values, and the last. The three
+      // arrays are created here, filled in one pass each, and only read once they are full.
+      val first = new Array[Int](n)
+      @tailrec def runs(p: Int, start: Int): Unit =
+        if p < n then
+          val begins = if values(order(p)) == values(order(start)) then start else p
+          first(p) = begins
+          runs(p + 1, begins)
+      runs(1, 0)
+      val last = new Array[Int](n)
+      @tailrec def ends(p: Int, end: Int): Unit =
+        if p >= 0 then
+          val finishes = if first(p + 1) == first(p) then end else p
+          last(p) = finishes
+          ends(p - 1, finishes)
+      if n > 0 then
+        last(n - 1) = n - 1
+        ends(n - 2, n - 1)
       // The other way round: `place(i)` is where draw `i` came in the order.
-      val place = IArray.from((0 until n).sortBy(p => order(p)))
+      val place = new Array[Int](n)
+      @tailrec def invert(p: Int): Unit =
+        if p < n then
+          place(order(p)) = p
+          invert(p + 1)
+      invert(0)
       IArray.tabulate(n) { i =>
         val p = place(i)
         (first(p) + 1 + last(p) + 1).toDouble / 2.0
@@ -298,13 +313,65 @@ object Convergence:
       val fourth = mean(IArray.tabulate(all.length)(i => squared(squared(all(i)))))
       math.sqrt((fourth - squared(second)) / size / second / 4.0)
 
+  /** `(rhatRank, essBulk, essTail, mcseMean)` of one sample, each the number its own public
+    * function gives, with the work they share done once.
+    *
+    * A summary row asks for all four, and three of them split the chains, check that the halves
+    * move, rank them and sort the pooled halves for a quantile; the bulk R-hat and the bulk ESS rank
+    * the very same halves. Here the halves are split, checked and ranked once, and sorted once for
+    * the median and both tail quantiles, and each statistic keeps its own condition for `NaN`
+    * (docs/design.md, D-174). `SummarySuite` compares every row with the four functions.
+    */
+  private[bayes4s] def summaryStatistics(
+      chains: IArray[IArray[Double]]
+  ): (Double, Double, Double, Double) =
+    val split = splitChains(chains)
+    val (rhatRank, bulkEss, tailEss) =
+      if !isFiniteAndVaries(split) then (Double.NaN, Double.NaN, Double.NaN)
+      else
+        val sorted = Quantile.sortedCopy(pooled(split))
+        val median = Quantile.quantileOfSorted(sorted, 0.5)
+        val ranked = rankTransform(split)
+        val folded = IArray.tabulate(split.length) { c =>
+          IArray.tabulate(split(c).length)(i => math.abs(split(c)(i) - median))
+        }
+        val bulk = rhat(ranked)
+        val tail = rhat(rankTransform(folded))
+        val both = if bulk.isNaN || tail.isNaN then Double.NaN else math.max(bulk, tail)
+        if split(0).length < 4 then (both, Double.NaN, Double.NaN)
+        else
+          val low = Quantile.quantileOfSorted(sorted, 0.05)
+          val high = Quantile.quantileOfSorted(sorted, 0.95)
+          def indicator(f: Double => Boolean): Double =
+            ess(IArray.tabulate(split.length) { c =>
+              IArray.tabulate(split(c).length)(i => if f(split(c)(i)) then 1.0 else 0.0)
+            })
+          val below = indicator(_ <= low)
+          val above = indicator(_ >= high)
+          (
+            both,
+            ess(ranked),
+            if below.isNaN then above else if above.isNaN then below else math.min(below, above)
+          )
+    // Last, as a row asked for it: on the unsplit chains, with its own conditions.
+    (rhatRank, bulkEss, tailEss, mcseMean(chains))
+
   /** A sample a diagnostic can say anything about: finite, and moving in every chain. */
   def isFiniteAndVaries(chains: IArray[IArray[Double]]): Boolean =
+    // Finite in every draw, and its largest draw above its smallest: one pass, no boxes. On
+    // finite draws `math.max` and `math.min` are the largest and smallest the ordering gives,
+    // the two zeros included, and the comparison at the end is the same `>`.
+    @tailrec def moves(chain: IArray[Double], i: Int, low: Double, high: Double): Boolean =
+      if i == chain.length then high > low
+      else
+        chain(i).isFinite &&
+        moves(chain, i + 1, math.min(low, chain(i)), math.max(high, chain(i)))
     chains.nonEmpty && chains(0).nonEmpty && (0 until chains.length).forall { c =>
       val chain = chains(c)
-      val finite = (0 until chain.length).forall(i => chain(i).isFinite)
-      finite && ((0 until chain.length).map(chain.apply).max >
-        (0 until chain.length).map(chain.apply).min)
+      if chain.isEmpty then
+        // A later chain with no draws has no largest draw: the definition, which says so.
+        (0 until chain.length).map(chain.apply).max > (0 until chain.length).map(chain.apply).min
+      else moves(chain, 0, Double.PositiveInfinity, Double.NegativeInfinity)
     }
 
   private def pooled(chains: IArray[IArray[Double]]): IArray[Double] =
@@ -315,10 +382,13 @@ object Convergence:
   private def squared(x: Double): Double = x * x
 
   private def mean(xs: IArray[Double]): Double =
-    (0 until xs.length).foldLeft(0.0)((sum, i) => sum + xs(i)) / xs.length
+    @tailrec def total(i: Int, sum: Double): Double =
+      if i < xs.length then total(i + 1, sum + xs(i)) else sum
+    total(0, 0.0) / xs.length
 
   /** The sample variance, dividing by `n - 1`. */
   private def variance(xs: IArray[Double]): Double =
     val average = mean(xs)
-    (0 until xs.length).foldLeft(0.0)((sum, i) => sum + squared(xs(i) - average)) /
-      (xs.length - 1.0)
+    @tailrec def total(i: Int, sum: Double): Double =
+      if i < xs.length then total(i + 1, sum + squared(xs(i) - average)) else sum
+    total(0, 0.0) / (xs.length - 1.0)

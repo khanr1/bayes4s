@@ -8,6 +8,30 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### A performance pass that moves no number: after the fit (5 December 2026)
+
+Every diagnostic, summary and weight is the same to the last bit (D-174, D-176).
+
+Changed
+
+- **Power scaling reweights each component once**, not once per parameter, and sorts each
+  parameter's sample once for its four distances. `PowerScaling.analyse` on a fit of the eight
+  schools: 316 ms before, 34 after.
+- **A summary row computes its four convergence statistics together**: the chains split, checked,
+  ranked and sorted once. `Summary.of` on a fit of the eight schools: 171 ms before, 49 after.
+- **The rank normalisation and Pareto smoothing order their draws with a primitive sort**, and
+  keep the permutation a stable sort gives. `rhatRank` on 4 × 1 000 draws: 6.6 ms before, 1.7
+  after; `Loo` on 4 000 × 200: 425 ms before, 127 after.
+- **The FFT computes a stage's twiddle factors once**, from the same angles. `mcseMean` on
+  4 × 1 000 draws: 0.92 ms before, 0.46 after.
+
+Added
+
+- Bit-for-bit tests of the FFT against the butterfly written out, of the stable order and sort
+  against `sortBy` and `List.sorted`, of every summary row against the public statistics, of
+  `analyse` against `sensitivity` per parameter, and of the sensitivity and the smoothed tail
+  against their definitions written out in the suites.
+
 ### A performance pass that moves no number: the fitting path (5 December 2026)
 
 Every value, gradient, draw and node count is the same to the last bit (D-174, D-175).

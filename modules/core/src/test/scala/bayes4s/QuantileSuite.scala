@@ -18,12 +18,14 @@ package bayes4s
 
 import bayes4s.testkit.Approx
 import bayes4s.testkit.Fixtures
+import org.scalacheck.Gen
 import weaver.SimpleIOSuite
+import weaver.scalacheck.Checkers
 
 /** Type-7 empirical quantiles: the default of R, of NumPy's `linear` and of
   * `stan::math::quantile`. Every later summary and interval rests on this one definition.
   */
-object QuantileSuite extends SimpleIOSuite with Approx:
+object QuantileSuite extends SimpleIOSuite with Checkers with Approx:
 
   pureTest("the 8 type-7 cases asserted by NumPy and R") {
     Fixtures.quantile7 match
@@ -87,5 +89,45 @@ object QuantileSuite extends SimpleIOSuite with Approx:
   pureTest("a single value is its own quantile everywhere") {
     forEach(List(0.0, 0.5, 1.0)) { p =>
       check(Quantile.quantile(IArray(42.0), p) == 42.0, s"type7([42], $p)")
+    }
+  }
+
+  // --- the sorts the diagnostics share, against the boxed sorts they stand in for (D-174) ------
+
+  private def rawBits(xs: Seq[Double]): List[Long] =
+    xs.toList.map(java.lang.Double.doubleToRawLongBits)
+
+  // Mostly a handful of whole numbers, so that most draws are tied with others, and now and then
+  // the values an order can get wrong: the two zeros, the infinities, the ends of the range, and
+  // NaNs of three different bit patterns, which `compare` calls equal and a stable sort keeps in
+  // their order.
+  private val awkward: Gen[Double] = Gen.frequency(
+    6 -> Gen.choose(-3, 3).map(_.toDouble),
+    2 -> Gen.choose(-1e3, 1e3),
+    1 -> Gen.oneOf(
+      -0.0,
+      0.0,
+      Double.PositiveInfinity,
+      Double.NegativeInfinity,
+      Double.MaxValue,
+      Double.MinPositiveValue,
+      Double.NaN,
+      java.lang.Double.longBitsToDouble(0x7ff8000000000001L),
+      java.lang.Double.longBitsToDouble(0xfff8000000000000L)
+    )
+  )
+
+  test("stableOrder is the permutation sortBy gives, ties and NaNs and both zeros included") {
+    forall(Gen.choose(0, 60).flatMap(n => Gen.listOfN(n, awkward))) { values =>
+      val xs = IArray.from(values)
+      val expected = (0 until xs.length).sortBy(i => xs(i)).toList
+      expect.same(expected, Quantile.stableOrder(xs).toList)
+    }
+  }
+
+  test("sortedStable is List.sorted to the last bit, the NaNs' own bits included") {
+    forall(Gen.choose(0, 60).flatMap(n => Gen.listOfN(n, awkward))) { values =>
+      val xs = IArray.from(values)
+      expect.same(rawBits(values.sorted), rawBits(Quantile.sortedStable(xs).toList))
     }
   }

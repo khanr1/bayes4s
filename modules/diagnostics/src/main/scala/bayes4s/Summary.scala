@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** One parameter's row of a posterior summary, in the order `stansummary` prints them.   * **Example.**
   * The table is what you look at first, and `of` is the same rows as values when you want to do
   * something with them:
@@ -204,15 +206,20 @@ object Summary:
     else if math.abs(x) >= 1000.0 then String.format(java.util.Locale.ROOT, "%.0f", x)
     else String.format(java.util.Locale.ROOT, "%.4f", x)
 
-  private def row(name: String, chains: IArray[IArray[Double]]): Summary =
-    val pooled = IArray.from(chains.toList.flatMap(_.toList))
-    val sorted = IArray.from(pooled.toList.sorted)
-    val mean = (0 until pooled.length).foldLeft(0.0)((sum, i) => sum + pooled(i)) / pooled.length
-    val variance =
-      (0 until pooled.length).foldLeft(0.0)((sum, i) =>
-        sum + (pooled(i) - mean) * (pooled(i) - mean)
-      ) /
-        (pooled.length - 1.0)
+  /** One parameter's row. The four convergence statistics are the public functions' numbers,
+    * computed together so that what they share is done once (docs/design.md, D-174).
+    */
+  private[bayes4s] def row(name: String, chains: IArray[IArray[Double]]): Summary =
+    val pooled = IArray.concat(chains.toSeq*)
+    val sorted = Quantile.sortedStable(pooled)
+    @tailrec def total(i: Int, sum: Double): Double =
+      if i < pooled.length then total(i + 1, sum + pooled(i)) else sum
+    val mean = total(0, 0.0) / pooled.length
+    @tailrec def squares(i: Int, sum: Double): Double =
+      if i < pooled.length then squares(i + 1, sum + (pooled(i) - mean) * (pooled(i) - mean))
+      else sum
+    val variance = squares(0, 0.0) / (pooled.length - 1.0)
+    val (rhat, essBulk, essTail, mcseMean) = Convergence.summaryStatistics(chains)
     Summary(
       name = name,
       mean = mean,
@@ -220,10 +227,10 @@ object Summary:
       q05 = Quantile.quantileOfSorted(sorted, 0.05),
       q50 = Quantile.quantileOfSorted(sorted, 0.5),
       q95 = Quantile.quantileOfSorted(sorted, 0.95),
-      rhat = Convergence.rhatRank(chains),
-      essBulk = Convergence.essBulk(chains),
-      essTail = Convergence.essTail(chains),
-      mcseMean = Convergence.mcseMean(chains)
+      rhat = rhat,
+      essBulk = essBulk,
+      essTail = essTail,
+      mcseMean = mcseMean
     )
 
   /** A model's parameters at one point, flattened in the order its names are listed. */

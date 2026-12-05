@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** Empirical quantiles of type 7: the default of R, of NumPy's `linear` and of
   * `stan::math::quantile`.
   *
@@ -65,9 +67,52 @@ object Quantile:
 
   /** A fresh array, sorted in place. The array is created here and never leaves, so the mutation
     * cannot be observed; `Arrays.sort` on primitives is what makes the summaries of a thousand
-    * draws affordable.
+    * draws affordable. The copy is a primitive one, so no double is boxed on the way.
     */
-  private def sortedCopy(xs: IArray[Double]): IArray[Double] =
-    val copy = Array.tabulate(xs.length)(i => xs(i))
+  private[bayes4s] def sortedCopy(xs: IArray[Double]): IArray[Double] =
+    val copy = new Array[Double](xs.length)
+    xs.copyToArray(copy)
     java.util.Arrays.sort(copy)
     IArray.unsafeFromArray(copy)
+
+  /** `xs` in the order `xs.toList.sorted` gives, to the last bit, by a primitive sort.
+    *
+    * `List.sorted` is stable and orders by `Double.compare`. On numbers a primitive sort gives the
+    * same array, since two numbers `compare` calls equal are the same bits. A `NaN` is where the
+    * two can part: `compare` calls every `NaN` equal whatever its bits, a stable sort keeps them in
+    * their order, and `Arrays.sort` need not. With a `NaN` present the stable sort is kept, which
+    * costs what it always cost (docs/design.md, D-174).
+    */
+  private[bayes4s] def sortedStable(xs: IArray[Double]): IArray[Double] =
+    @tailrec def anyNaN(i: Int): Boolean = i < xs.length && (xs(i).isNaN || anyNaN(i + 1))
+    if anyNaN(0) then IArray.from(xs.toList.sorted) else sortedCopy(xs)
+
+  /** The permutation `(0 until n).sortBy(i => xs(i))` gives, by a sort of primitive doubles.
+    *
+    * `sortBy` is stable and orders by `Ordering[Double]`, which is `Double.compare`: `-0.0` before
+    * `0.0`, every `NaN` after every number and equal to every other `NaN`. Sorting a primitive copy
+    * puts the values in that order; each draw then finds the first place of its value by a binary
+    * search with the same `compare`, and draws of one value take the places from there in the
+    * order of their indices, which is what stability means. The permutation is the same integers,
+    * and it costs a primitive sort instead of a sort of boxed doubles (docs/design.md, D-174).
+    */
+  private[bayes4s] def stableOrder(xs: IArray[Double]): IArray[Int] =
+    val n = xs.length
+    val sorted = sortedCopy(xs)
+    // The first place of a value in the sorted copy, by `compare`, so that all NaNs share one.
+    @tailrec def firstPlace(x: Double, low: Int, high: Int): Int =
+      if low >= high then low
+      else
+        val middle = (low + high) >>> 1
+        if java.lang.Double.compare(sorted(middle), x) < 0 then firstPlace(x, middle + 1, high)
+        else firstPlace(x, low, middle)
+    val taken = new Array[Int](n)
+    val order = new Array[Int](n)
+    @tailrec def place(i: Int): Unit =
+      if i < n then
+        val first = firstPlace(xs(i), 0, n)
+        order(first + taken(first)) = i
+        taken(first) += 1
+        place(i + 1)
+    place(0)
+    IArray.unsafeFromArray(order)

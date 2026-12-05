@@ -3241,3 +3241,111 @@ disagree with a function it shares.
 The slow suites — SBC and posteriordb, which run chains through every changed line of the step:
 37 of 37. `docs/mdoc` and `doc` compile; the register, private-term, manual, Scaladoc,
 terminology, Stan-name and provenance scripts pass.
+
+## After phase 13 — after the fit, with no number moved
+
+The second commit of the pass (D-174, D-176): what a summary, the convergence statistics, power
+scaling and LOO cost. Six changes, every one kept.
+
+### What is asserted
+
+| Check | Against | Result |
+|---|---|---|
+| the forward and inverse FFT at every power of two from 2 to 2 048 | the textbook butterfly written out on immutable vectors, its twiddle computed where it is used | bit for bit |
+| `stableOrder` on samples of up to sixty mostly tied draws with both zeros, the infinities, the extremes and `NaN`s of three bit patterns | the permutation `sortBy` gives | the same integers |
+| `sortedStable` on the same samples | `List.sorted`, the `NaN`s' own bits included | bit for bit |
+| the four statistics of a row, on samples of one to five chains of zero to sixty draws, mostly tied, now and then `NaN` or a constant chain | `rhatRank`, `essBulk`, `essTail`, `mcseMean` | bit for bit |
+| `isFiniteAndVaries` on the same samples | its definition: finite, and the largest draw above the smallest | the same |
+| every summary row, on samples with ties, both zeros, `NaN` and infinities | the mean and standard deviation written out, the quantiles of `List.sorted`, the four statistics | bit for bit |
+| `sensitivity` and `jensenShannon` on both fixture cases, and on samples full of ties and both zeros | both written out in the suite as they stood before this commit: their own reweighting, four sorts by `sortBy` | bit for bit |
+| `analyse` on a model of four parameters, at 1 to 450 draws | `sensitivity` called per parameter | bit for bit |
+| the smoothed tail, on up to four hundred tied log weights with both zeros and minus infinity, at every tail length | the smoothing written out with its stable `sortBy` and its map | bit for bit |
+| Stan's fourteen values, ArviZ's `psense` and PSIS-LOO fixtures, NumPy's and R's quantiles | unchanged | green |
+
+### Nothing moved
+
+The harness, 10 059 lines and about 145 000 numbers, on this commit: the same file as on the copy
+of `feb596d`.
+
+### What it buys
+
+The same settings, the "before" column the baseline. The forecasting benchmarks are measured again
+in the next commit's section, from this commit; `Ensemble.quantiles` is listed here because the
+primitive copy of `sortedCopy` is under every quantile, and it is the only change of this commit
+that reaches it.
+
+| Benchmark | Before | After | Change | Allocated per operation |
+|---|---|---|---|---|
+| `DiagnosticsBenchmark.essBulk` | 4.03 ± 0.11 ms | 1.22 ± 0.02 ms | -70 % | 12.8 MB → 8.7 MB |
+| `DiagnosticsBenchmark.essTail` | 1.95 ± 0.08 ms | 1.14 ± 0.05 ms | -41 % | 6.2 MB → 6.1 MB |
+| `DiagnosticsBenchmark.looOf200` | 425 ± 53 ms | 127 ± 2 ms | -70 % | 956 MB → 283 MB |
+| `DiagnosticsBenchmark.mcseMean` | 0.921 ± 0.011 ms | 0.457 ± 0.002 ms | -50 % | 3.1 MB → 3.0 MB |
+| `DiagnosticsBenchmark.powerScalingOfEightSchools` | 316 ± 6 ms | 34.0 ± 2.8 ms | -89 % | 749 MB → 103 MB |
+| `DiagnosticsBenchmark.rhatRank` | 6.58 ± 0.22 ms | 1.71 ± 0.05 ms | -74 % | 21.2 MB → 12.1 MB |
+| `DiagnosticsBenchmark.summaryOfEightSchools` | 171 ± 2 ms | 49.3 ± 0.6 ms | -71 % | 516 MB → 285 MB |
+| `ForecastBenchmark.quantilesOfTenKeys` | 837 ± 16 ms | 808 ± 4 ms | -3 % | 1.2 GB → 720 MB |
+
+### Each change, alone
+
+Each measured by taking it out again, everything else of the commit in place:
+
+| Change | Benchmark | Without it | With it |
+|---|---|---|---|
+| the twiddle factors once per stage | `mcseMean` | 0.956 ± 0.018 ms | 0.457 ± 0.002 ms |
+| | `essTail` | 1.89 ± 0.06 ms | 1.14 ± 0.05 ms |
+| `isFiniteAndVaries`, `mean` and `variance` without boxes | `mcseMean` | 0.524 ± 0.001 ms | 0.457 ± 0.002 ms |
+| | `rhatRank` | 2.65 ± 0.05 ms | 1.71 ± 0.05 ms |
+| the ranks by `stableOrder`, their runs and inverse in arrays | `rhatRank` | 6.82 ± 0.11 ms | 1.71 ± 0.05 ms |
+| | `essBulk` | 3.67 ± 0.05 ms | 1.22 ± 0.02 ms |
+| the four statistics together | `summaryOfEightSchools` | 64.4 ± 1.0 ms | 49.3 ± 0.6 ms |
+| the row's own sort and sums | `summaryOfEightSchools` | 53.7 ± 0.4 ms | 49.3 ± 0.6 ms |
+| power scaling, each component and sample once | `powerScalingOfEightSchools` | 238 ± 4 ms | 34.0 ± 2.8 ms |
+| Pareto smoothing by `stableOrder` and an index | `looOf200` | 400 ± 43 ms | 127 ± 2 ms |
+| | `powerScalingOfEightSchools` | 38.9 ± 2.1 ms | 34.0 ± 2.8 ms |
+| `sortedCopy`'s primitive copy | `quantilesOfTenKeys` | 837 ± 16 ms (the baseline: nothing else reaches it) | 808 ± 4 ms |
+
+Without its new order the rank transform is back where the baseline had it, 6.8 ms against 6.6:
+the sort is nearly all of `rhatRank`'s gain, and the boxes of `isFiniteAndVaries` only show once it
+is gone.
+
+### Mutations (6.6)
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| the FFT | each twiddle the angle of the next butterfly | the butterfly written out, the naive definition, the inverse, a constant signal |
+| the FFT | a stage's last twiddle left at zero | the same, and Parseval's identity |
+| `sortedStable` | the primitive sort taken even with a `NaN` present | **none, and none can on this JDK** — see below |
+| `stableOrder` | tied draws placed in decreasing order of index | the permutation `sortBy` gives |
+| `stableOrder` | the search by `<` instead of `compare` | the same |
+| `averageRanks` | the second place taken into the first run whatever its value | Stan's fourteen values, the ranks by definition and by hand, the antisymmetry, the two hundred thousand |
+| `averageRanks` | the last run ended one place early | the same, and the sample with a `NaN` |
+| `averageRanks` | the order given back instead of its inverse | the same four |
+| `rankTransform` | the chains pooled in reverse | the ranks by definition and by hand, the antisymmetry, the two hundred thousand |
+| `summaryStatistics` | the upper tail indicator strict | the four statistics at once |
+| `summaryStatistics` | the bulk ESS of the folded ranks | the four statistics, every row |
+| `summaryStatistics` | the lower tail at 2.5 % | the four statistics, every row |
+| `summaryStatistics` | ESS given from three draws per half | **none, and none can**: `ess` returns `NaN` below four draws per chain itself, so the condition only saves the work |
+| `isFiniteAndVaries` | a constant chain taken as moving | its definition, the edge cases the fixture lists |
+| `isFiniteAndVaries` | the finite check dropped | the same two |
+| `Summary.row` | the variance divided by `n` | every row |
+| `Summary.row` | the chains pooled in reverse | every row |
+| `analyse` | the likelihood read with the prior's weights | `analyse` against `sensitivity` |
+| `analyse` | the reflection not reflected | the same |
+| `sensitivity` | the reflection not reflected | the same, the written-out sensitivity on both fixture cases and on ties |
+| the distance | the midpoint's denominator from P alone | the written-out sensitivity, the distance of a sample to itself, the fixture's diagnosis |
+| the distance | P's integral started at its second term | the same |
+| Pareto smoothing | the smoothed values written back in reverse | the written-out tail, ArviZ's LOO and Pareto shapes, ArviZ's `psense` |
+
+Two mutations survive, and both are equivalent to the code: there is no input on which they differ
+from it. `sortedStable` keeps `List.sorted` when a `NaN` is present because `compare` calls every
+`NaN` equal whatever its bits, a stable sort keeps them in their order, and the specification of
+`Arrays.sort` does not promise to. OpenJDK 25's sort does keep it: it moves the `NaN`s to the end
+scanning from the right, which preserves their order, and on two hundred thousand random arrays
+with four `NaN` bit patterns it changed it in none. The fallback is for the sort the specification
+allows, not the one this JDK ships, and costs nothing where there is no `NaN`.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test` under fatal warnings: 638 of 638.
+The slow suites, which summarise every fit they make: 37 of 37. `docs/mdoc` and `doc` compile; the
+seven scripts pass.

@@ -24,7 +24,9 @@ import cats.Id
 import cats.Monad
 import cats.syntax.all.*
 import io.circe.Json
+import org.scalacheck.Gen
 import weaver.SimpleIOSuite
+import weaver.scalacheck.Checkers
 
 /** The summary a user reads, and the intervals it reports.
   *
@@ -33,7 +35,7 @@ import weaver.SimpleIOSuite
   * **intervals** have to be the intervals they claim, which is testable because
   * `worked_examples.json` states all four of them in closed form for a Gamma(33.5, 4.2).
   */
-object SummarySuite extends SimpleIOSuite with MonteCarlo with Approx:
+object SummarySuite extends SimpleIOSuite with Checkers with MonteCarlo with Approx:
 
   private val draws = 200_000
 
@@ -370,4 +372,55 @@ object SummarySuite extends SimpleIOSuite with MonteCarlo with Approx:
           .and(check(easy.divergent == 0, s"a Gaussian produced ${easy.divergent} divergences"))
       case (Left(error), _) => failure(s"the funnel: ${error.message}")
       case (_, Left(error)) => failure(s"the Gaussian: ${error.message}")
+  }
+
+  /** A row is what the public functions say of the same draws: the mean and standard deviation
+    * written out, the quantiles of the draws sorted as `List.sorted` sorts them, and the four
+    * convergence statistics. The row computes them sharing what they share (docs/design.md,
+    * D-174); this is what it has to come to.
+    */
+  test("every row is the public functions of its draws, to the last bit") {
+    def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    val draw = Gen.frequency(
+      6 -> Gen.choose(-3, 3).map(_.toDouble),
+      3 -> Gen.choose(-50.0, 50.0),
+      1 -> Gen.oneOf(-0.0, 0.0, Double.NaN, Double.PositiveInfinity)
+    )
+    val sample = for
+      chains <- Gen.choose(1, 4)
+      draws <- Gen.choose(1, 50)
+      values <- Gen.listOfN(chains, Gen.listOfN(draws, draw))
+    yield values
+    forall(sample) { values =>
+      val chains = IArray.from(values.map(IArray.from))
+      val got = Summary.row("x", chains)
+      val pooled = chains.toList.flatMap(_.toList)
+      val n = pooled.length
+      val mean = pooled.foldLeft(0.0)(_ + _) / n
+      val variance = pooled.foldLeft(0.0)((s, x) => s + (x - mean) * (x - mean)) / (n - 1.0)
+      val sorted = IArray.from(pooled.sorted)
+      val expected = List(
+        mean,
+        math.sqrt(variance),
+        Quantile.quantileOfSorted(sorted, 0.05),
+        Quantile.quantileOfSorted(sorted, 0.5),
+        Quantile.quantileOfSorted(sorted, 0.95),
+        Convergence.rhatRank(chains),
+        Convergence.essBulk(chains),
+        Convergence.essTail(chains),
+        Convergence.mcseMean(chains)
+      )
+      val actual = List(
+        got.mean,
+        got.sd,
+        got.q05,
+        got.q50,
+        got.q95,
+        got.rhat,
+        got.essBulk,
+        got.essTail,
+        got.mcseMean
+      )
+      expect.same(expected.map(rawBits), actual.map(rawBits)).and(expect.same("x", got.name))
+    }
   }

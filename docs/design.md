@@ -193,8 +193,8 @@ argue the case in prose.
 
 | File | Rule | Sites | Why mutation, and why it cannot escape |
 |---|---|---|---|
-| `modules/core/src/main/scala/bayes4s/Fft.scala` | `var` | 3 | The stage, block and butterfly indices of an in-place radix-2 transform. An immutable butterfly allocates a pair of arrays per stage and per block: for the thousand-draw autocovariance of the diagnostics that is tens of thousands of allocations where two suffice. The arrays are created in `run`, written there, wrapped as `IArray` on the way out, and no two calls share anything. |
-| `modules/core/src/main/scala/bayes4s/Fft.scala` | `while` | 3 | The three nested loops of the same transform. A tail recursion over three indices would say the same thing less clearly and no faster. |
+| `modules/core/src/main/scala/bayes4s/Fft.scala` | `var` | 4 | The stage, block and butterfly indices of an in-place radix-2 transform, and the index of a stage's twiddle factors, computed once per stage into two arrays of the same call (D-174). An immutable butterfly allocates a pair of arrays per stage and per block: for the thousand-draw autocovariance of the diagnostics that is tens of thousands of allocations where two suffice. The arrays are created in `run`, written there, wrapped as `IArray` on the way out, and no two calls share anything. |
+| `modules/core/src/main/scala/bayes4s/Fft.scala` | `while` | 4 | The three nested loops of the same transform, and the loop that fills a stage's twiddle factors before its blocks. A tail recursion over three indices would say the same thing less clearly and no faster. |
 | `modules/core/src/main/scala/bayes4s/Batch.scala` | `var` | 6 | The threaded seed and the fill index of each batch sampler. A simulation of a hundred thousand futures would otherwise allocate a `State` step per draw. `BatchSuite` asserts that each batch equals the `State` program of the same seed, element by element, so the fast path cannot drift into being a different sampler. |
 | `modules/core/src/main/scala/bayes4s/Batch.scala` | `while` | 3 | The fill loop of each batch sampler, over an array created and returned by the same function. |
 | `modules/ad/src/main/scala/bayes4s/Reverse.scala` | `var` | 10 | The tape of one gradient: four growable arrays — node values, edge offsets, parents, partial derivatives — two write cursors, and the three index cursors of the reverse sweep; and the fill index of `doubles`, which computes a vectorised primitive's intermediate values into a fresh array without boxing them (D-174). An immutable tape would allocate a structure per elementary operation, and a realistic model's gradient is hundreds of thousands of them; this is the one place in the library where that cost would decide whether a sampler is usable at all. The tape is created in `valueAndGradient` (and in the three functions that read a tape's length and nothing else: `nodeCount`, `presized` and `tapeGrew`), written only through the methods of `Tape`, read once backwards and dropped. A function sized by `presized` carries two integers and no tape (D-171). It appears in no public signature, `Rev` is opaque outside `ad`, and `LogDensityGradientSuite` asserts that sixteen gradients computed concurrently are bit for bit the sixteen computed in sequence. |
@@ -2655,3 +2655,53 @@ an elementwise transform, which no profile showed.
 **What it leaves.** The gradients of `dogs` and of the Gaussian process did not move. The profile
 puts 59 % of the first in `Real.vectorOf` on the tape, a generic `tabulate` of boxed tape entries,
 which only the deferred refactoring of `Rev` (D-174) would change; the second was not profiled.
+
+### D-176. After the fit: the sorts, the ranks and the transforms each done once
+
+The second of the three commits of D-174. Every change keeps the bits and is compared in a suite
+with what defines it; each was measured alone by taking it out again (`docs/validation.md`).
+
+1. **Two sorts of primitive doubles that stand in for boxed ones** (S). `Quantile.sortedCopy`
+   copies its input primitively instead of through a generic `tabulate`, and becomes
+   `private[bayes4s]` with two companions:
+   - `sortedStable(xs)` is `xs.toList.sorted` to the last bit. On numbers a primitive sort gives
+     the same array, because two numbers `compare` calls equal are the same bits; with a `NaN`
+     present it keeps the stable sort, since `compare` calls every `NaN` equal whatever its bits and
+     `Arrays.sort` need not keep their order.
+   - `stableOrder(xs)` is the permutation `(0 until n).sortBy(xs.apply)` gives: a primitive sort,
+     then each draw finds the first place of its value by a binary search with `Double.compare`,
+     and draws of one value take the places from there in the order of their indices. Stable, so
+     the same integers; `-0.0` before `0.0` and every `NaN` last and together, as `compare` orders
+     them.
+2. **The rank normalisation's order and its runs** (S, B). `averageRanks` orders the draws with
+   `stableOrder` and finds its runs and the inverse permutation in one pass each over arrays it
+   creates and fills, where it used `sortBy` twice and two scans of boxed integers. The runs are
+   found by the same `==` on the same places.
+3. **A stage's twiddle factors once** (O). The FFT computed the cosine and sine of
+   `sign * pi * k / size` in every butterfly; it now computes them once per stage, before its
+   blocks, from the same expression, into two arrays of the same call — one more row of the
+   register (D-13). That is `n - 1` pairs per transform instead of `(n / 2) log2 n`.
+4. **A summary row's four statistics together** (O). `Convergence.summaryStatistics`,
+   `private[bayes4s]`, gives `(rhatRank, essBulk, essTail, mcseMean)`: the chains are split and
+   checked once, the halves ranked once for the bulk R-hat and the bulk ESS, which rank the very
+   same halves, and their pool sorted once for the median and both tail quantiles. Each statistic
+   keeps its own condition for `NaN`, and `mcseMean` is the public function, called last as the row
+   called it. `Summary.row` uses it, sorts its pooled draws with `sortedStable`, and its mean and
+   variance are tail-recursive sums in the same order. `isFiniteAndVaries` finds a chain's largest
+   and smallest draw in one pass with `math.max` and `math.min`, which on finite draws are the
+   ones the ordering gives, the two zeros aside — and the comparison that follows is `>`, for
+   which the two zeros are equal. A later chain with no draws keeps the expression it had, and the
+   exception it throws.
+5. **Power scaling prepares each component and each sample once** (O, I). The two reweightings
+   of the posterior depend on the component and not on the parameter: `analyse` computes them once
+   per component instead of once per parameter. Each parameter's sample and its reflection are
+   sorted once for the four distances asked of them, which share the order, the spacings, the
+   uniform cumulative function and its integral; the two sums that divided by the log of the same
+   midpoint compute it once. The public `sensitivity` and `jensenShannon` keep their signatures and
+   delegate.
+6. **Pareto smoothing** (S, I). `smoothRightTail` orders the weights with `stableOrder` — stable
+   still, because ties decide which draws are in the tail — and writes the smoothed tail back into
+   a fresh copy through the permutation, instead of through a map from position to value.
+
+Not done: `Intervals.equalTailed` and `hpd`, and `Ecdf.values`, still sort boxed doubles; no
+benchmark times them.

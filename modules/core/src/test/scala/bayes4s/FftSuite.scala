@@ -173,3 +173,63 @@ object FftSuite extends SimpleIOSuite with Approx:
       parallel <- indices.parTraverse(i => IO(shifted(i)))
     yield check(parallel == sequential, "the parallel transforms differ")
   }
+
+  /** The transform as the textbook writes it: the bit reversal, then for each stage, each block and
+    * each butterfly the twiddle `exp(i sign pi k / size)`, computed where the butterfly uses it.
+    *
+    * The transform computes a stage's twiddles once, before its blocks (docs/design.md, D-174).
+    * This is what they have to be: the same angle, the same cosine and sine, the same butterfly,
+    * to the last bit — written here on immutable vectors, sharing nothing with the transform.
+    */
+  private def butterflies(
+      reIn: IArray[Double],
+      imIn: IArray[Double],
+      inverse: Boolean
+  ): (Vector[Double], Vector[Double]) =
+    val n = reIn.length
+    val bits = Integer.numberOfTrailingZeros(n)
+    def reversed(i: Int): Int = Integer.reverse(i) >>> (32 - bits)
+    val start =
+      (Vector.tabulate(n)(i => reIn(reversed(i))), Vector.tabulate(n)(i => imIn(reversed(i))))
+    val sign = if inverse then 2.0 else -2.0
+    val stages = Iterator.iterate(2)(_ * 2).takeWhile(_ <= n).toList
+    val (re, im) = stages.foldLeft(start) { case (state, size) =>
+      val half = size / 2
+      val each = for
+        block <- 0 until n by size
+        k <- 0 until half
+      yield (block, k)
+      each.foldLeft(state) { case ((re, im), (block, k)) =>
+        val angle = sign * math.Pi * k / size
+        val wr = math.cos(angle)
+        val wi = math.sin(angle)
+        val i = block + k
+        val j = i + half
+        val tr = re(j) * wr - im(j) * wi
+        val ti = re(j) * wi + im(j) * wr
+        (
+          re.updated(j, re(i) - tr).updated(i, re(i) + tr),
+          im.updated(j, im(i) - ti).updated(i, im(i) + ti)
+        )
+      }
+    }
+    if inverse then (re.map(_ * (1.0 / n)), im.map(_ * (1.0 / n))) else (re, im)
+
+  pureTest("each stage's twiddles are the ones each butterfly would compute: forward and inverse") {
+    def bits(xs: Seq[Double]): List[Long] = xs.toList.map(java.lang.Double.doubleToRawLongBits)
+    forEach((1 to 11).toList.map(1 << _)) { n =>
+      val (re, im) = signal(n)
+      val forward = Fft.forward(re, im)
+      val inverse = Fft.inverse(re, im)
+      val (expectedRe, expectedIm) = butterflies(re, im, inverse = false)
+      val (backRe, backIm) = butterflies(re, im, inverse = true)
+      (forward, inverse) match
+        case (Right(f), Right(b)) =>
+          expect
+            .same(bits(expectedRe), bits(f.re.toList))
+            .and(expect.same(bits(expectedIm), bits(f.im.toList)))
+            .and(expect.same(bits(backRe), bits(b.re.toList)))
+            .and(expect.same(bits(backIm), bits(b.im.toList)))
+        case _ => failure(s"length $n refused")
+    }
+  }
