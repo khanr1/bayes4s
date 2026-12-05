@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** The continuous ranked probability score: how far a whole predictive distribution is from the
   * one number that happened.
   *
@@ -60,18 +62,25 @@ object Crps:
     * the whole trick, and it needs no special case for ties.
     */
   def ensemble(forecast: IArray[Double], observation: Double): Double =
-    val n = forecast.length
+    ensembleOfSorted(Quantile.sortedCopy(forecast), observation)
+
+  /** The same, for a forecast already sorted: a backtest sorts each forecast once for its
+    * quantiles and its score (docs/design.md, D-174).
+    *
+    * Sorted by `Arrays.sort`, which is the order `List.sorted` gives wherever there is no `NaN` —
+    * and where there is one the answer is `NaN` whatever the order.
+    */
+  private[bayes4s] def ensembleOfSorted(sorted: IArray[Double], observation: Double): Double =
+    val n = sorted.length
+    @tailrec def anyNaN(i: Int): Boolean = i < n && (sorted(i).isNaN || anyNaN(i + 1))
     if n == 0 || observation.isNaN then Double.NaN
+    else if anyNaN(0) then Double.NaN
     else
-      val sorted = IArray.from(forecast.toList.sorted)
-      if sorted.exists(_.isNaN) then Double.NaN
-      else
-        val distance =
-          (0 until n).foldLeft(0.0)((sum, i) => sum + math.abs(sorted(i) - observation)) / n
-        val spread =
-          (0 until n).foldLeft(0.0)((sum, i) => sum + (2.0 * (i + 1) - n - 1) * sorted(i)) /
-            (n.toDouble * n.toDouble)
-        distance - spread
+      @tailrec def distance(i: Int, sum: Double): Double =
+        if i < n then distance(i + 1, sum + math.abs(sorted(i) - observation)) else sum
+      @tailrec def spread(i: Int, sum: Double): Double =
+        if i < n then spread(i + 1, sum + (2.0 * (i + 1) - n - 1) * sorted(i)) else sum
+      distance(0, 0.0) / n - spread(0, 0.0) / (n.toDouble * n.toDouble)
 
   /** The definition, `O(n²)`: `E|X - y| - 0.5 E|X - X'|` with the `1/n²` estimator. */
   def energy(forecast: IArray[Double], observation: Double): Double =

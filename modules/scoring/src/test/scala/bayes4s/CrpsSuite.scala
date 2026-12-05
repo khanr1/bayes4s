@@ -223,3 +223,66 @@ object CrpsSuite extends SimpleIOSuite with Checkers with Approx with MonteCarlo
         )
       )
   }
+
+  // --- the score from a primitive sort, alone or shared (docs/design.md, D-174) ---------------
+
+  private def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+
+  /** The score as it was written before its sort became a primitive one: the forecast sorted as
+    * `List.sorted` sorts it, `NaN` if any value is not a number, then the two sums.
+    */
+  private def writtenOut(forecast: IArray[Double], observation: Double): Double =
+    val n = forecast.length
+    if n == 0 || observation.isNaN then Double.NaN
+    else
+      val sorted = IArray.from(forecast.toList.sorted)
+      if sorted.exists(_.isNaN) then Double.NaN
+      else
+        val distance =
+          (0 until n).foldLeft(0.0)((sum, i) => sum + math.abs(sorted(i) - observation)) / n
+        val spread =
+          (0 until n).foldLeft(0.0)((sum, i) => sum + (2.0 * (i + 1) - n - 1) * sorted(i)) /
+            (n.toDouble * n.toDouble)
+        distance - spread
+
+  private val awkwardForecast: Gen[(List[Double], Double)] =
+    // NaNs of three bit patterns: the score of a forecast with one is the NaN, not whichever NaN
+    // the arithmetic would carry through.
+    val value = Gen.frequency(
+      6 -> Gen.choose(-3, 3).map(_.toDouble),
+      3 -> Gen.choose(-100.0, 100.0),
+      1 -> Gen.oneOf(
+        -0.0,
+        0.0,
+        Double.NaN,
+        java.lang.Double.longBitsToDouble(0x7ff8000000000001L),
+        java.lang.Double.longBitsToDouble(0xfff8000000000000L),
+        Double.PositiveInfinity,
+        Double.NegativeInfinity
+      )
+    )
+    for
+      n <- Gen.choose(0, 60)
+      forecast <- Gen.listOfN(n, value)
+      observation <- value
+    yield (forecast, observation)
+
+  test("the score is the written-out one, to the last bit, on ties, both zeros and NaN") {
+    forall(awkwardForecast) { (list, observation) =>
+      val forecast = IArray.from(list)
+      expect.same(
+        rawBits(writtenOut(forecast, observation)),
+        rawBits(Crps.ensemble(forecast, observation))
+      )
+    }
+  }
+
+  test("the score of a forecast sorted once is the score of the forecast, to the last bit") {
+    forall(awkwardForecast) { (list, observation) =>
+      val forecast = IArray.from(list)
+      expect.same(
+        rawBits(Crps.ensemble(forecast, observation)),
+        rawBits(Crps.ensembleOfSorted(Quantile.sortedCopy(forecast), observation))
+      )
+    }
+  }

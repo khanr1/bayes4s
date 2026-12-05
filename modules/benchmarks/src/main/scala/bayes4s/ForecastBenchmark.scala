@@ -26,8 +26,8 @@ import org.openjdk.jmh.annotations.*
   * An ensemble of ten thousand futures over sixty periods is what a report reads quantiles from,
   * and a backtest scores one ensemble per date. The figures here are the quantiles of ten keys,
   * the score of one forecast and of a backtest of twenty-four dates, the widening of a forecast by
-  * model error and its calibration over a grid, and a nowcast forecast of a thousand futures from
-  * the grid `DelayCountSuite` checks.
+  * model error and its calibration over a grid, a new group of a hierarchy at every sample, and a
+  * nowcast forecast of a thousand futures from the grid `DelayCountSuite` checks.
   *
   * Run with `sbt "benchmarks/Jmh/run -i 5 -wi 3 -w 2s -r 2s -f1 -t1 bayes4s.ForecastBenchmark"`;
   * the figures are in docs/validation.md.
@@ -62,6 +62,7 @@ class ForecastBenchmark:
   private val cases = List.tabulate(24)(d => (d, sample(100L + d, draws), 95.0 + d))
   private val small = List.tabulate(6)(d => (sample(200L + d, 2000), 98.0 + d))
   private val grid = IArray(0.0, 0.05, 0.1, 0.2, 0.4)
+  private val scales = IArray.tabulate(draws)(s => 0.2 + 0.1 * (s % 3))
 
   private val counts = DelayCountFixtures.model(groups = 1)
   private val horizon = 6
@@ -92,6 +93,9 @@ class ForecastBenchmark:
 
   @Benchmark
   def widen: IArray[Double] = ModelError.widen[Rand](forecast, 0.2).runA(Seed(3L)).value
+
+  @Benchmark
+  def newGroup: IArray[Double] = Hierarchy.newGroup[Rand](forecast, scales).runA(Seed(5L)).value
 
   @Benchmark
   def calibrateOverFive: Either[BayesError, ModelError.Calibration] =

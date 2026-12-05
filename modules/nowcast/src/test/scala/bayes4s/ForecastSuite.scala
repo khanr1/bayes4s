@@ -238,3 +238,64 @@ object ForecastSuite extends SimpleIOSuite with Approx with MonteCarlo:
     check(Ensemble.eq[String].eqv(once, again), "the same seed gave different futures")
       .and(check(!Ensemble.eq[String].eqv(once, other), "a different seed gave the same futures"))
   }
+
+  pureTest("the cumulative delay distribution is the running total written out, to the last bit") {
+    def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    // As it was written: a vector grown one total at a time from zero (docs/design.md, D-174).
+    def writtenOut(logPmf: IArray[Double]): List[Double] =
+      (0 until logPmf.length)
+        .foldLeft((Vector.empty[Double], 0.0)) { case ((collected, total), k) =>
+          val next = total + math.exp(logPmf(k))
+          (collected :+ next, next)
+        }
+        ._1
+        .toList
+    val cases = List(
+      IArray.empty[Double],
+      IArray(0.0),
+      IArray(math.log(0.2), math.log(0.5), math.log(0.3)),
+      IArray(Double.NegativeInfinity, -0.0, Double.NaN, -1.5),
+      IArray.tabulate(40)(k => -0.3 * k - math.log1p(k.toDouble))
+    )
+    forEach(cases) { logPmf =>
+      expect.same(writtenOut(logPmf).map(rawBits), Forecast.cumulative(logPmf).toList.map(rawBits))
+    }
+  }
+
+  test("each period's events take that period's delay: lag h for a close in period h") {
+    // Cut points at 550, 650 and 750 tilted by 1 000 t: at t = 0.5, 0.6, 0.7 and 0.8 every cut
+    // point but one is fifty logits from the boundary, so all the mass of period h's delay is at
+    // lag h. A close in period h is reported in period 2h; the odd periods stay empty, and they
+    // would not if the lags of one period were drawn from another's distribution.
+    val tilted = OrderedLogitDriftParams[Double](550.0, IArray(100.0, 100.0), 1000.0)
+    val samples = List.fill(50)(
+      DelayCountParams[Ar1TrendParams, OrderedLogitDriftParams, Double](flatRate, tilted)
+    )
+    val ensemble = Forecast.run(
+      Ar1Trend(),
+      OrderedLogitDrift(),
+      samples,
+      futureT,
+      periods,
+      pool,
+      SizeModel.unit,
+      rule,
+      ForecastSettings(),
+      Seed(6L)
+    )
+    val matrix = ensemble.values("count")
+    val perPeriod = (0 until ensemble.periods.count).map(p =>
+      (0 until ensemble.draws).foldLeft(0.0)((sum, s) => sum + matrix(s)(p)) / ensemble.draws
+    )
+    cats.effect.IO {
+      check(
+        List(1, 3, 5).forall(p => perPeriod(p) == 0.0),
+        s"an odd period holds events: ${perPeriod.toList}"
+      ).and(
+        check(
+          List(0, 2, 4, 6).forall(p => perPeriod(p) > 10.0),
+          s"the periods hold ${perPeriod.toList}"
+        )
+      )
+    }
+  }

@@ -85,9 +85,12 @@ object ModelError:
     else
       Monad[F]
         .replicateA(forecast.length, Rng[F].normal)
-        .map(noise =>
+        .map { drawn =>
+          // An array, not the list the draws arrive in: reading a list by position is a walk from
+          // its head, and a forecast has thousands of samples (docs/design.md, D-174).
+          val noise = IArray.from(drawn)
           IArray.tabulate(forecast.length)(i => applied(forecast(i), noise(i) * sigmaError))
-        )
+        }
 
   /** What the grid search found: the best scale, and every candidate's score. */
   final case class Calibration(sigmaError: Double, scores: IArray[(Double, Double)])

@@ -3349,3 +3349,159 @@ allows, not the one this JDK ships, and costs nothing where there is no `NaN`.
 `sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test` under fatal warnings: 638 of 638.
 The slow suites, which summarise every fit they make: 37 of 37. `docs/mdoc` and `doc` compile; the
 seven scripts pass.
+
+## After phase 13 — forecasting and scoring, with no number moved
+
+The last commit of the pass (D-174, D-177): what an ensemble's quantiles, a score, a backtest, a
+calibration and a nowcast forecast cost.
+
+### What is asserted
+
+| Check | Against | Result |
+|---|---|---|
+| `ModelError.widen` at 0, 1, 2, 17 and 400 samples and three scales: the values and the seed after | the draws of `replicateA` read by position from their list, written out | bit for bit |
+| `Hierarchy.newGroup` at 0, 1, 3 and 250 samples, some scales zero: the values and the seed after | the same | bit for bit |
+| an ensemble's quantiles, on one to three keys, mostly tied samples with both zeros, the infinities and `NaN`, at probabilities that include 0, 1, ½, −0.1 and `NaN` | `Quantile.quantile` of each period's samples, per probability | bit for bit |
+| `Crps.ensemble` on forecasts of up to sixty values with ties, both zeros, the infinities and `NaN`s of three bit patterns, and observations of the same | the score written out with `List.sorted` | bit for bit |
+| the score of a forecast sorted once | `Crps.ensemble` | bit for bit |
+| every row of a backtest of forty dates at three levels, forecasts with both zeros, `NaN` and infinities, observations with `NaN` | `Crps.ensemble`, `Calibration.pit`, `Calibration.bias`, `intervalScore` and `Quantile.quantile`, called per date | bit for bit |
+| the cumulative delay distribution, empty, of one term, with minus infinity, `-0.0` and `NaN` | the running total written out on a vector | bit for bit |
+| a forecast whose delay puts all of period h's mass at lag h | the periods it must fill, 0, 2, 4 and 6, and those it must leave empty | exact |
+| ForecastSuite's statistical checks, the ensemble's monoid laws, scoringutils' and the closed-form CRPS references | unchanged | green |
+
+### Nothing moved
+
+The harness, 10 059 lines and about 145 000 numbers, on this commit: the same file as on the copy
+of `feb596d`, as it was after each of the three commits.
+
+### What it buys
+
+The "before" column is this commit's starting point, measured on the same day after the previous
+commit: it already carries that commit's faster quantile copy and the Gaussian draw of the first,
+which `widen` and `newGroup` use. `newGroup` is added by this commit; on the copy of `feb596d` it
+takes 104 ± 1 ms.
+
+| Benchmark | Before | After | Change | Allocated per operation |
+|---|---|---|---|---|
+| `ForecastBenchmark.backtestOf24` | 47.3 ± 3.8 ms | 11.0 ± 0.0 ms | -77 % | 45.8 MB → 1.9 MB |
+| `ForecastBenchmark.calibrateOverFive` | 105 ± 1 ms | 16.7 ± 0.1 ms | -84 % | 94.0 MB → 82.6 MB |
+| `ForecastBenchmark.crpsOfOne` | 1 003 ± 10 µs | 405 ± 9 µs | -60 % | 1.6 MB → 80.0 kB |
+| `ForecastBenchmark.newGroup` | 101 ± 2 ms | 3.17 ± 0.08 ms | -97 % | 17.0 MB → 17.3 MB |
+| `ForecastBenchmark.nowcastOf1000` | 347 ± 2 ms | 253 ± 1 ms | -27 % | 2.5 GB → 1.9 GB |
+| `ForecastBenchmark.quantilesOfTenKeys` | 808 ± 4 ms | 275 ± 4 ms | -66 % | 720 MB → 240 MB |
+| `ForecastBenchmark.widen` | 98.0 ± 1.3 ms | 3.20 ± 0.03 ms | -97 % | 17.0 MB → 17.3 MB |
+
+`widen` and `newGroup` were the square of the sample: ten thousand reads by position from a list
+of ten thousand, fifty million steps in all.
+
+### Each change, alone
+
+`widen`, `newGroup`, `quantilesOfTenKeys` and `crpsOfOne` each exercise one change and nothing
+else of this commit. Where two share a benchmark, each was taken out again:
+
+| Change | Benchmark | Without it | With it |
+|---|---|---|---|
+| the delay distribution once per period | `nowcastOf1000` | 348.7 ± 5.4 ms | 251.6 ± 1.0 ms |
+| a backtest's one sort and one PIT | `backtestOf24` | 31.5 ± 0.3 ms | 11.0 ± 0.0 ms |
+
+### Tried and taken out
+
+| Change | Benchmark | Without it | With it |
+|---|---|---|---|
+| `SimulatedFuture.addAll`: a future in one pass | `nowcastOf1000` | 252.8 ± 0.6 ms | 251.6 ± 1.0 ms |
+
+Its test went with it. The figure for the nowcast forecast in the table above is the one without
+it, which is the code committed.
+
+### Mutations (6.6)
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `widen` | the noise read from the end of its list | the written-out widening |
+| `newGroup` | the draws read from the end of their list | the written-out group |
+| `Ensemble.quantiles` | a quantile read from the unsorted column | `Quantile.quantile` per column; the quantile of a sum |
+| `Ensemble.quantiles` | the periods read in reverse | `Quantile.quantile` per column |
+| `Crps` | a forecast with a `NaN` scored | the written-out score — once the suite had `NaN`s of other bit patterns, see below |
+| `Crps` | the spread's weights one place early | the written-out score, `properscoring`'s cases, the score's totality |
+| `Backtest` | the bias's sign flipped | every row against the public functions |
+| `Backtest` | the score of the unsorted forecast | the same |
+| `Backtest` | the upper bound at `alpha / 2` | the same, the arithmetic of the pieces, the aggregates |
+| `Forecast.cumulative` | its first entry left at zero | the written-out total, the period's own delay |
+| the forecast | each period's lags drawn from the next period's delay | the period's own delay — a test this commit added for it, see below |
+| the forecast | every event placed a period late | the delay test, the period's own delay |
+
+### Two gaps the mutations found
+
+Two mutations survived their first run, and both were gaps in the suites, not in the code.
+
+Dropping the `NaN` check from `Crps` changed nothing the suite could see. A `NaN` in a forecast
+makes both sums `NaN` by arithmetic, and the suite's only `NaN` was the canonical one, which the
+arithmetic carries through unchanged. A `NaN` of another bit pattern is carried through as itself,
+and the score would be that `NaN` and not the one the function promises. The generator now draws
+`NaN`s of three bit patterns, and the mutation fails.
+
+Drawing a period's lags from the next period's distribution changed nothing either: every forecast
+in the suite had a delay that does not move with time. The new test tilts the delay so far that all
+of period h's mass sits at lag h, and asks which periods fill. The mutation fails it, and so do the
+two other mutations of the forecast.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test` under fatal warnings: 646 of 646.
+The slow suites: 37 of 37. `docs/mdoc` and `doc` compile; the seven scripts pass.
+
+## After phase 13 — the pass as a whole
+
+Three commits, each measured against its own starting point above; here every benchmark against
+the baseline of the first section, the copy of `feb596d` on the same machine and the same day. The
+fitting figures are the second commit's, the diagnostics the third's, the forecasting the fourth's:
+no later commit touches the code an earlier one timed. The harness gave the same 10 059 lines after
+each of the three, and after each change taken out to measure the others.
+
+| Benchmark | Baseline | After the pass | Change | Allocated per operation |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnce` | 113 ± 1 µs | 96.1 ± 2.4 µs | -15 % | 508 kB → 451 kB |
+| `DelayGradientBenchmark.twelveAtOnceSized` | 101 ± 3 µs | 87.6 ± 1.5 µs | -13 % | 305 kB → 248 kB |
+| `DelayGradientBenchmark.twelveDelayByDelay` | 143 ± 1 µs | 115 ± 2 µs | -20 % | 683 kB → 468 kB |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 132 ± 3 µs | 107 ± 0 µs | -19 % | 480 kB → 265 kB |
+| `DelayGradientBenchmark.twentyFourAtOnce` | 253 ± 1 µs | 183 ± 11 µs | -28 % | 1.1 MB → 957 kB |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 238 ± 6 µs | 166 ± 7 µs | -30 % | 599 kB → 475 kB |
+| `DelayGradientBenchmark.twentyFourDelayByDelay` | 340 ± 2 µs | 249 ± 4 µs | -27 % | 1.9 MB → 999 kB |
+| `DiagnosticsBenchmark.drawsOfEightSchools` | 2.41 ± 0.03 ms | 1.53 ± 0.66 ms | -37 % | 20.7 MB → 13.6 MB |
+| `DiagnosticsBenchmark.essBulk` | 4.03 ± 0.11 ms | 1.22 ± 0.02 ms | -70 % | 12.8 MB → 8.7 MB |
+| `DiagnosticsBenchmark.essTail` | 1.95 ± 0.08 ms | 1.14 ± 0.05 ms | -41 % | 6.2 MB → 6.1 MB |
+| `DiagnosticsBenchmark.looOf200` | 425 ± 53 ms | 127 ± 2 ms | -70 % | 956 MB → 283 MB |
+| `DiagnosticsBenchmark.mcseMean` | 0.921 ± 0.011 ms | 0.457 ± 0.002 ms | -50 % | 3.1 MB → 3.0 MB |
+| `DiagnosticsBenchmark.powerScalingOfEightSchools` | 316 ± 6 ms | 34.0 ± 2.8 ms | -89 % | 749 MB → 103 MB |
+| `DiagnosticsBenchmark.rhatRank` | 6.58 ± 0.22 ms | 1.71 ± 0.05 ms | -74 % | 21.2 MB → 12.1 MB |
+| `DiagnosticsBenchmark.summaryOfEightSchools` | 171 ± 2 ms | 49.3 ± 0.6 ms | -71 % | 516 MB → 285 MB |
+| `ForecastBenchmark.backtestOf24` | 48.5 ± 5.1 ms | 11.0 ± 0.0 ms | -77 % | 58.2 MB → 1.9 MB |
+| `ForecastBenchmark.calibrateOverFive` | 118 ± 2 ms | 16.7 ± 0.1 ms | -86 % | 182 MB → 82.6 MB |
+| `ForecastBenchmark.crpsOfOne` | 1 008 ± 19 µs | 405 ± 9 µs | -60 % | 1.6 MB → 80.0 kB |
+| `ForecastBenchmark.newGroup` | 104 ± 1 ms | 3.17 ± 0.08 ms | -97 % | 35.0 MB → 17.3 MB |
+| `ForecastBenchmark.nowcastOf1000` | 349 ± 7 ms | 253 ± 1 ms | -28 % | 2.5 GB → 1.9 GB |
+| `ForecastBenchmark.quantilesOfTenKeys` | 837 ± 16 ms | 275 ± 4 ms | -67 % | 1.2 GB → 240 MB |
+| `ForecastBenchmark.widen` | 101 ± 3 ms | 3.20 ± 0.03 ms | -97 % | 35.0 MB → 17.3 MB |
+| `GradientBenchmark.ar1Gradient` | 145 ± 2 µs | 122 ± 6 µs | -16 % | 679 kB → 463 kB |
+| `GradientBenchmark.ar1Value` | 50.1 ± 0.8 µs | 45.5 ± 2.9 µs | -9 % | 63.6 kB → 63.6 kB |
+| `GradientBenchmark.varyingGradient` | 95.1 ± 93.3 µs | 43.7 ± 0.9 µs | -54 % (within the errors) | 969 kB → 484 kB |
+| `GradientBenchmark.varyingGradientSmall` | 2.61 ± 0.50 µs | 1.20 ± 0.05 µs | -54 % | 18.6 kB → 8.9 kB |
+| `GradientBenchmark.varyingGradientWithWrittenOutSlope` | 448 ± 39 µs | 410 ± 9 µs | -9 % (within the errors) | 4.1 MB → 3.6 MB |
+| `GradientBenchmark.varyingValue` | 84.2 ± 2.2 µs | 84.0 ± 1.2 µs | -0 % (within the errors) | 611 kB → 611 kB |
+| `ModelGradientBenchmark.countsFourGroups` | 685 ± 62 µs | 573 ± 3 µs | -16 % | 1.9 MB → 1.6 MB |
+| `ModelGradientBenchmark.countsOneGroup` | 169 ± 5 µs | 150 ± 5 µs | -12 % | 482 kB → 423 kB |
+| `ModelGradientBenchmark.countsOneGroupValue` | 88.3 ± 3.5 µs | 78.7 ± 0.7 µs | -11 % | 356 kB → 341 kB |
+| `ModelGradientBenchmark.dogsGradient` | 75.5 ± 8.0 µs | 78.0 ± 2.3 µs | +3 % (within the errors) | 274 kB → 255 kB |
+| `ModelGradientBenchmark.eightSchools` | 1.17 ± 0.04 µs | 0.992 ± 0.013 µs | -15 % | 6.6 kB → 5.1 kB |
+| `ModelGradientBenchmark.gaussianProcessGradient` | 23.7 ± 2.1 µs | 23.0 ± 0.3 µs | -3 % (within the errors) | 106 kB → 101 kB |
+| `NutsBenchmark.countsOneGroup` | 2 301 ± 106 ms | 1 970 ± 15 ms | -14 % | 7.0 GB → 6.0 GB |
+| `NutsBenchmark.eightSchoolsDense` | 20.0 ± 0.5 ms | 15.8 ± 0.1 ms | -21 % | 169 MB → 85.9 MB |
+| `NutsBenchmark.eightSchoolsDiagonal` | 12.2 ± 0.7 ms | 10.2 ± 0.0 ms | -16 % | 80.2 MB → 58.6 MB |
+| `NutsBenchmark.momentumOf50` | 25.3 ± 0.6 µs | 14.6 ± 0.2 µs | -42 % | 168 kB → 85.6 kB |
+
+Seventeen changes were kept, five tried and taken out because no benchmark could see them, and the
+following were left alone, as D-174 records: anything that would move the last bit or the tape —
+cut points and delay distributions shared across cells, the zero-Jacobian leaves, pairwise
+summation, a real-input FFT — and anything that would touch an agreed design: `Rev` without a boxed
+integer per node, which is where the triangle model's remaining boxing is, and the vectorised
+primitives overridden in `Real.double`.

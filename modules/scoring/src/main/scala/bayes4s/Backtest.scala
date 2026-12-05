@@ -133,13 +133,17 @@ object Backtest:
       alpha: Double
   ): BacktestResult[D] =
     val scored = cases.map { (date, forecast, observation) =>
-      val lower = Quantile.quantile(forecast, alpha / 2.0)
-      val upper = Quantile.quantile(forecast, 1.0 - alpha / 2.0)
+      // One sort for both quantiles and the score, and one PIT for the PIT and the bias, which is
+      // `1 - 2 pit` exactly as `Calibration.bias` computes it (docs/design.md, D-174).
+      val sorted = Quantile.sortedCopy(forecast)
+      val lower = Quantile.quantileOfSorted(sorted, alpha / 2.0)
+      val upper = Quantile.quantileOfSorted(sorted, 1.0 - alpha / 2.0)
+      val pit = Calibration.pit(forecast, observation)
       Scored(
         date,
-        Crps.ensemble(forecast, observation),
-        Calibration.pit(forecast, observation),
-        Calibration.bias(forecast, observation),
+        Crps.ensembleOfSorted(sorted, observation),
+        pit,
+        1.0 - 2.0 * pit,
         Calibration.intervalScore(lower, upper, observation, alpha),
         lower,
         upper,

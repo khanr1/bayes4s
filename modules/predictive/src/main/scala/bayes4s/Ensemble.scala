@@ -89,11 +89,15 @@ final case class Ensemble[K] private (
     */
   def quantiles(ps: List[Double]): Map[K, IArray[IArray[Double]]] =
     values.view.mapValues { matrix =>
+      // Each period's samples sorted once, for every probability: `Quantile.quantile` is the
+      // quantile of the sorted samples, so reading several from one sort is the same numbers
+      // (docs/design.md, D-174).
+      val sorted = IArray.tabulate(periods.count) { offset =>
+        Quantile.sortedCopy(IArray.tabulate(draws)(s => matrix(s)(offset)))
+      }
       IArray.from(
         ps.map { p =>
-          IArray.tabulate(periods.count) { offset =>
-            Quantile.quantile(IArray.tabulate(draws)(s => matrix(s)(offset)), p)
-          }
+          IArray.tabulate(periods.count)(offset => Quantile.quantileOfSorted(sorted(offset), p))
         }
       )
     }.toMap

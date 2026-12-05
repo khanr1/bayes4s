@@ -269,3 +269,44 @@ object EnsembleSuite extends SimpleIOSuite with Discipline with Checkers with Ap
       fewUlp
     )
   )
+
+  // --- one sort per period, read at every probability (docs/design.md, D-174) -----------------
+
+  test(
+    "the quantiles of every key are Quantile.quantile of each period's samples, to the last bit"
+  ) {
+    def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    val value = Gen.frequency(
+      6 -> Gen.choose(-3, 3).map(_.toDouble),
+      3 -> Gen.choose(-100.0, 100.0),
+      1 -> Gen.oneOf(-0.0, 0.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    )
+    val case_ = for
+      draws <- Gen.choose(1, 30)
+      count <- Gen.choose(1, 6)
+      keys <- Gen.choose(1, 3)
+      matrices <- Gen.listOfN(keys, Gen.listOfN(draws, Gen.listOfN(count, value)))
+      ps <- Gen.listOfN(
+        4,
+        Gen.oneOf(Gen.choose(0.0, 1.0), Gen.oneOf(0.0, 1.0, 0.5, -0.1, Double.NaN))
+      )
+    yield (draws, count, matrices, ps)
+    forall(case_) { (draws, count, matrices, ps) =>
+      val periods = Periods.monthly(YearMonth.of(2027, 1), count).getOrElse(Periods.empty)
+      val values = matrices.zipWithIndex.map { (matrix, k) =>
+        s"key$k" -> IArray.from(matrix.map(row => IArray.from(row)))
+      }.toMap
+      Ensemble.of(draws, periods, values) match
+        case Left(error) => failure(error.toString)
+        case Right(ensemble) =>
+          val got = ensemble.quantiles(ps)
+          forEach(values.toList) { (key, matrix) =>
+            val expected = ps.map { p =>
+              (0 until count).toList.map(offset =>
+                rawBits(Quantile.quantile(IArray.tabulate(draws)(s => matrix(s)(offset)), p))
+              )
+            }
+            expect.same(expected, got(key).toList.map(_.toList.map(rawBits)))
+          }.and(expect.same(values.keySet, got.keySet))
+    }
+  }

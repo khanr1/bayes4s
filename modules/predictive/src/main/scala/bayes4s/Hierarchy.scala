@@ -47,7 +47,11 @@ object Hierarchy:
     else
       Monad[F]
         .replicateA(levels.length, Rng[F].normal)
-        .map(drawn => IArray.tabulate(levels.length)(s => levels(s) + scales(s) * drawn(s)))
+        .map { list =>
+          // Indexed as an array, not walked as a list from its head at every sample (D-174).
+          val drawn = IArray.from(list)
+          IArray.tabulate(levels.length)(s => levels(s) + scales(s) * drawn(s))
+        }
 
   /** The same, for a group whose effects are correlated: a vector per sample.
     *

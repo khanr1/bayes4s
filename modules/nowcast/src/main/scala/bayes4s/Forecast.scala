@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 import cats.Monad
 import cats.syntax.all.*
 
@@ -209,13 +211,15 @@ object Forecast:
                   // started contributes only the share of itself that is left.
                   val factor = if h == 0 then settings.firstPeriodFactor else 1.0
                   val expected = math.exp(logRate(h)) * factor
-                  val pmf = delay.logPmf[Double](draw.delay, g, futureT(h))
+                  // The delay's distribution is the period's, not the event's: its cumulative
+                  // form is computed once for every event of the period (docs/design.md, D-174).
+                  val cdf = cumulative(delay.logPmf[Double](draw.delay, g, futureT(h)))
                   for
                     count <- Sampling.poisson[Rand](expected)
                     events <- (0 until count).toList.traverse { _ =>
                       for
                         payload <- pool.draw[Rand]
-                        lag <- Sampling.categorical[Rand](cumulative(pmf))
+                        lag <- Sampling.categorical[Rand](cdf)
                         amount <- size.draw[Rand](payload, futureT(h), lag)
                       yield (g, h, lag, payload, amount)
                     }
@@ -241,10 +245,13 @@ object Forecast:
       Simulator.run(simulator, IArray.from(repeated), seed)
 
   /** The cumulative distribution of a log pmf, which is what the alias-free sampler reads. */
-  private def cumulative(logPmf: IArray[Double]): IArray[Double] =
-    val running = (0 until logPmf.length).foldLeft((Vector.empty[Double], 0.0)) {
-      case ((collected, total), k) =>
+  private[bayes4s] def cumulative(logPmf: IArray[Double]): IArray[Double] =
+    // The same running total from the same zero, into a fresh array rather than a vector of boxes.
+    val running = new Array[Double](logPmf.length)
+    @tailrec def fill(k: Int, total: Double): Unit =
+      if k < logPmf.length then
         val next = total + math.exp(logPmf(k))
-        (collected :+ next, next)
-    }
-    IArray.from(running._1)
+        running(k) = next
+        fill(k + 1, next)
+    fill(0, 0.0)
+    IArray.unsafeFromArray(running)

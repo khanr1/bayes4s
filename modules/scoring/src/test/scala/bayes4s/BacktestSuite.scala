@@ -227,3 +227,48 @@ object BacktestSuite extends SimpleIOSuite with Approx:
         )
       )
   }
+
+  // --- one sort and one PIT per date (docs/design.md, D-174) -----------------------------------
+
+  pureTest("every scored date is the public functions of its forecast, to the last bit") {
+    def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    val forecasts = (0 until 40).toList.map { d =>
+      val n = 1 + (d * 7) % 23
+      IArray.tabulate(n) { i =>
+        (d + 3 * i) % 11 match
+          case 0 => -0.0
+          case 1 => 0.0
+          case 2 if d % 9 == 0 => Double.NaN
+          case 3 if d % 13 == 0 => Double.PositiveInfinity
+          case k => ((k * 37 + d) % 17 - 8).toDouble / (1 + d % 3)
+      }
+    }
+    val observations = (0 until 40).toList.map(d =>
+      if d % 10 == 0 then Double.NaN else if d % 7 == 0 then 0.0 else ((d * 5) % 13 - 6).toDouble
+    )
+    val cases = forecasts.zip(observations).zipWithIndex.map { case ((f, y), d) => (d, f, y) }
+    forEach(List(0.1, 0.5, 0.02)) { alpha =>
+      val result = Backtest.run(cases, alpha)
+      forEach(cases.zip(result.scored)) { case ((date, forecast, observation), row) =>
+        val lower = Quantile.quantile(forecast, alpha / 2.0)
+        val upper = Quantile.quantile(forecast, 1.0 - alpha / 2.0)
+        expect
+          .same(date, row.date)
+          .and(
+            expect.same(
+              List(
+                Crps.ensemble(forecast, observation),
+                Calibration.pit(forecast, observation),
+                Calibration.bias(forecast, observation),
+                Calibration.intervalScore(lower, upper, observation, alpha),
+                lower,
+                upper
+              ).map(rawBits),
+              List(row.crps, row.pit, row.bias, row.intervalScore, row.lower, row.upper)
+                .map(rawBits)
+            )
+          )
+          .and(expect.same(observation >= lower && observation <= upper, row.covered))
+      }
+    }
+  }

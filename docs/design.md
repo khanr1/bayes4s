@@ -2705,3 +2705,31 @@ with what defines it; each was measured alone by taking it out again (`docs/vali
 
 Not done: `Intervals.equalTailed` and `hpd`, and `Ecdf.values`, still sort boxed doubles; no
 benchmark times them.
+
+### D-177. Forecasting and scoring: arrays read by index, each sort once
+
+The last of the three commits of D-174, under the same rules (`docs/validation.md`).
+
+1. **Draws read as an array** (I). `ModelError.widen` and `Hierarchy.newGroup` drew their noise
+   with `replicateA`, which returns a list, and read it by position: the square of the sample in
+   list steps, which is what `calibrate` spent 70 % of its time on. Both now index an array made
+   from the list once. The same draws in the same order, read at the same places.
+2. **One sort per period** (O, S). `Ensemble.quantiles` sorted each period's samples once per
+   probability; it now sorts them once with `sortedCopy` and reads every probability with
+   `quantileOfSorted`, which is what `Quantile.quantile` does with one sort.
+3. **A score from a primitive sort** (S, B). `Crps.ensemble` sorts with `sortedCopy`, and its two
+   sums are loops in the same order. With no `NaN` the sorted forecast is the array `List.sorted`
+   gives; with one the score is `NaN` whatever the order. `Crps.ensembleOfSorted`,
+   `private[bayes4s]`, scores a forecast already sorted.
+4. **A backtest sorts each forecast once** (O). Both quantiles and the score read the one sorted
+   copy, and the PIT is computed once for the row's PIT and its bias, taken as `1 - 2 pit`, which
+   is the expression `Calibration.bias` evaluates.
+5. **The delay distribution once per period** (O, B). The forecast recomputed the cumulative
+   distribution of a period's delays for every event of the period; it now computes it once per
+   period, into an array, from the same running total.
+
+**Tried and taken out.** `SimulatedFuture.addAll`, a future built from all its events in one pass
+instead of a copy of a row per contribution, with the cells added in event order and the keys
+entering the map in the order `add` gives them. It kept every bit, and the nowcast forecast took
+252.8 ± 0.6 ms without it and 251.6 ± 1.0 ms with it. All of that benchmark's gain is the delay
+distribution computed once.

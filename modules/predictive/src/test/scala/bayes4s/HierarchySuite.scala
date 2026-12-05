@@ -163,3 +163,24 @@ object HierarchySuite extends SimpleIOSuite with MonteCarlo with Approx:
     check(short.isEmpty, s"mismatched lengths gave ${short.length} effects")
       .and(check(none.isEmpty, "no samples gave effects"))
   }
+
+  // --- the draws read as an array (docs/design.md, D-174) -------------------------------------
+
+  pureTest("a new group is the written-out one, value for value, at every number of samples") {
+    def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    // As it was written: the draws in the list `replicateA` returns, read by position.
+    def writtenOut(levels: IArray[Double], scales: IArray[Double]): Rand[IArray[Double]] =
+      Monad[Rand]
+        .replicateA(levels.length, Rng[Rand].normal)
+        .map(drawn => IArray.tabulate(levels.length)(s => levels(s) + scales(s) * drawn(s)))
+    forEach(List(0, 1, 3, 250)) { n =>
+      val levels = IArray.tabulate(n)(s => -1.0 + 0.01 * s)
+      val scales = IArray.tabulate(n)(s => if s % 4 == 0 then 0.0 else 0.5 + 0.002 * s)
+      val start = Seed(17L).fold(n.toLong)
+      val (afterExpected, expected) = writtenOut(levels, scales).run(start).value
+      val (afterGot, got) = Hierarchy.newGroup[Rand](levels, scales).run(start).value
+      expect
+        .same(expected.toList.map(rawBits), got.toList.map(rawBits))
+        .and(expect.same(afterExpected.toLong, afterGot.toLong))
+    }
+  }

@@ -18,6 +18,7 @@ package bayes4s
 
 import bayes4s.testkit.Approx
 import bayes4s.testkit.MonteCarlo
+import cats.Monad
 import weaver.SimpleIOSuite
 
 /** The model's own error: a Gaussian term on the log rate, for the part of the future no component
@@ -119,4 +120,28 @@ object ModelErrorSuite extends SimpleIOSuite with Approx with MonteCarlo:
           "two errors against their sum"
         )
       )
+  }
+
+  // --- the noise read as an array (docs/design.md, D-174) -------------------------------------
+
+  pureTest("a widened ensemble is the written-out one, value for value, at every length") {
+    def rawBits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    // As it was written: the draws in the list `replicateA` returns, read by position.
+    def writtenOut(forecast: IArray[Double], sigma: Double): Rand[IArray[Double]] =
+      Monad[Rand]
+        .replicateA(forecast.length, Rng[Rand].normal)
+        .map(noise =>
+          IArray.tabulate(forecast.length)(i => ModelError.applied(forecast(i), noise(i) * sigma))
+        )
+    forEach(List(0, 1, 2, 17, 400)) { n =>
+      val forecast = IArray.tabulate(n)(i => if i % 5 == 0 then 0.0 else 3.0 + i % 7)
+      forEach(List(0.25, 1e-3, 2.0)) { sigma =>
+        val start = Seed(31L).fold(n.toLong)
+        val (afterExpected, expected) = writtenOut(forecast, sigma).run(start).value
+        val (afterGot, got) = ModelError.widen[Rand](forecast, sigma).run(start).value
+        expect
+          .same(expected.toList.map(rawBits), got.toList.map(rawBits))
+          .and(expect.same(afterExpected.toLong, afterGot.toLong))
+      }
+    }
   }

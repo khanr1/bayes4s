@@ -8,6 +8,29 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### A performance pass that moves no number: forecasting and scoring (6 December 2026)
+
+Every quantile, score, widened ensemble and forecast is the same to the last bit (D-174,
+D-177).
+
+Changed
+
+- **`ModelError.widen` and `Hierarchy.newGroup` read their draws as an array**, not by position
+  from a list. On ten thousand samples: about 100 ms before, 3.2 after each; `ModelError.calibrate`
+  over five scales and six dates, 105 ms before, 16.7 after.
+- **`Ensemble.quantiles` sorts each period once** for every probability. Ten keys of 10 000 × 60
+  at three probabilities: 808 ms before, 275 after.
+- **`Crps.ensemble` sorts primitively, and `Backtest.run` sorts each forecast once** for its
+  quantiles and its score. One score of 10 000 samples: 1.00 ms before, 0.41 after; a backtest of
+  twenty-four dates, 47 ms before, 11 after.
+- **A forecast computes a period's delay distribution once**, not once per event. A nowcast
+  forecast of a thousand futures: 347 ms before, 253 after.
+
+Added
+
+- `ForecastBenchmark.newGroup`, and bit-for-bit tests of each change against its definition
+  written out or the public functions it stands for.
+
 ### A performance pass that moves no number: after the fit (5 December 2026)
 
 Every diagnostic, summary and weight is the same to the last bit (D-174, D-176).
