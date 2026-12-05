@@ -2986,3 +2986,117 @@ tolerance was involved in the correction.
 `sbt test` under fatal warnings: 608 of 608. The slow suites, which summarise every fit they
 make through these statistics: 37 of 37.
 
+
+## After phase 13 — a performance pass that moves no number
+
+The maintainer asked for a faster library at no cost to anything agreed, with the strict reading:
+no value, gradient, draw, diagnostic, score or node count may move, not even in its last bit
+(D-174). The pass is four commits: this one measures, and the next three change fitting, the
+diagnostics after a fit, and forecasting and scoring, in that order. Each change is kept only if
+the comparison below is empty and a benchmark gains more than its error bars.
+
+### How "nothing moved" is checked across the library
+
+The suites compare each change with the formula or public function that defines it. Across the
+whole library, a harness that is never committed prints the raw bits of what the library computes,
+and the output of the code being changed is compared with the output of a copy of commit
+`feb596d`, made for the purpose and kept for all four commits:
+
+- the value and gradient of every benchmarked model and every posteriordb model at five points,
+  and of the reporting-triangle model at one, three and four groups with its rows and derived
+  rates;
+- every vectorised primitive of the tape; `lgamma` and both Poisson laws for every count below
+  1 200;
+- the samplers of `Rng` and `Batch`, momenta, velocities and kinetic terms on both metrics;
+- chains of `runNuts` — the eight schools on a diagonal and on a dense metric, a start from the
+  prior median, a uniform start with four attempts, the triangle model — and of
+  `runNutsGenerative`, with `Mcmc.draws` and `Sbc.run`;
+- `Summary.of` and its table, power scaling, the four convergence statistics on six awkward
+  samples, intervals, the empirical CDF and its band, `Loo`, the FFT;
+- an ensemble's quantiles, totals and regrouping, `Crps`, the PIT, the bias, a backtest,
+  `ModelError.widen` and `calibrate`, `Hierarchy`, a nowcast forecast and `SimulatedFuture.add`.
+
+That is 10 059 lines and about 145 000 numbers. Run twice on the copy, the two outputs are the same
+file; run on this commit, which changes no library code, it is the same file again.
+
+### The baseline
+
+JMH, 3 warmup and 5 measurement iterations of 2 s, one fork, one thread, an Apple M2 Pro with
+16 GB, OpenJDK 25, measured on 5 December 2026 from the copy of `feb596d`. The allocation column
+is JMH's `-prof gc` figure per operation, which does not depend on the clock. The four classes
+added here time only models a suite checks: the eight schools, `dogs` and the Gaussian process of
+the posteriordb suite (public data), and the triangle model of `DelayCountFixtures` — 36 months, 12
+delays, one or four groups — whose four-group grid `DelayCountSuite` now checks against the
+dual-number oracle. A NUTS benchmark is one fixed-seed chain: 200 warmup and 200 sampling
+iterations for the eight schools, 100 and 50 for the triangle model.
+
+| Benchmark | Time per operation | Allocated per operation |
+|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnce` | 113 ± 1 µs | 508 kB |
+| `DelayGradientBenchmark.twelveAtOnceSized` | 101 ± 3 µs | 305 kB |
+| `DelayGradientBenchmark.twelveDelayByDelay` | 143 ± 1 µs | 683 kB |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 132 ± 3 µs | 480 kB |
+| `DelayGradientBenchmark.twentyFourAtOnce` | 253 ± 1 µs | 1.1 MB |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 238 ± 6 µs | 599 kB |
+| `DelayGradientBenchmark.twentyFourDelayByDelay` | 340 ± 2 µs | 1.9 MB |
+| `DiagnosticsBenchmark.essBulk` | 4.03 ± 0.11 ms | 12.8 MB |
+| `DiagnosticsBenchmark.essTail` | 1.95 ± 0.08 ms | 6.2 MB |
+| `DiagnosticsBenchmark.looOf200` | 425 ± 53 ms | 956 MB |
+| `DiagnosticsBenchmark.mcseMean` | 0.921 ± 0.011 ms | 3.1 MB |
+| `DiagnosticsBenchmark.powerScalingOfEightSchools` | 316 ± 6 ms | 749 MB |
+| `DiagnosticsBenchmark.rhatRank` | 6.58 ± 0.22 ms | 21.2 MB |
+| `DiagnosticsBenchmark.summaryOfEightSchools` | 171 ± 2 ms | 516 MB |
+| `ForecastBenchmark.backtestOf24` | 48.5 ± 5.1 ms | 58.2 MB |
+| `ForecastBenchmark.calibrateOverFive` | 118 ± 2 ms | 182 MB |
+| `ForecastBenchmark.crpsOfOne` | 1 008 ± 19 µs | 1.6 MB |
+| `ForecastBenchmark.nowcastOf1000` | 349 ± 7 ms | 2.5 GB |
+| `ForecastBenchmark.quantilesOfTenKeys` | 837 ± 16 ms | 1.2 GB |
+| `ForecastBenchmark.widen` | 101 ± 3 ms | 35.0 MB |
+| `GradientBenchmark.ar1Gradient` | 145 ± 2 µs | 679 kB |
+| `GradientBenchmark.ar1Value` | 50.1 ± 0.8 µs | 63.6 kB |
+| `GradientBenchmark.varyingGradient` | 95.1 ± 93.3 µs | 969 kB |
+| `GradientBenchmark.varyingGradientSmall` | 2.61 ± 0.50 µs | 18.6 kB |
+| `GradientBenchmark.varyingGradientWithWrittenOutSlope` | 448 ± 39 µs | 4.1 MB |
+| `GradientBenchmark.varyingValue` | 84.2 ± 2.2 µs | 611 kB |
+| `ModelGradientBenchmark.countsFourGroups` | 685 ± 62 µs | 1.9 MB |
+| `ModelGradientBenchmark.countsOneGroup` | 169 ± 5 µs | 482 kB |
+| `ModelGradientBenchmark.countsOneGroupValue` | 88.3 ± 3.5 µs | 356 kB |
+| `ModelGradientBenchmark.dogsGradient` | 75.5 ± 8.0 µs | 274 kB |
+| `ModelGradientBenchmark.eightSchools` | 1.17 ± 0.04 µs | 6.6 kB |
+| `ModelGradientBenchmark.gaussianProcessGradient` | 23.7 ± 2.1 µs | 106 kB |
+| `NutsBenchmark.countsOneGroup` | 2 301 ± 106 ms | 7.0 GB |
+| `NutsBenchmark.eightSchoolsDense` | 20.0 ± 0.5 ms | 169 MB |
+| `NutsBenchmark.eightSchoolsDiagonal` | 12.2 ± 0.7 ms | 80.2 MB |
+| `NutsBenchmark.momentumOf50` | 25.3 ± 0.6 µs | 168 kB |
+
+`varyingGradient` is the bimodal benchmark the section on the gradient's two costs describes, and
+its error bar says so; it is not read as evidence for or against anything below.
+
+### Where the time goes
+
+`-prof jfr` on eleven of the benchmarks, the share of execution samples under each frame:
+
+| Benchmark | Where the samples are |
+|---|---|
+| triangle model, one group, gradient | 81 % in the likelihood. A quarter of all samples in boxing (`boxToDouble` 21 %, `boxToInteger` 10 %): the folds of the vectorised primitives, and the generic interface of `Real` on the tape. `log1p` 15 %, from the logistic terms of the delay distribution; the reverse sweep 7 %, `reserve` 6 %, `lgamma` 4 % |
+| `dogs`, gradient | 59 % in `Real.vectorOf` on the tape, a generic `tabulate` (`array_apply` 18 %, `Array.tabulate` 9 %) |
+| eight schools, NUTS | 40 % in gradients; `cats.Eval` 10 % and `Array.tabulate` 5 %, the `State` steps and the leapfrog's arrays |
+| triangle model, NUTS | 98 % in gradients, as above |
+| `Summary.of` | the rank transform 56 % (`averageRanks` 43 %), the autocovariance 30 % (`Fft.run` 19 % in itself) |
+| `PowerScaling.analyse` | `sensitivity` 98 %: `jensenShannon` 54 %, the weights 27 %, `Pareto.smoothRightTail` 25 %, `essTailParts` 16 % |
+| `Loo.psis` | `Pareto.smoothRightTail` 91 %, nearly all of it its boxed stable sort |
+| `Ensemble.quantiles` | sorting 90 %: each column is sorted once per probability |
+| `Backtest.run` | `Crps.ensemble` 59 % (a boxed sort), `Quantile.quantile` 40 % (a sort per quantile) |
+| `ModelError.calibrate` | `widen` 70 %, reading a `List` by position |
+| a nowcast forecast | `Forecast.cumulative` 28 %; `cats.Eval` and boxing throughout the simulation |
+
+This confirms the order of the three commits that follow and the changes each plans, with two
+refinements. In `Pareto.smoothRightTail` it is the stable sort of boxed doubles that costs, not
+only the map it writes the tail back through. And `Forecast.cumulative` is a cost the plan did not
+list; it is looked at in the forecasting commit, under the same rules.
+
+The quarter of a nowcast gradient spent boxing has two sources the profile does not separate: the
+folds of the vectorised primitives, which the next commit removes, and the generic interface of
+`Real` on the tape, which only a refactoring of `Rev` would remove. That refactoring touches an
+agreed design and is deferred (D-174); the next commit's figures say how much of the quarter was
+the first.

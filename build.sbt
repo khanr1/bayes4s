@@ -304,12 +304,18 @@ lazy val testkit = mod("testkit")
     )
   )
 
-// The benchmarked models are the test models of `distributions` (`TestModels`): a benchmark that
-// measured a model written for it would measure something no suite checks. `compile->test` is what
-// puts them on the benchmark classpath.
+// The benchmarked models are test models: `distributions`' `TestModels`, the posteriordb models of
+// `diagnostics`' test sources and `nowcast`'s `DelayCountFixtures`. A benchmark that measured a
+// model written for it would measure something no suite checks. `compile->test` is what puts them
+// on the benchmark classpath; `scoring` is there for the scoring benchmarks (docs/design.md, D-174).
 lazy val benchmarks = mod("benchmarks")
   .enablePlugins(JmhPlugin, NoPublishPlugin)
-  .dependsOn(nowcast, distributions % "compile->test")
+  .dependsOn(
+    nowcast % "compile->test",
+    distributions % "compile->test",
+    diagnostics % "compile->test",
+    scoring
+  )
 
 // The demonstration page's figures are validated against the committed Vega-Lite schema, the
 // same way `plot`'s own suite does it (docs/design.md).

@@ -8,6 +8,24 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### A performance pass that moves no number: the measurements (5 December 2026)
+
+Nothing in the library changes here. The pass that follows may not move a value, a gradient, a draw
+or a score by one bit (D-174), and this is what it is measured against.
+
+Added
+
+- **Four benchmark classes**: `ModelGradientBenchmark` (the gradients of the eight schools, `dogs`,
+  the Gaussian process and a reporting-triangle model at one and four groups), `NutsBenchmark`
+  (fixed-seed chains on a diagonal and a dense metric, and a momentum), `DiagnosticsBenchmark`
+  (the four convergence statistics, `Summary.of`, power scaling, `Loo`) and `ForecastBenchmark`
+  (quantiles of an ensemble, `Crps`, a backtest, `ModelError.widen` and `calibrate`, a nowcast
+  forecast). They time only models a suite checks.
+- `DelayCountFixtures`, the synthetic grid of `DelayCountSuite`, shared with the benchmarks, and a
+  test of its four-group form against the dual-number oracle.
+- The baseline of all thirty-six benchmarks, with their allocations and a profile of where the time
+  goes, in `docs/validation.md`.
+
 ### The rank normalisation in one sort (1 December 2026)
 
 Changed

@@ -161,6 +161,29 @@ object DelayCountSuite extends SimpleIOSuite with Approx with MonteCarlo:
       .and(check(taped.value.isFinite, s"the target is ${taped.value}"))
   }
 
+  pureTest("on three years of twelve delays in four groups, the gradient agrees with the oracle") {
+    // The grid the benchmarks time (`DelayCountFixtures`): what is timed has to be what is checked.
+    val large = DelayCountFixtures.model(groups = 4)
+    val target = Model.target(large)
+    val point = DelayCountFixtures.at(large.params.unconstrainedSize)
+    val taped = Reverse.valueAndGradient(target, point)
+    val oracle = Dual.gradient(target, point)
+    val reported = (0 until large.data.groups).map(g =>
+      (0 until large.data.months).foldLeft(0) { (sum, m) =>
+        sum + (0 to large.data.maxLag).foldLeft(0)((inner, k) =>
+          if large.data.visible.isVisible(m, k) then inner + large.data.counts(g)(m)(k) else inner
+        )
+      }
+    )
+    check(reported.forall(_ > 500), s"the groups report $reported events")
+      .and(closeRel(taped.value, Dual.value(target, point), 1e-13, "the value"))
+      .and(
+        (0 until point.length)
+          .map(i => closeRel(taped.gradient(i), oracle(i), 1e-11, s"d/du($i)"))
+          .reduce(_.and(_))
+      )
+  }
+
   pureTest("the derived rate is the rate the component computed") {
     val lambda = model.derived(point)("lambda")
     val logRate = Ar1Trend().logRate[Double](point.rate, 0, t)

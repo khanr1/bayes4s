@@ -2519,3 +2519,72 @@ An infinite draw is not a `NaN` and is ranked where it belongs, at an end, as it
 
 No `var` and no `while` were needed, so the register above is unchanged.
 
+
+### D-174. A performance pass that moves no number: five kinds of change, kept only if it pays
+
+The maintainer asked for the library to go faster without giving up anything agreed, and chose the
+strict reading: **nothing moves**. Every value, gradient and draw of every chain, every diagnostic,
+every score and every `Reverse.nodeCount` stays what it was, to the last bit. A faster fit that
+followed another trajectory would be a correct fit and a different one, and anyone who stores fits
+and compares them would see the difference as a break (the argument of D-172, made for the whole
+pass).
+
+**The five kinds.** Every change in the pass is one of these, and none of them changes an
+operation, its operands or their order:
+
+| Kind | What it is |
+|---|---|
+| **B**, boxing removed | the same `+` and `*`, left to right, in a `@tailrec` loop or a registered `while` instead of a `foldLeft` or `tabulate` that boxes each double |
+| **O**, once and not twice | the same pure function of the same arguments, kept instead of computed again |
+| **T**, a table | an immutable table holding exactly `f(k)`, computed by `f`, read in place of `f(k)` |
+| **S**, a primitive sort | `Arrays.sort` on a fresh `double[]` instead of a boxed `List.sorted`; the default `Ordering[Double]` is `Double.compare`, which is that order exactly (`-0.0` before `0.0`, `NaN` last), and D-173 already relies on it |
+| **I**, indexing | a list read by position, or a `Map` used as an array, replaced by access to the same elements in constant time |
+
+**How "nothing moves" is checked.** Twice, in two ways that do not lean on each other.
+
+1. *In the suites*, each change is compared bit for bit with what defines it: the formula written
+   out in the suite in the same order (the method of D-172), or the public function the faster form
+   stands in for. A test never compares with output this library produced before, which the testing
+   rules forbid.
+2. *Across the whole library*, a harness that is never committed prints the raw bits of about
+   145 000 numbers — the gradients of every benchmarked model, chains of `runNuts` on several
+   models and metrics, `Sbc`, the batch samplers, summaries, `Loo`, power scaling, the FFT,
+   ensembles, scores, a backtest, a calibration and a nowcast forecast — and the output of the code
+   being changed is compared with the output of a copy of commit `feb596d`, made for the purpose.
+   It runs twice on the copy first, to show it is deterministic. It is a comparison of two builds,
+   not a golden file: a golden file would be earlier output of this library kept as a reference.
+
+**Keep or revert.** A change goes in only if the harness comparison is empty **and** a benchmark
+that exercises it gains more than its error bars. Otherwise it is reverted, and recorded in
+`docs/validation.md` as tried and not kept. An annotated site or an extra helper is a cost, and a
+change has to pay for it.
+
+**What the benchmarks measure.** Only models a suite already checks, as the build comment on
+`benchmarks` asks: the eight schools, `dogs` and the Gaussian process of the posteriordb suite, and
+a reporting-triangle model whose synthetic data moved from `DelayCountSuite` into a shared test
+object, `DelayCountFixtures`, so that the grid that is timed is the grid that is checked. The suite
+gained a test of that grid against the dual-number oracle. `benchmarks` depends on the test code
+of `nowcast`, `distributions` and `diagnostics`, and on `scoring`; it is not published.
+
+**Rules kept.** No public signature changes; every new helper is `private[bayes4s]`. No dependency
+is added; the profilers are JMH's own `-prof gc` and `-prof jfr`. New `var` and `while` go only in
+files already in the register of D-13, each annotated and counted there; everywhere else a loop is
+a local `@tailrec` function. A fresh array written in place and wrapped on the way out follows
+`Quantile.sortedCopy`, which already does it.
+
+**Deferred, because each moves bits or the tape.**
+
+- Sharing the cut points and the delay distribution across months and groups — about two fifths of
+  a nowcast tape. The adjoints would be summed in another order.
+- Dropping the leaves of a zero Jacobian, and the `0.0 + exp(u)` of a lower bound at zero.
+- `scale` and `shift` primitives on `Real`.
+- Pairwise summation, a real-input FFT, alias tables over a stratum's members only.
+
+**Deferred, because each touches an agreed design**, though in principle each keeps the bits.
+
+- A `Rev` that is not boxed as an `Integer` wherever generic code handles it. The profile of a
+  nowcast gradient puts a quarter of its samples in boxing, much of it there; removing it is a
+  refactoring of `Real` and `Rev`, not a change inside them.
+- Overriding the vectorised primitives in `Real.double`, which would stop it inheriting the
+  defaults that say what those primitives mean.
+- A cache of `logBinomialCoefficient` per cell, which would be state that outlives a call.
