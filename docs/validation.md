@@ -3101,6 +3101,10 @@ folds of the vectorised primitives, which the next commit removes, and the gener
 agreed design and is deferred (D-174); the next commit's figures say how much of the quarter was
 the first.
 
+*Corrected on 6 December 2026: the recording holds no boxed double, and the frame these samples
+were read under is one a gradient never runs. See "A correction: no double was boxed" in the
+section of D-183.*
+
 ## After phase 13 — the fitting path, with no number moved
 
 The first of the three commits of the pass (D-174, D-175): what a gradient, a leapfrog step and a
@@ -3195,6 +3199,9 @@ and `boxToInteger` 7 % of the samples, against 21 % and 10 % before. The folds n
 what remains comes from the other source that section named, the generic interface of `Real` on
 the tape, which only the refactoring of `Rev` that D-174 defers would remove. The gradient is 12 %
 faster and allocates 12 % less, and the share did not fall: the folds were the smaller part.
+
+*Corrected on 6 December 2026: this reading of the recording was wrong, and the conclusion drawn
+from it with it. See "A correction: no double was boxed" in the section of D-183.*
 
 ### Tried and taken out
 
@@ -3782,3 +3789,287 @@ new code mutates nothing.
 The four functions are new members, on `Real` through the hook and in `Special`, and no existing
 code calls them. NOTICE is unchanged, since nothing was ported. No existing value, gradient or draw
 can have moved, so the harness of D-174 and the benchmarks were not rerun for this part.
+
+## The gradient again — each exponential once, with no number moved (D-183)
+
+The maintainer asked that the work be on `faster-gradients` and that gradients go faster. The
+branch was at `feb596d` with no commit of its own, and was fast-forwarded to `main`. What follows
+was measured on 6 December 2026, on the machine and with the JMH settings of the baseline above.
+Every comparison is of two builds run alternately, two rounds each unless it says otherwise: this
+working tree, and a clone of the repository at the commit named, which the harness and the added
+benchmark are copied into.
+
+### The phases since the first pass cost nothing, and moved nothing
+
+`f2871a0` is the commit before D-179; `64516cc` is the commit of D-182.
+
+| Benchmark | `f2871a0`, round 1 | `64516cc`, round 1 | `f2871a0`, round 2 | `64516cc`, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 88.3 ± 0.3 µs | 90.2 ± 0.7 µs | 88.6 ± 0.7 µs | 88.0 ± 0.8 µs |
+| `GradientBenchmark.ar1Gradient` | 118 ± 2 µs | 117 ± 4 µs | 117 ± 3 µs | 118 ± 3 µs |
+| `GradientBenchmark.varyingValue` | 84.7 ± 0.4 µs | 84.6 ± 0.4 µs | 86.1 ± 0.5 µs | 84.6 ± 0.3 µs |
+| `ModelGradientBenchmark.countsFourGroups` | 578 ± 6 µs | 578 ± 3 µs | 576 ± 2 µs | 576 ± 2 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 150 ± 1 µs | 150 ± 3 µs | 150 ± 1 µs | 149 ± 3 µs |
+| `ModelGradientBenchmark.countsOneGroupValue` | 79.6 ± 0.3 µs | 79.4 ± 0.2 µs | 75.7 ± 0.4 µs | 79.0 ± 2.5 µs |
+
+No difference is outside the error bars in both rounds, and each one that is outside them in one
+round has the other sign, or none, in the other. A first run of the whole set, taken while the
+machine was loaded (a load average of 9), showed gradients 12 to 26 % slower and is not evidence
+of anything: it is why every comparison here alternates.
+
+The harness of the first pass gives the same 10 059 lines at `f2871a0` and at `64516cc`, and they
+are the lines of 5 December.
+
+### A correction: no double was boxed
+
+"The quarter spent boxing", above, read 24 % of the samples of the triangle model's gradient as
+`boxToDouble`. In the recording it was read from:
+
+- the frame under those samples is `Real.double.log1mInvLogit`: the `Double` interpreter, which
+  `Reverse.valueAndGradient` never calls;
+- the 2 682 allocation samples hold no `java.lang.Double`. Leaving out one sample of an iterator
+  that the profiler weighted at 30 % of everything, they are arrays of doubles 43 % of the bytes,
+  arrays of ints 29 %, `Integer` 21 %, tuples 4 %.
+
+A recording of the same benchmark after the third change below names `boxToDouble` for 9 % of the
+samples, under `Real.double.plus` and `Real.double.minus`, in a fork that again runs the tape and
+nothing else. So the frame is not to be believed, before or after, and what those samples were the
+recording cannot say. What is measured is in the tables below: the gradient lost 18 % of its time
+when the logistic terms of the delay distribution were computed another way. Why the sampler names
+that frame was not established. The same recording: the reverse sweep 20 % of the samples, reads
+of the interpreter's arrays from generic code 15 %, `log1p` 5 %, `reserve` 4 %.
+
+### What is asserted
+
+- `LogExpSuite`: at 447 arguments — both zeros, both sides of where `exp` underflows and
+  overflows, the infinities, `NaN` and a ladder between — `decay` is even and each of
+  `log1pExpGiven`, `invLogitGiven`, `logInvLogitGiven` and `log1mInvLogitGiven` is its public
+  function to the last bit. On 325 vectors of up to twelve elements, some holding an infinity or
+  a `NaN`, `logSumExp` is its two folds written out.
+- `ReversePrimitivesSuite` already held the Bernoulli and binomial sums to their formulas written
+  out with the public functions, value, partials and node count, and still does. It gains a test
+  of code that did not change and that the third change leans on: `invLogit`, `logInvLogit`,
+  `log1mInvLogit` and `log1pExp` on the tape give the value and the derivative `LogExp` gives, in
+  one node each, at log odds that include those `exp` underflows and overflows at.
+- `LogDensityGradientSuite` and `LogDensityTotalitySuite` already held every category at once to
+  each category in turn: the tape's value, gradient and node count, and the values at any
+  doubles, by their raw bits. `LogDensitySuite` adds an interpreter whose `minus` gives the
+  double above the difference of the values, where the two forms must still agree.
+
+### Nothing moved
+
+The harness on every state the tree was in — after each change, with each of the three trials
+below in place, and on the final tree — against a clone of `64516cc`: the same 10 059 lines every
+time.
+
+### What it buys
+
+One round of every gradient and NUTS benchmark, and of the two diagnostics that sum exponentials:
+the clone of `64516cc`, then this tree. "Within the errors" marks a change smaller than the two
+error bars together.
+
+| Benchmark | Before | After | Change | Allocated per call |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnce` | 97.2 ± 6.0 µs | 92.4 ± 2.5 µs | -5 % (within the errors) | 451 kB → 469 kB |
+| `DelayGradientBenchmark.twelveAtOnceSized` | 88.0 ± 0.4 µs | 84.1 ± 0.6 µs | -4 % | 248 kB → 258 kB |
+| `DelayGradientBenchmark.twelveDelayByDelay` | 118 ± 3 µs | 117 ± 2 µs | -1 % (within the errors) | 468 kB → 463 kB |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 106 ± 0 µs | 109 ± 1 µs | +3 % | 255 kB → 260 kB |
+| `DelayGradientBenchmark.twentyFourAtOnce` | 184 ± 8 µs | 179 ± 1 µs | -3 % (within the errors) | 969 kB → 975 kB |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 169 ± 7 µs | 162 ± 1 µs | -4 % (within the errors) | 475 kB → 492 kB |
+| `DelayGradientBenchmark.twentyFourDelayByDelay` | 257 ± 1 µs | 248 ± 3 µs | -3 % | 999 kB → 971 kB |
+| `DiagnosticsBenchmark.looOf200` | 128 ± 1 ms | 118 ± 1 ms | -8 % | 283 MB → 167 MB |
+| `DiagnosticsBenchmark.powerScalingOfEightSchools` | 33.3 ± 1.9 ms | 33.4 ± 1.7 ms | +0 % (within the errors) | 101 MB → 99.9 MB |
+| `GradientBenchmark.ar1Gradient` | 117 ± 3 µs | 117 ± 3 µs | -1 % (within the errors) | 463 kB → 463 kB |
+| `GradientBenchmark.ar1Value` | 43.7 ± 1.3 µs | 43.7 ± 0.5 µs | +0 % (within the errors) | 63.6 kB → 63.6 kB |
+| `GradientBenchmark.varyingGradient` | 43.1 ± 0.2 µs | 44.0 ± 0.2 µs | +2 % | 484 kB → 484 kB |
+| `GradientBenchmark.varyingGradientSmall` | 1.21 ± 0.01 µs | 1.21 ± 0.01 µs | -0 % (within the errors) | 8.9 kB → 8.9 kB |
+| `GradientBenchmark.varyingGradientWithWrittenOutSlope` | 419 ± 4 µs | 417 ± 6 µs | -0 % (within the errors) | 3.6 MB → 3.6 MB |
+| `GradientBenchmark.varyingValue` | 84.5 ± 0.4 µs | 84.6 ± 0.4 µs | +0 % (within the errors) | 611 kB → 611 kB |
+| `ModelGradientBenchmark.countsFourGroups` | 585 ± 3 µs | 434 ± 2 µs | -26 % | 1.6 MB → 1.6 MB |
+| `ModelGradientBenchmark.countsOneGroup` | 149 ± 3 µs | 107 ± 1 µs | -28 % | 423 kB → 409 kB |
+| `ModelGradientBenchmark.countsOneGroupValue` | 81.2 ± 0.4 µs | 66.3 ± 0.4 µs | -18 % | 343 kB → 316 kB |
+| `ModelGradientBenchmark.dogsGradient` | 76.5 ± 1.0 µs | 64.6 ± 1.9 µs | -15 % | 255 kB → 261 kB |
+| `ModelGradientBenchmark.eightSchools` | 0.987 ± 0.001 µs | 0.993 ± 0.003 µs | +1 % | 5.1 kB → 5.1 kB |
+| `ModelGradientBenchmark.gaussianMixtureGradient` | 439 ± 2 µs | 422 ± 2 µs | -4 % | 1.7 MB → 1.5 MB |
+| `ModelGradientBenchmark.gaussianProcessGradient` | 24.3 ± 0.2 µs | 24.0 ± 0.7 µs | -1 % (within the errors) | 103 kB → 102 kB |
+| `NutsBenchmark.countsOneGroup` | 2 095 ± 7 ms | 1 557 ± 7 ms | -26 % | 6.1 GB → 6.1 GB |
+| `NutsBenchmark.eightSchoolsDense` | 15.2 ± 0.1 ms | 15.2 ± 0.2 ms | -0 % (within the errors) | 86.4 MB → 86.2 MB |
+| `NutsBenchmark.eightSchoolsDiagonal` | 10.2 ± 0.0 ms | 9.84 ± 0.09 ms | -4 % | 58.5 MB → 58.2 MB |
+| `NutsBenchmark.momentumOf50` | 14.7 ± 0.1 µs | 14.7 ± 0.1 µs | -0 % (within the errors) | 85.6 kB → 85.7 kB |
+
+The triangle model's gradient is 28 % faster at one group and 26 % at four, and its NUTS chain
+26 %: 2.09 s to 1.56 s. Its value on doubles, which takes the same path through the ordered
+logistic, is 18 % faster. `dogs`, whose likelihood is one Bernoulli sum, gains 15 %. `Loo` gains
+8 % and allocates 116 MB less. The mixture's row is the benchmark with two modes described below.
+
+Three rows are outside their error bars the wrong way: `twelveDelayByDelaySized` by 2.6 %,
+`varyingGradient` by 1.9 % and `eightSchools` by 0.6 %. None of the three runs a line this pass
+changed — the delay-by-delay function calls `orderedLogistic`, one category at a time — and
+`twentyFourDelayByDelay`, which runs none either, is 3.5 % the other way. In the alternating
+rounds of this section each of them sits on both sides: `twelveDelayByDelaySized` at 106 to
+110 µs in either build, allocating anything from 239 to 265 kB for the same code;
+`eightSchools` at 0.987 to 0.993 µs; `varyingGradient` at 42.9 and 44.5 µs in two forks of this
+tree. They are the difference between two forks, which the error
+bar of one fork does not hold, and they are why the changes were kept or taken out on two rounds
+and not on this table.
+
+### Each change, alone
+
+Two rounds each. The first two changes were measured together, and with a third that has since
+been taken out (below); `dogs` reaches only the first of the three and `looOf200` only the second.
+
+| Benchmark | Before, round 1 | After, round 1 | Before, round 2 | After, round 2 |
+|---|---|---|---|---|
+| `DiagnosticsBenchmark.looOf200` | 128 ± 1 ms | 120 ± 0 ms | 129 ± 0 ms | 120 ± 0 ms |
+| `ModelGradientBenchmark.dogsGradient` | 75.3 ± 1.2 µs | 63.4 ± 8.5 µs | 75.6 ± 1.3 µs | 62.0 ± 11.0 µs |
+| `ModelGradientBenchmark.gaussianMixtureGradient` | 430 ± 11 µs | 419 ± 1 µs | 461 ± 2 µs | 422 ± 2 µs |
+
+The mixture's gradient has two modes about a tenth apart, in either build: the same code gave
+418 and 463 µs in two forks of a later comparison. Its figure is not read as evidence; it
+allocates 1.5 MB a call where it allocated 1.7 MB.
+
+Neighbouring categories sharing the cut point between them, against the tree before it:
+
+| Benchmark | Before, round 1 | After, round 1 | Before, round 2 | After, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 87.4 ± 0.6 µs | 82.6 ± 0.5 µs | 85.1 ± 0.3 µs | 82.7 ± 0.5 µs |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 107 ± 1 µs | 108 ± 2 µs | 107 ± 1 µs | 109 ± 1 µs |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 164 ± 6 µs | 161 ± 1 µs | 165 ± 7 µs | 159 ± 7 µs |
+| `ModelGradientBenchmark.countsFourGroups` | 577 ± 1 µs | 444 ± 4 µs | 547 ± 1 µs | 453 ± 1 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 151 ± 3 µs | 123 ± 3 µs | 143 ± 3 µs | 117 ± 3 µs |
+| `ModelGradientBenchmark.countsOneGroupValue` | 81.4 ± 0.5 µs | 69.2 ± 0.5 µs | 81.4 ± 0.4 µs | 73.1 ± 1.2 µs |
+| `NutsBenchmark.countsOneGroup` | 1 845 ± 5 ms | 1 712 ± 10 ms | 2 071 ± 12 ms | 1 735 ± 42 ms |
+
+Each cut point read once, against the tree before it:
+
+| Benchmark | Before, round 1 | After, round 1 | Before, round 2 | After, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 82.6 ± 1.0 µs | 84.2 ± 0.4 µs | 82.5 ± 0.5 µs | 84.0 ± 0.5 µs |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 109 ± 2 µs | 109 ± 1 µs | 109 ± 2 µs | 109 ± 1 µs |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 161 ± 1 µs | 162 ± 7 µs | 160 ± 2 µs | 161 ± 6 µs |
+| `ModelGradientBenchmark.countsFourGroups` | 442 ± 2 µs | 409 ± 1 µs | 451 ± 4 µs | 410 ± 4 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 114 ± 1 µs | 106 ± 1 µs | 117 ± 1 µs | 111 ± 2 µs |
+| `ModelGradientBenchmark.countsOneGroupValue` | 74.8 ± 0.8 µs | 61.2 ± 0.2 µs | 69.5 ± 0.6 µs | 66.3 ± 0.6 µs |
+| `NutsBenchmark.countsOneGroup` | 1 705 ± 7 ms | 1 555 ± 5 ms | 1 707 ± 11 ms | 1 550 ± 3 ms |
+
+Its one loss is the first row: the hand-written function of `DelayGradientBenchmark` pays 2 % for
+a `Vector` it had no use for, and is still faster than at `64516cc`.
+
+The triangle model's NUTS chain depends on the fork until the third change, and not after. At
+`64516cc` three forks gave 2.00, 2.09 and 2.19 s. With the first two changes the same code gave
+1.83 to 1.85 s in four forks and 2.07 s in two; with the third, 1.70 to 1.74 s in four; with the
+fourth, 1.54 to 1.56 s in five.
+
+### Tried and taken out
+
+One exponential for the value and the derivative of the tape's `logInvLogit`, `log1mInvLogit` and
+`log1pExp`: taken out with every other change in place, and put back.
+
+| Benchmark | Without it, round 1 | With it, round 1 | Without it, round 2 | With it, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 84.3 ± 0.4 µs | 84.6 ± 0.3 µs | 84.2 ± 0.8 µs | 83.7 ± 2.1 µs |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 108 ± 3 µs | 108 ± 1 µs | 109 ± 1 µs | 108 ± 1 µs |
+| `DelayGradientBenchmark.twentyFourDelayByDelay` | 245 ± 4 µs | 251 ± 3 µs | 250 ± 4 µs | 251 ± 1 µs |
+| `GradientBenchmark.ar1Gradient` | 117 ± 2 µs | 117 ± 4 µs | 117 ± 2 µs | 116 ± 2 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 107 ± 1 µs | 107 ± 1 µs | 108 ± 1 µs | 107 ± 1 µs |
+| `ModelGradientBenchmark.eightSchools` | 0.990 ± 0.007 µs | 0.992 ± 0.004 µs | 0.992 ± 0.003 µs | 0.990 ± 0.004 µs |
+
+Nothing moves outside its error bars, so the three nodes are as they were at `64516cc`. Measured
+with the first two changes and before the third, it had gained 2 % on `countsFourGroups` (587 ± 4
+to 577 ± 1 µs, and 583 ± 3 to 573 ± 6) and 2 % on `twelveAtOnceSized` in one round of two: the
+third change took over the terms it had made cheaper.
+
+The third change written as a recursion over the categories, collecting its terms in a list:
+
+| Benchmark | Before, round 1 | After, round 1 | Before, round 2 | After, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 86.1 ± 0.8 µs | 124 ± 2 µs | 86.2 ± 0.6 µs | 126 ± 2 µs |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 109 ± 1 µs | 123 ± 3 µs | 109 ± 1 µs | 123 ± 2 µs |
+| `DelayGradientBenchmark.twentyFourAtOnceSized` | 164 ± 8 µs | 232 ± 4 µs | 163 ± 8 µs | 204 ± 6 µs |
+| `ModelGradientBenchmark.countsFourGroups` | 549 ± 3 µs | 490 ± 2 µs | 549 ± 16 µs | 505 ± 2 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 150 ± 3 µs | 119 ± 2 µs | 149 ± 1 µs | 131 ± 3 µs |
+
+The same bits, 8 to 21 % faster through the model, and 13 to 46 % slower in the hand-written
+function, whose delay-by-delay form does not even call it. The form kept has the shape of the code
+it replaces.
+
+`vectorOf` writing the tape's own array of indices, through a package-private hook:
+
+| Benchmark | Before, round 1 | After, round 1 | Before, round 2 | After, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 82.2 ± 0.9 µs | 83.2 ± 0.6 µs | 82.5 ± 0.7 µs | 83.4 ± 0.8 µs |
+| `GradientBenchmark.ar1Gradient` | 117 ± 2 µs | 119 ± 2 µs | 117 ± 3 µs | 119 ± 2 µs |
+| `GradientBenchmark.varyingGradient` | 43.0 ± 0.2 µs | 43.1 ± 0.1 µs | 43.0 ± 0.3 µs | 43.1 ± 0.2 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 116 ± 3 µs | 120 ± 3 µs | 117 ± 3 µs | 120 ± 3 µs |
+| `ModelGradientBenchmark.dogsGradient` | 58.7 ± 8.3 µs | 63.8 ± 3.0 µs | 60.1 ± 9.5 µs | 75.8 ± 15.2 µs |
+| `ModelGradientBenchmark.eightSchools` | 0.994 ± 0.004 µs | 1.01 ± 0.01 µs | 0.990 ± 0.010 µs | 1.00 ± 0.00 µs |
+| `ModelGradientBenchmark.gaussianMixtureGradient` | 420 ± 1 µs | 425 ± 4 µs | 420 ± 1 µs | 465 ± 10 µs |
+| `ModelGradientBenchmark.gaussianProcessGradient` | 24.2 ± 0.3 µs | 23.8 ± 0.2 µs | 24.0 ± 0.0 µs | 24.0 ± 0.1 µs |
+
+None gains in both rounds, and most lose 1 to 3 %.
+
+### A measurement for a decision: a node's index boxed once
+
+D-174 defers a `Rev` that generic code does not box. One form of it was built in the clone only:
+`Rev` held as one `java.lang.Integer` made when the node is. The harness gives the same 10 059
+lines. "Before" is this tree; the other build also held the change to the three logistic nodes
+that the table above shows to be worth nothing.
+
+| Benchmark | Before, round 1 | Boxed once, round 1 | Before, round 2 | Boxed once, round 2 |
+|---|---|---|---|---|
+| `DelayGradientBenchmark.twelveAtOnceSized` | 84.3 ± 0.4 µs | 87.9 ± 0.9 µs | 84.5 ± 0.2 µs | 87.7 ± 0.4 µs |
+| `DelayGradientBenchmark.twelveDelayByDelaySized` | 110 ± 1 µs | 106 ± 6 µs | 109 ± 1 µs | 106 ± 1 µs |
+| `GradientBenchmark.ar1Gradient` | 119 ± 1 µs | 112 ± 2 µs | 117 ± 2 µs | 112 ± 3 µs |
+| `GradientBenchmark.varyingGradient` | 42.9 ± 0.2 µs | 68.3 ± 0.5 µs | 44.5 ± 0.2 µs | 69.2 ± 0.2 µs |
+| `ModelGradientBenchmark.countsFourGroups` | 413 ± 2 µs | 446 ± 2 µs | 410 ± 1 µs | 447 ± 1 µs |
+| `ModelGradientBenchmark.countsOneGroup` | 112 ± 1 µs | 119 ± 3 µs | 111 ± 1 µs | 120 ± 2 µs |
+| `ModelGradientBenchmark.countsOneGroupValue` | 66.0 ± 0.2 µs | 69.8 ± 0.5 µs | 60.1 ± 1.7 µs | 71.7 ± 1.0 µs |
+| `ModelGradientBenchmark.dogsGradient` | 67.2 ± 7.8 µs | 57.1 ± 3.4 µs | 63.0 ± 2.5 µs | 56.7 ± 5.5 µs |
+| `ModelGradientBenchmark.eightSchools` | 0.991 ± 0.003 µs | 1.22 ± 0.01 µs | 0.989 ± 0.005 µs | 1.22 ± 0.00 µs |
+| `ModelGradientBenchmark.gaussianMixtureGradient` | 418 ± 2 µs | 418 ± 1 µs | 463 ± 1 µs | 419 ± 2 µs |
+| `ModelGradientBenchmark.gaussianProcessGradient` | 23.8 ± 0.1 µs | 24.5 ± 0.2 µs | 24.3 ± 0.1 µs | 24.2 ± 0.1 µs |
+| `NutsBenchmark.countsOneGroup` | 1 550 ± 5 ms | 1 597 ± 49 ms | 1 544 ± 6 ms | 1 720 ± 7 ms |
+| `NutsBenchmark.eightSchoolsDiagonal` | 9.88 ± 0.08 ms | 10.8 ± 0.0 ms | 10.2 ± 0.1 ms | 10.8 ± 0.6 ms |
+
+It is not adopted, and it is not the refactoring D-174 means, which would take the generic
+interface out from between the tape and its arithmetic (D-183).
+
+### Mutations (6.6)
+
+Each run against `LogExpSuite`, `ReversePrimitivesSuite`, `LogDensitySuite`,
+`LogDensityGradientSuite` and `LogDensityTotalitySuite`, then reverted.
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `decay` | the exponential of `x` on both sides | each logistic function from one exponential, at the 447 arguments |
+| `invLogitGiven` | the left-hand form on both sides | the same |
+| `log1pExpGiven` | `x` not added back on the right | the same |
+| `logSumExp` | the first exponential left out of the sum | its two folds written out; the six vectors of mpmath |
+| `logSumExp` | the exponentials summed from the right | its two folds written out, and nothing else: the mpmath values, held to a tolerance, still pass |
+| `bernoulliLogitSum` | every cell's derivative from the first cell's exponential | its formula written out |
+| `binomialLogitSum` | the two log probabilities exchanged | its formula written out |
+| every category at once | a category's end from the exponential of the cut point before | the tape each category in turn leaves; the hand-written model's two forms |
+| | a category's start from the logarithm of the cut point after | those two; the values at any argument; each category in turn |
+| | the last category as `log1mInvLogit` | those four, and the interpreter whose difference is not the values' |
+| | a start's derivative from the inverse logit of `v`, not of `-v` | the tape each category in turn leaves; the hand-written model's two forms |
+| | the shared numbers used whatever log odds the interpreter holds | the interpreter whose difference is not the values', and nothing else |
+| | the log odds taken as the cut point minus the level | none, and none can: every term then fails its check and is computed from scratch, so each number is the same and only the time of the third change is lost. `countsOneGroup` is the check of it |
+| | the cut points held one place late | all five |
+| | the first cut point not checked for being finite | each category in turn |
+| | the first two cut points not compared | the values at any argument; each category in turn |
+| | no cut point at all accepted | each category in turn |
+
+Sixteen of seventeen fail a test. The seventeenth is not a wrong answer: the check that keeps the
+function the same for any interpreter is also what makes a broken sharing harmless, and the price
+of that is a mutation only a benchmark sees.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 714 tests, 4 of them new. `sbt slow:test` passes with 37: SBC and the posteriordb posteriors,
+which run chains through every changed line. `docs/mdoc` and `doc` compile, and the eight scripts
+pass. The register of local mutation still counts 31 sites: the two arrays this pass fills are
+fresh arrays wrapped on the way out, as `Quantile.sortedCopy`'s is.
+
+No public signature changed and nothing was added to one: the five helpers in `LogExp` are
+`private[bayes4s]`, the rest private to `LogDensity`. The harness is not committed.

@@ -271,6 +271,55 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
     * values first, then every case above — the saturated ones, the degenerate ones and the
     * refused ones — against the function those values validate, to the last bit.
     */
+  /** Doubles, with one difference from `Real.double`: `minus` gives the double just above the
+    * difference of the values. No interpreter of this library is like it. It is here to see
+    * whether a term was computed at the log odds the interpreter holds or at the one foreseen for
+    * it (docs/design.md, D-183).
+    */
+  private val skewed: Real[Double] = new Real[Double]:
+    private val plain = Real.double
+    def tag: scala.reflect.ClassTag[Double] = plain.tag
+    def const(x: Double): Double = x
+    def value(a: Double): Double = a
+    def plus(a: Double, b: Double): Double = a + b
+    def minus(a: Double, b: Double): Double = math.nextUp(a - b)
+    def times(a: Double, b: Double): Double = a * b
+    def div(a: Double, b: Double): Double = a / b
+    def negate(a: Double): Double = -a
+    def exp(a: Double): Double = plain.exp(a)
+    def expm1(a: Double): Double = plain.expm1(a)
+    def log(a: Double): Double = plain.log(a)
+    def log1p(a: Double): Double = plain.log1p(a)
+    def sqrt(a: Double): Double = plain.sqrt(a)
+    def pow(a: Double, p: Double): Double = plain.pow(a, p)
+    def invLogit(a: Double): Double = plain.invLogit(a)
+    def logInvLogit(a: Double): Double = plain.logInvLogit(a)
+    def log1mInvLogit(a: Double): Double = plain.log1mInvLogit(a)
+    def log1pExp(a: Double): Double = plain.log1pExp(a)
+    def lgamma(a: Double): Double = plain.lgamma(a)
+    def lbeta(a: Double, b: Double): Double = plain.lbeta(a, b)
+    def primitive1(a: Double, result: Double, partial: Double): Double = result
+    def primitive2(a: Double, b: Double, result: Double, pa: Double, pb: Double): Double = result
+    def primitiveN(
+        count: Int,
+        parentAt: Int => Double,
+        result: Double,
+        partialAt: Int => Double
+    ): Double = result
+
+  pureTest("every category at once is each in turn where a difference is not the values'") {
+    val cuts = IArray(-1.0, -0.3, 0.6, 1.5, 2.4)
+    forEach(List(0.3, -2.0, 4.0, 25.0, -25.0)) { eta =>
+      val together = LogDensity.orderedLogisticAll(eta, cuts)(using skewed).toList
+      val inTurn = (1 to 6).toList.map(k => LogDensity.orderedLogistic(k, eta, cuts)(using skewed))
+      check(
+        together.map(java.lang.Double.doubleToRawLongBits) ==
+          inTurn.map(java.lang.Double.doubleToRawLongBits),
+        s"at $eta: at once $together, in turn $inTurn"
+      )
+    }
+  }
+
   pureTest("every category of an ordered logistic at once is each of them in turn") {
     val cuts = IArray(-1.0, 0.5, 2.0)
     val reference = List(

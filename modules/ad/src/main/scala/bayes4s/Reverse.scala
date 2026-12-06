@@ -434,24 +434,37 @@ object Rev:
             (zs(j) * zs(j) - 1.0) / value(sigmas(j))
       )
 
+    // Both log probabilities of a cell and its probability take one exponential, and the two log
+    // probabilities one logarithm of it: each is computed once per cell (docs/design.md, D-183).
     override def bernoulliLogitSum(ks: IArray[Int], etas: IArray[Rev]): Rev =
+      val decays = doubles(ks.length)(i => LogExp.decay(value(etas(i))))
       val total = foldIndices(ks.length, 0.0) { (s, i) =>
         val eta = value(etas(i))
-        s + (if ks(i) == 1 then LogExp.logInvLogit(eta) else LogExp.log1mInvLogit(eta))
+        val l = math.log1p(decays(i))
+        s + (if ks(i) == 1 then LogExp.logInvLogitGiven(eta, l)
+             else LogExp.log1mInvLogitGiven(eta, l))
       }
-      tape.nary(total, ks.length, i => etas(i), i => ks(i) - LogExp.invLogit(value(etas(i))))
+      tape.nary(
+        total,
+        ks.length,
+        i => etas(i),
+        i => ks(i) - LogExp.invLogitGiven(value(etas(i)), decays(i))
+      )
 
     override def binomialLogitSum(ks: IArray[Int], ns: IArray[Int], etas: IArray[Rev]): Rev =
+      val decays = doubles(ks.length)(i => LogExp.decay(value(etas(i))))
       val total = foldIndices(ks.length, 0.0) { (s, i) =>
         val eta = value(etas(i))
-        s + ks(i) * LogExp.logInvLogit(eta) + (ns(i) - ks(i)) * LogExp.log1mInvLogit(eta) +
+        val l = math.log1p(decays(i))
+        s + ks(i) * LogExp.logInvLogitGiven(eta, l) +
+          (ns(i) - ks(i)) * LogExp.log1mInvLogitGiven(eta, l) +
           Real.logBinomialCoefficient(ns(i).toDouble, ks(i).toDouble)
       }
       tape.nary(
         total,
         ks.length,
         i => etas(i),
-        i => ks(i) - ns(i) * LogExp.invLogit(value(etas(i)))
+        i => ks(i) - ns(i) * LogExp.invLogitGiven(value(etas(i)), decays(i))
       )
 
     override def dot(xs: IArray[Rev], ys: IArray[Rev]): Rev =

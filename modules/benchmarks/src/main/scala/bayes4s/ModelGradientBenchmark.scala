@@ -26,7 +26,7 @@ import org.openjdk.jmh.annotations.*
   * [[GradientBenchmark]] times functions written straight onto `Real[A]`, which is the cost of the
   * arithmetic. A model is also its parameter spec — the blocks read, the constraints applied, the
   * log Jacobians added — and this is where that part is seen. The models are ones the suites check:
-  * three of the posteriordb ports (`diagnostics`' test sources) and the count model on the grid
+  * four of the posteriordb ports (`diagnostics`' test sources) and the count model on the grid
   * `DelayCountSuite` checks (`nowcast`'s `DelayCountFixtures`), at one group and at four.
   *
   * Run with `sbt "benchmarks/Jmh/run -i 5 -wi 3 -w 2s -r 2s -f1 -t1 bayes4s.ModelGradientBenchmark"`;
@@ -52,6 +52,11 @@ class ModelGradientBenchmark:
   private val gpAt = BenchmarkPoints.near(gp.params.unconstrainedSize)
   private val gpTarget = Reverse.presized(Model.target(gp), gpAt)
 
+  // A two-component mixture: one `logSumExp` of two terms per observation.
+  private val mixture = PosteriordbModels.gaussianMixture.toOption.get
+  private val mixtureAt = BenchmarkPoints.near(mixture.params.unconstrainedSize)
+  private val mixtureTarget = Reverse.presized(Model.target(mixture), mixtureAt)
+
   private val counts1 = DelayCountFixtures.model(groups = 1)
   private val counts1At = DelayCountFixtures.at(counts1.params.unconstrainedSize)
   private val counts1Target = Reverse.presized(Model.target(counts1), counts1At)
@@ -68,6 +73,10 @@ class ModelGradientBenchmark:
 
   @Benchmark
   def gaussianProcessGradient: ValueAndGradient = Reverse.valueAndGradient(gpTarget, gpAt)
+
+  @Benchmark
+  def gaussianMixtureGradient: ValueAndGradient =
+    Reverse.valueAndGradient(mixtureTarget, mixtureAt)
 
   @Benchmark
   def countsOneGroup: ValueAndGradient = Reverse.valueAndGradient(counts1Target, counts1At)

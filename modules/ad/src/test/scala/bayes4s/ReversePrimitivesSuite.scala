@@ -288,3 +288,74 @@ object ReversePrimitivesSuite extends SimpleIOSuite with Checkers:
       same("cumulativeSum", f, IArray.from(xs), value, gradient, n + (n - 1))
     }
   }
+
+  // --- the logistic nodes, which the ordered logistic pushes again through the hook (D-183) ----
+
+  /** Log-odds an exponential treats differently: ordinary ones, those where `exp` underflows or
+    * overflows, and both sides of each.
+    */
+  private val logOdds: Gen[Double] = Gen.frequency(
+    8 -> awkward,
+    4 -> Gen.choose(-50.0, 50.0),
+    2 -> Gen.choose(-800.0, 800.0),
+    1 -> Gen.oneOf(
+      36.7,
+      -36.7,
+      709.0,
+      -709.0,
+      710.0,
+      -710.0,
+      745.0,
+      -745.0,
+      746.0,
+      -746.0,
+      Double.MinPositiveValue,
+      -Double.MinPositiveValue
+    )
+  )
+
+  test("the logistic nodes: the value and the derivative LogExp gives, one node each") {
+    forall(logOdds) { v =>
+      val x = IArray(v)
+      val p = LogExp.invLogit(v)
+      val invLogit = new DiffFn:
+        def apply[A: Real](u: IArray[A]): A = Real[A].invLogit(u(0))
+      val logInvLogit = new DiffFn:
+        def apply[A: Real](u: IArray[A]): A = Real[A].logInvLogit(u(0))
+      val log1mInvLogit = new DiffFn:
+        def apply[A: Real](u: IArray[A]): A = Real[A].log1mInvLogit(u(0))
+      val log1pExp = new DiffFn:
+        def apply[A: Real](u: IArray[A]): A = Real[A].log1pExp(u(0))
+      same("invLogit", invLogit, x, p, IArray(swept(p * (1.0 - p))), 2)
+        .and(
+          same(
+            "logInvLogit",
+            logInvLogit,
+            x,
+            LogExp.logInvLogit(v),
+            IArray(swept(LogExp.invLogit(-v))),
+            2
+          )
+        )
+        .and(
+          same(
+            "log1mInvLogit",
+            log1mInvLogit,
+            x,
+            LogExp.log1mInvLogit(v),
+            IArray(swept(-LogExp.invLogit(v))),
+            2
+          )
+        )
+        .and(
+          same(
+            "log1pExp",
+            log1pExp,
+            x,
+            LogExp.log1pExp(v),
+            IArray(swept(LogExp.invLogit(v))),
+            2
+          )
+        )
+    }
+  }

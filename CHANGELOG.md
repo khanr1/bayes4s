@@ -8,6 +8,37 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### The gradient again: each exponential once, with no number moved (6 December 2026)
+
+Every value, gradient, draw and node count is the same to the last bit (D-174, D-183). The work
+is on the branch `faster-gradients`, fast-forwarded to `main` first.
+
+Changed
+
+- **Neighbouring categories of an ordered logistic share the exponential and the logarithm of
+  the cut point between them**, and every category at once reads each cut point once. The
+  triangle model's gradient: 149 µs before, 107 after at one group; 585 µs before, 434 after at
+  four. Its NUTS chain: 2.09 s before, 1.56 after.
+- **A cell of the Bernoulli and binomial logit sums takes one exponential and one logarithm** on
+  the tape. The gradient of `dogs`: 76 µs before, 65 after.
+- **`LogExp.logSumExp` no longer boxes.** `Loo` on 4 000 × 200: 128 ms before, 118 after, with
+  116 MB less allocated.
+
+Added
+
+- `ModelGradientBenchmark.gaussianMixtureGradient`, and bit-for-bit tests of each change against
+  the public functions it stands for or its definition written out.
+
+Found
+
+- **The first pass misread its profile.** The "quarter of the samples in boxing" of the triangle
+  model's gradient was not boxing: the recording holds no boxed double, and names a frame a
+  gradient never runs. `docs/validation.md` and D-174 carry the correction.
+- **Three changes kept every bit and were taken out**, because no benchmark gained from them:
+  one exponential per logistic node of the tape, the shared cut points written as a recursion,
+  and `vectorOf` writing the tape's own array. A node's index boxed once was measured in a copy
+  and loses time (D-183).
+
 ### Mirroring the rest of Stan, phase 2 part 1: the incomplete gamma and beta, with their derivatives (6 December 2026)
 
 Added

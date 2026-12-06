@@ -161,3 +161,97 @@ object LogExpSuite extends SimpleIOSuite with Approx:
       )
     )
   }
+
+  // --- one exponential for several functions, and folds without boxes (D-183) -----------------
+
+  /** The bits of a double, every `NaN` read as one. */
+  private def bits(x: Double): Long =
+    if x.isNaN then 0x7ff8000000000000L else java.lang.Double.doubleToRawLongBits(x)
+
+  /** Where an exponential, a logarithm or a branch could be taken differently: the two zeros, both
+    * sides of where `exp` underflows and overflows, the far tails, the infinities, `NaN`, and a
+    * ladder of ordinary numbers between them.
+    */
+  private val logOdds: List[Double] =
+    val magnitudes = List(
+      0.0,
+      Double.MinPositiveValue,
+      1e-300,
+      1e-16,
+      0.1,
+      0.5,
+      math.log(2.0),
+      1.0,
+      2.5,
+      18.0,
+      36.0,
+      36.7,
+      37.0,
+      40.0,
+      709.0,
+      709.78,
+      710.0,
+      745.0,
+      745.2,
+      746.0,
+      800.0,
+      1e300,
+      Double.PositiveInfinity
+    ) ++ List.tabulate(200)(i => 0.37 * i + 0.011)
+    Double.NaN :: magnitudes.flatMap(m => List(m, -m))
+
+  pureTest("one exponential gives each logistic function the doubles it gives itself") {
+    forEach(logOdds) { x =>
+      val e = LogExp.decay(x)
+      val l = math.log1p(e)
+      check(bits(LogExp.decay(-x)) == bits(e), s"decay($x) and decay(${-x}) differ")
+        .and(check(bits(LogExp.log1pExpGiven(x, l)) == bits(LogExp.log1pExp(x)), s"log1pExp($x)"))
+        .and(check(bits(LogExp.invLogitGiven(x, e)) == bits(LogExp.invLogit(x)), s"invLogit($x)"))
+        .and(
+          check(
+            bits(LogExp.invLogitGiven(-x, e)) == bits(LogExp.invLogit(-x)),
+            s"invLogit(${-x}) from the exponential of $x"
+          )
+        )
+        .and(
+          check(
+            bits(LogExp.logInvLogitGiven(x, l)) == bits(LogExp.logInvLogit(x)),
+            s"logInvLogit($x)"
+          )
+        )
+        .and(
+          check(
+            bits(LogExp.log1mInvLogitGiven(x, l)) == bits(LogExp.log1mInvLogit(x)),
+            s"log1mInvLogit($x)"
+          )
+        )
+    }
+  }
+
+  pureTest("logSumExp is its two folds, left to right: the largest, then the exponentials") {
+    def written(xs: List[Double]): Double =
+      val largest = xs.foldLeft(Double.NegativeInfinity)((acc, x) => math.max(acc, x))
+      if largest.isNaN then Double.NaN
+      else if largest == Double.NegativeInfinity then Double.NegativeInfinity
+      else if largest == Double.PositiveInfinity then Double.PositiveInfinity
+      else largest + math.log(xs.foldLeft(0.0)((acc, x) => acc + math.exp(x - largest)))
+    val ordinary = List.tabulate(40)(i => 3.0 * math.sin(1.7 * i + 0.3))
+    val awkward =
+      List(0.0, -0.0, 1e300, -1e300, 1e-300, 709.0, -745.0, 800.0, -800.0, Double.NegativeInfinity)
+    val rare = List(Double.PositiveInfinity, Double.NaN)
+    // Vectors of every length up to 12, read off the pools at strides that mix them; one in five
+    // also holds an infinity or a NaN, which decide the answer alone.
+    val vectors =
+      for
+        n <- (0 to 12).toList
+        start <- (0 until 25).toList
+      yield
+        val pool = if start % 5 == 4 then ordinary ++ awkward ++ rare else ordinary ++ awkward
+        List.tabulate(n)(j => pool((7 * start + 3 * j * (start + 1)) % pool.length))
+    forEach(vectors) { xs =>
+      check(
+        bits(LogExp.logSumExp(IArray.from(xs))) == bits(written(xs)),
+        s"logSumExp(${xs.mkString(", ")}) = ${LogExp.logSumExp(IArray.from(xs))}, written out ${written(xs)}"
+      )
+    }
+  }

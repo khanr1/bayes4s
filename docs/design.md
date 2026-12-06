@@ -2595,7 +2595,8 @@ a local `@tailrec` function. A fresh array written in place and wrapped on the w
 
 - A `Rev` that is not boxed as an `Integer` wherever generic code handles it. The profile of a
   nowcast gradient puts a quarter of its samples in boxing, much of it there; removing it is a
-  refactoring of `Real` and `Rev`, not a change inside them.
+  refactoring of `Real` and `Rev`, not a change inside them. *Corrected by D-183: the recording
+  holds no boxed double, and the quarter is not what this item would give back.*
 - Overriding the vectorised primitives in `Real.double`, which would stop it inheriting the
   defaults that say what those primitives mean.
 - A cache of `logBinomialCoefficient` per cell, which would be state that outlives a call.
@@ -3204,3 +3205,139 @@ use it for a large shape. Changing it would move existing bits, which is the mai
 
 **For part 2.** Stan Math's `log_modified_bessel_first_kind` follows Boost, which may not be
 ported (D-179). It will be written from DLMF and the papers, as these were.
+
+## The gradient, a second pass
+
+### D-183. The gradient again: each exponential taken once, and a correction about where the time is
+
+**The branch.** On 6 December 2026 the maintainer asked that the work be on `faster-gradients`
+and that gradients go faster. The branch was still at `feb596d`, the commit the pass of D-174
+started from, and had no commit of its own: D-174 to D-182 had all gone to `main`. It was
+fast-forwarded to `main`, so there was nothing to reconcile.
+
+**The phases since cost nothing and moved nothing.** Two checks, before any change here:
+
+- The gradient benchmarks at `f2871a0`, the commit before D-179, against `64516cc`, the commit
+  of D-182, in alternating runs on the same day: no difference is outside the error bars in both
+  rounds (`docs/validation.md`).
+- The harness of D-174 on the two commits: the same 10 059 lines, which are also the lines of
+  5 December. The hook of D-180 and the functions of D-181 and D-182 changed no number that
+  existed before them.
+
+**The rules are D-174's.** Nothing moves. Each change is one of its five kinds, is compared in
+a suite with what defines it, leaves the harness's output what a copy of `64516cc` gives, and is
+kept only if a benchmark that exercises it gains more than its error bars.
+
+**A correction: no double was boxed.** D-174 and `docs/validation.md` read the JFR recording of
+the triangle model's gradient as "a quarter of its samples in boxing", 24 % of them in
+`boxToDouble`. Two facts in the same recording say otherwise:
+
+- the frame under those samples is `Real.double.log1mInvLogit`, the `Double` interpreter, which a
+  gradient on the tape never calls;
+- its allocation samples hold no `java.lang.Double` at all. By weight, one outlying sample left
+  out (`docs/validation.md`), they are arrays of doubles 43 %, arrays of ints 29 %, `Integer`
+  21 %, tuples 4 %.
+
+So the frame is not to be believed, and it still is not after the third change below: the same
+sampler then names `boxToDouble` under `Real.double.plus` and `Real.double.minus` for 9 % of the
+samples, in a fork that runs the tape alone. What the samples were, the recording cannot say. What is measured is
+that the gradient lost 18 % of its time when the third change below took the logistic terms of
+the delay distribution another way, and that the share under that name fell from 24 % to 9 %
+with it. Why the sampler names that frame, and why those terms cost more through
+`DelayCountModel` than in the hand-written function of `DelayGradientBenchmark`, were not
+established. Two things follow:
+
+- The boxed `Integer` of a node's index is real: a fifth of the bytes a gradient allocates. But
+  nothing shows that the refactoring of `Rev` that D-174 defers would give back a quarter of the
+  time, and the one form of it that could be tried in an afternoon loses time (below).
+- A recording's leaf frames are a place to look and not a measurement. Every change here was
+  kept or taken out on a benchmark, and the one the recording suggested most strongly — a single
+  exponential per logistic node — is among those taken out.
+
+**Kept: four changes.**
+
+1. **A cell of a logit sum takes one exponential and one logarithm** (O). `bernoulliLogitSum`
+   took two exponentials and a logarithm per cell, `binomialLogitSum` three and two. Both log
+   probabilities of a cell and its probability are functions of the same `exp(-|eta|)`, and the
+   two log probabilities of the same `log1p` of it. `LogExp.decay` computes the exponential, and
+   `logInvLogitGiven`, `log1mInvLogitGiven` and `invLogitGiven` are the public functions with it
+   taken out, branch for branch. All are `private[bayes4s]`; the public functions are untouched.
+2. **`LogExp.logSumExp` is two loops** (B). Its two folds over an array boxed every element and
+   every partial sum. The loops take the same maximum and add the same exponentials from the
+   left. It is the function under the tape's `logSumExp`, `Loo` and the Pareto smoothing.
+3. **Neighbouring categories of an ordered logistic share the cut point between them** (O). One
+   category reads that cut point as `log1mInvLogit(eta - cut)` and the next reads it as
+   `logInvLogit(eta - cut)`: one exponential and one logarithm serve both. `orderedLogisticAll`
+   computes them once per cut point and pushes each term through the hook of D-180,
+   `primitive1`, which on the tape is the node `logInvLogit` pushes: the same nodes in the same
+   order, holding the same doubles. A term checks that the interpreter's difference is the
+   number its exponential was computed for, and is computed from scratch otherwise, so the
+   function is the same for an interpreter whose `minus` is not the difference of the values.
+   `LogDensitySuite` holds it to that, with such an interpreter. `orderedLogistic`, one category
+   at a time, is untouched.
+4. **`orderedLogisticAll` reads each cut point once** (O). Every category read two cut points
+   from the interpreter's array and the checks read them all, each read through a test of what
+   the array holds. They are read once into a `Vector`, and their values once into an array of
+   doubles, which the checks and the log odds are computed from: the same comparisons of the
+   same numbers.
+
+The arrays of doubles of the last two are filled by `java.util.Arrays.setAll` on a fresh array
+wrapped on the way out, as `Quantile.sortedCopy` wraps its sorted copy: no `var`, no `while`, and
+no new row in the register of D-13.
+
+**Tried and taken out.**
+
+- *One exponential for the value and the derivative of the tape's `logInvLogit`,
+  `log1mInvLogit` and `log1pExp`.* It was the first change written, and with the first two it
+  gained 2 % on the triangle model's gradient at four groups and, in one round of two, on the
+  hand-written function of `DelayGradientBenchmark`. Once the third change existed, the terms
+  that had gained no longer went through those nodes: taken out again with everything else in
+  place, none of six benchmarks moved outside its error bars, and so it did not stay. The three
+  nodes are as they were.
+- *The third change as a recursion over the categories*, carrying the shared numbers from one
+  category to the next and collecting the terms in a list. The same bits, and 8 to 21 % faster
+  through `DelayCountModel`; but 13 to 46 % **slower** on the hand-written function, where even
+  the form that does not call it lost time. The form kept has the shape of the code it replaces,
+  a small function per category.
+- *`vectorOf` writing the tape's own array of indices*, through a package-private hook, instead
+  of the generic `tabulate`. Eight benchmarks: none gained in both rounds, and most lost 1 to
+  3 %.
+
+**One loss.** The fourth change costs the hand-written function of `DelayGradientBenchmark` 2 %,
+outside its error bars in both rounds: it builds a `Vector` per call where that function's reads
+were already cheap. Through `DelayCountModel`, which is how a model reaches it, the same change
+gains 5 to 9 %. With the third change the hand-written function is still faster than it was.
+
+**What it buys.** The figures are in `docs/validation.md`. The triangle model's gradient goes
+from 149 to 107 µs at one group and from 585 to 434 µs at four, and its NUTS chain from 2.09 to
+1.56 s; `dogs` from 76 to 65 µs; `Loo` on 4 000 × 200 from 128 to 118 ms, with 116 MB less
+allocated. Nothing else moves by more than two forks of the same code differ.
+
+**The benchmark added.** `ModelGradientBenchmark.gaussianMixtureGradient`, the two-component
+mixture of the posteriordb suite: one `logSumExp` of two terms per observation, which no
+benchmark exercised on the tape.
+
+**What is left is the maintainer's to decide**, because each either moves the last bit or adds
+to a public interface.
+
+- *The delay distribution written once per group, not once per month.* The cut points and the
+  terms between neighbouring cut points do not depend on the month, and the triangle model
+  writes them again for each: about two fifths of its tape (D-174). Sharing the nodes would
+  shorten the tape by that much, and the adjoints of the cut points would be summed in another
+  order: a correct gradient that differs in the last bit, and so other trajectories (D-174's
+  first deferred item).
+- *The same numbers reused across months, the nodes kept.* The terms between neighbouring cut
+  points are the same numbers every month. Each month's nodes would stay and be filled from the
+  numbers computed for the first, through the hook as in the third change. It keeps every bit
+  and needs a package-private path through `DelayComponent`. It was not measured.
+- *A weighted sum with data weights*, `dot(xs, weights: IArray[Double])`, as one node. A model
+  that weights parameters by data writes a constant leaf and a product per term today. It is a
+  new member of `Real`.
+- *`Rev` without a boxed `Integer`* (D-174's deferred item). One form of it was measured and
+  not adopted, in a copy that is not in the repository: `Rev` held as one `java.lang.Integer`
+  made when the node is, so that generic code neither boxes the index again nor reads it through
+  a test of what an array holds. Every number stayed the same. The triangle model's gradient was
+  6 to 8 % slower, the eight schools' 23 %, `varyingGradient` 55 to 59 %; only `ar1Gradient`
+  gained, 5 %. The form that would be free of boxes — a tape whose arithmetic the generic
+  interface does not stand between — is a redesign of `Real` and `Rev`, and nothing measured
+  here says what it would give.

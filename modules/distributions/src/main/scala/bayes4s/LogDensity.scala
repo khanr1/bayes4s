@@ -16,6 +16,7 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
 import scala.annotation.targetName
 
 import bayes4s.syntax.*
@@ -192,8 +193,20 @@ object LogDensity:
   private[bayes4s] def orderedLogisticAll[A: Real](eta: A, cuts: IArray[A]): IArray[A] =
     val r = Real[A]
     val categories = cuts.length + 1
-    if !finite(eta) || !increasing(cuts) then r.vectorOf(categories)(_ => nan)
-    else r.vectorOf(categories)(i => orderedCategory(i + 1, eta, cuts))
+    // Each cut point is read from the interpreter's array once, and its value once: every
+    // category reads two of them, and the checks read them all.
+    val held = Vector.tabulate(cuts.length)(j => cuts(j))
+    val at = doublesOf(cuts.length)(j => value(held(j)))
+    if !finite(eta) || !increasingValues(at) then r.vectorOf(categories)(_ => nan)
+    else
+      // Two neighbouring categories read the cut point between them at the same log odds, one as
+      // `log1mInvLogit` and the next as `logInvLogit`, and the two take one exponential and one
+      // logarithm. Both are computed here, once per cut point (docs/design.md, D-183).
+      val level = value(eta)
+      val odds = doublesOf(cuts.length)(j => level - at(j))
+      val decays = doublesOf(cuts.length)(j => LogExp.decay(odds(j)))
+      val logs = doublesOf(cuts.length)(j => math.log1p(decays(j)))
+      r.vectorOf(categories)(i => orderedCategoryShared(i + 1, eta, held, odds, decays, logs))
 
   /** Category `k` of `1..cuts.length + 1`, for arguments already known to be an ordering. */
   private def orderedCategory[A: Real](k: Int, eta: A, cuts: IArray[A]): A =
@@ -203,6 +216,54 @@ object LogDensity:
     else
       logInvLogit(eta - cuts(k - 2)) + log1mExpNegative(cuts(k - 1) - cuts(k - 2)) +
         log1mInvLogit(eta - cuts(k - 1))
+
+  /** [[orderedCategory]], with the exponential and the logarithm each cut point's two terms share
+    * handed in: `decays(j)` and `logs(j)` are `LogExp.decay` and its `log1p` at `odds(j)`, the log
+    * odds at cut point `j`. Every term is the node [[orderedCategory]] pushes, in the same place,
+    * holding the same doubles.
+    */
+  private def orderedCategoryShared[A: Real](
+      k: Int,
+      eta: A,
+      cuts: Vector[A],
+      odds: IArray[Double],
+      decays: IArray[Double],
+      logs: IArray[Double]
+  ): A =
+    val categories = cuts.length + 1
+    if k == 1 then logBelow(eta - cuts(0), odds(0), decays(0), logs(0))
+    else if k == categories then
+      val last = categories - 2
+      logAbove(eta - cuts(last), odds(last), decays(last), logs(last))
+    else
+      logAbove(eta - cuts(k - 2), odds(k - 2), decays(k - 2), logs(k - 2)) +
+        log1mExpNegative(cuts(k - 1) - cuts(k - 2)) +
+        logBelow(eta - cuts(k - 1), odds(k - 1), decays(k - 1), logs(k - 1))
+
+  /** `logInvLogit(x)` as the one node it is, from the exponential and the logarithm computed for
+    * log odds of `at`. An interpreter whose difference is another number than `at` gets the term
+    * computed from scratch.
+    */
+  private def logAbove[A: Real](x: A, at: Double, decay: Double, log: Double): A =
+    val v = value(x)
+    if v == at then
+      Real[A].primitive1(x, LogExp.logInvLogitGiven(v, log), LogExp.invLogitGiven(-v, decay))
+    else logInvLogit(x)
+
+  /** `log1mInvLogit(x)`, in the same way. */
+  private def logBelow[A: Real](x: A, at: Double, decay: Double, log: Double): A =
+    val v = value(x)
+    if v == at then
+      Real[A].primitive1(x, LogExp.log1mInvLogitGiven(v, log), -LogExp.invLogitGiven(v, decay))
+    else log1mInvLogit(x)
+
+  /** `f(0)`, ..., `f(n - 1)`, computed in that order into a fresh array that is wrapped on the way
+    * out: a `tabulate` of doubles that does not box them.
+    */
+  private def doublesOf(n: Int)(f: java.util.function.IntToDoubleFunction): IArray[Double] =
+    val out = new Array[Double](n)
+    java.util.Arrays.setAll(out, f)
+    IArray.unsafeFromArray(out)
 
   /** `log(1 - exp(-gap))` for a non-negative gap, by the branch that keeps its digits on each side:
     * `log(-expm1(-gap))` while the gap is small enough for `1 - exp(-gap)` to cancel, `log1p` of
@@ -374,6 +435,14 @@ object LogDensity:
   private def increasing[A: Real](cuts: IArray[A]): Boolean =
     cuts.length >= 1 && (0 until cuts.length).forall(i => finite(cuts(i))) &&
       (1 until cuts.length).forall(i => value(cuts(i - 1)) <= value(cuts(i)))
+
+  /** [[increasing]], asked of the cut points' values: the same comparisons of the same numbers. */
+  private def increasingValues(at: IArray[Double]): Boolean =
+    @tailrec def finiteFrom(i: Int): Boolean =
+      i >= at.length || (!at(i).isNaN && !at(i).isInfinite && finiteFrom(i + 1))
+    @tailrec def ascendingFrom(i: Int): Boolean =
+      i >= at.length || (at(i - 1) <= at(i) && ascendingFrom(i + 1))
+    at.length >= 1 && finiteFrom(0) && ascendingFrom(1)
 
   private def isFactor[A: Real](l: IArray[IArray[A]], n: Int): Boolean =
     l.length == n && (0 until n).forall { i =>

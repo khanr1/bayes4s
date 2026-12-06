@@ -16,6 +16,8 @@
 
 package bayes4s
 
+import scala.annotation.tailrec
+
 /** Numerically careful combinations of logarithms and exponentials, total on all of `Double`.
   *
   * Every function here exists because its textbook form breaks somewhere a sampler actually goes.
@@ -26,11 +28,17 @@ object LogExp:
 
   /** log(sum(exp(xs))) without overflow. An empty vector, or one that is all `-Inf`, is `-Inf`. */
   def logSumExp(xs: IArray[Double]): Double =
-    val largest = xs.foldLeft(Double.NegativeInfinity)((acc, x) => math.max(acc, x))
+    // Two folds from the left, as loops: a fold over an array boxes every element and every
+    // partial result, and these add the same numbers in the same order (docs/design.md, D-183).
+    @tailrec def largestFrom(i: Int, acc: Double): Double =
+      if i < xs.length then largestFrom(i + 1, math.max(acc, xs(i))) else acc
+    val largest = largestFrom(0, Double.NegativeInfinity)
+    @tailrec def exponentialsFrom(i: Int, acc: Double): Double =
+      if i < xs.length then exponentialsFrom(i + 1, acc + math.exp(xs(i) - largest)) else acc
     if largest.isNaN then Double.NaN
     else if largest == Double.NegativeInfinity then Double.NegativeInfinity
     else if largest == Double.PositiveInfinity then Double.PositiveInfinity
-    else largest + math.log(xs.foldLeft(0.0)((acc, x) => acc + math.exp(x - largest)))
+    else largest + math.log(exponentialsFrom(0, 0.0))
 
   def logSumExp(a: Double, b: Double): Double =
     if a.isNaN || b.isNaN then Double.NaN
@@ -82,6 +90,41 @@ object LogExp:
     * nothing.
     */
   def log1mInvLogit(x: Double): Double = if x.isNaN then Double.NaN else -log1pExp(x)
+
+  // --- one exponential for several of the above ---------------------------------------------
+  //
+  // At one `x`, `log1pExp` and `invLogit` take the same exponential, and so do `logInvLogit`,
+  // `log1mInvLogit` and the inverse logit of `-x`. A caller that needs two of them computes it
+  // once with `decay` and hands it to the forms below, which are the functions above with the
+  // exponential taken out: the same branches and the same operations on the same numbers, so the
+  // same doubles (docs/design.md, D-183). `LogExpSuite` compares each with its function, bit for
+  // bit.
+
+  /** `exp(-|x|)`: the exponential [[log1pExp]] and [[invLogit]] take, at `x` and at `-x` alike. It
+    * is of `-x` where `x > 0` and of `x` elsewhere. At a zero the two functions hand `exp` zeros of
+    * opposite signs, and both get 1.
+    */
+  private[bayes4s] def decay(x: Double): Double = if x > 0.0 then math.exp(-x) else math.exp(x)
+
+  /** [[log1pExp]] at `x`, given `log1p(decay(x))`. */
+  private[bayes4s] def log1pExpGiven(x: Double, logOnePlusDecay: Double): Double =
+    if x.isNaN then Double.NaN
+    else if x > 0.0 then x + logOnePlusDecay
+    else logOnePlusDecay
+
+  /** [[invLogit]] at `x`, given `decay(x)`. */
+  private[bayes4s] def invLogitGiven(x: Double, decayed: Double): Double =
+    if x.isNaN then Double.NaN
+    else if x >= 0.0 then 1.0 / (1.0 + decayed)
+    else decayed / (1.0 + decayed)
+
+  /** [[logInvLogit]] at `x`, given `log1p(decay(x))`. */
+  private[bayes4s] def logInvLogitGiven(x: Double, logOnePlusDecay: Double): Double =
+    if x.isNaN then Double.NaN else -log1pExpGiven(-x, logOnePlusDecay)
+
+  /** [[log1mInvLogit]] at `x`, given `log1p(decay(x))`. */
+  private[bayes4s] def log1mInvLogitGiven(x: Double, logOnePlusDecay: Double): Double =
+    if x.isNaN then Double.NaN else -log1pExpGiven(x, logOnePlusDecay)
 
   /** The log odds. `NaN` outside [0, 1], infinite at the ends. */
   def logit(p: Double): Double =
