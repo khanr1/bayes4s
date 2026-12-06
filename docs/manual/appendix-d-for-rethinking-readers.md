@@ -17,9 +17,11 @@ This module is **not connected with the package or its author**, and is not endo
 package is distributed under the GPL. Its function **names** and the **parameterisations its
 documentation states** are reproduced here; its source code is not, and has not been read —
 translating it would make this module a derived work under a licence incompatible with this
-library's. None of its text, examples or datasets appears here either: the reference values this
-module is tested against were computed independently with NumPy and SciPy, and the examples use the
-invented world this repository generates itself.
+library's. None of its text or datasets appears here either: the reference values this module is
+tested against were computed independently with NumPy and SciPy. The examples use the invented
+world this repository generates itself, with one exception, made by the maintainer's decision:
+the book's opening experiment, a tossed globe, worked through at the end of this page on twenty
+tosses invented for it.
 
 CI enforces the mechanical floor under that rule — no R in the module, none of the package's
 dataset names anywhere in the repository — and `docs/validation.md` records the review.
@@ -154,3 +156,198 @@ the API's. Two differences are worth naming because they are not in the glossary
   Gaussian, which is not the posterior standard deviation unless the posterior really is one.
   [Chapter 4](04-diagnosing.md)'s diagnostics apply to `ulam` fits and not to `quap` ones, because
   a quadratic approximation has no chains to compare.
+
+## The globe, worked through
+
+The book's first model is a globe tossed in the air and caught: each toss records whether the point
+under one fixed finger is water or land, and the question is what share `p` of the surface is
+water. The experiment is the book's; the twenty tosses below are invented for this page
+(`docs/design.md`, D-178), and `GlobeTossingSuite` asserts every number on it against the exact
+answer, with the same tosses, model, seeds and settings.
+
+```scala mdoc
+val tossed = "WLWWWWLWWLWWWLWWWLWL"
+val tosses = tossed.length
+val water = tossed.count(_ == 'W')
+
+def rounded(x: Double): Double = math.rint(x * 1e4) / 1e4
+```
+
+The exact answer exists because the model is the simplest there is. A uniform prior, which is
+Beta(1, 1), and a binomial likelihood give a Beta(1 + 14, 1 + 6) = Beta(15, 7) posterior, whose mean
+is 15/22. Every approximation below can be held to it. The order of the tosses does not matter to
+it, only the counts: the binomial is the same for every arrangement of fourteen waters.
+
+### On a grid
+
+The book's first method: a grid of candidate shares, prior times likelihood at each, normalised.
+In the log domain, as in [appendix C](appendix-c-worked-examples.md):
+
+```scala mdoc:silent
+val grid = IArray.tabulate(101)(i => i / 100.0)
+// The uniform prior's log density is zero; it is written out so that it can be changed.
+val logWeights =
+  grid.map(p => LogDensity.beta(p, 1.0, 1.0) + LogMass.binomial(water, tosses, p))
+val total = Rethinking.logSumExp(logWeights)
+val onGrid = logWeights.map(w => math.exp(w - total))
+```
+
+```scala mdoc
+(
+  "mean on the grid" -> rounded(grid.indices.map(i => grid(i) * onGrid(i)).sum),
+  "exact mean, 15/22" -> rounded(15.0 / 22.0),
+  "most plausible share on the grid" -> grid(onGrid.indices.maxBy(i => onGrid(i)))
+)
+```
+
+The most plausible share is 14/20, and the mean is lower: the posterior leans towards the smaller
+shares, because after fourteen waters in twenty a share near one is still possible while one near
+zero is not.
+
+### By quadratic approximation
+
+`quap` fits a Gaussian at the maximum a posteriori, with the curvature there as its spread. For a
+binomial, both are known: the peak is at 14/20, and the spread is `sqrt(p (1 - p) / 20)` there.
+
+```scala mdoc:silent
+val logPosterior = (x: IArray[Double]) =>
+  if x(0) <= 0.0 || x(0) >= 1.0 then Double.NegativeInfinity
+  else LogMass.binomial(water, tosses, x(0))
+```
+
+```scala mdoc
+Rethinking.quap(logPosterior, IArray(0.5), List("p")).map { fitted =>
+  (
+    "mode" -> rounded(fitted.mode(0)),
+    "sd" -> rounded(fitted.standardDeviation(0)),
+    "14/20" -> 0.7,
+    "sqrt(p (1 - p) / 20) at 14/20" -> rounded(math.sqrt(0.7 * 0.3 / 20.0))
+  )
+}
+```
+
+The approximation is right about the peak and wrong about the shape: it is symmetric about 14/20,
+and the exact posterior is not. With twenty tosses the difference is small but there; it shrinks as
+tosses are added, which is the book's own point about when `quap` can be trusted.
+
+### With the sampler
+
+The same model written once against `Real`, which is what lets `ulam` differentiate it:
+
+```scala mdoc:silent
+import bayes4s.syntax.{*, given}
+import cats.Monad
+import cats.syntax.all.*
+
+final case class Share[A](p: A)
+
+def globe(observed: Int): Model[Share] = new Model[Share]:
+  def params: ParamSpec[Share] =
+    ParamSpec.unitInterval("p").map[Share]([A] => (p: A) => Share(p))
+  def logPrior[A: Real](s: Share[A]): A = LogDensity.beta(s.p, 1.0.lift[A], 1.0.lift[A])
+  def logLikelihood[A: Real](s: Share[A]): A = LogMass.binomial(observed, tosses, s.p)
+
+val model = globe(water)
+val fit = Fits.ulam(model, seed = Seed(9L))
+```
+
+`ParamSpec.unitInterval` keeps `p` between zero and one, so the sampler never proposes a share that
+is not one. Four chains of a thousand samples after a thousand of warmup, summarised as the book
+prints it:
+
+```scala mdoc
+fit.map(chains => Fits.precisText(model, chains)).foreach(println)
+```
+
+The `lp__` row is the log density the sampler saw, which the table reports without an interval.
+
+### Reading the samples
+
+Everything after the fit is counting. The samples of `p`, one chain after another:
+
+```scala mdoc:silent
+val shares = fit.map(chains =>
+  IArray.from(chains.flatMap(_.draws).map(q => Model.constrain(model, q).p))
+)
+
+// Beta(15, 7)'s distribution function is a binomial tail: at least 15 successes in 21 trials.
+def exactCdf(x: Double): Double = (15 to 21).map(k => math.exp(LogMass.binomial(k, 21, x))).sum
+def exactQuantile(u: Double): Double =
+  (0 until 60)
+    .foldLeft((0.0, 1.0)) { case ((low, high), _) =>
+      val middle = (low + high) / 2.0
+      if exactCdf(middle) < u then (middle, high) else (low, middle)
+    }
+    ._1
+```
+
+```scala mdoc
+shares.map { ps =>
+  def both(interval: (Double, Double)) = (rounded(interval._1), rounded(interval._2))
+  (
+    "mean" -> (rounded(ps.sum / ps.length), rounded(15.0 / 22.0)),
+    "PI at 89%" -> (both(Rethinking.PI(ps)), both((exactQuantile(0.055), exactQuantile(0.945)))),
+    "HPDI at 89%" -> both(Rethinking.HPDI(ps)),
+    "less than half water" ->
+      (rounded(ps.count(_ < 0.5).toDouble / ps.length), rounded(exactCdf(0.5)))
+  )
+}
+```
+
+Each pair is the samples' answer, then the exact one. The percentile interval is the book's `PI`;
+`HPDI` holds the same mass in the narrowest interval, so it sits a little higher, nearer the peak,
+because the posterior's long tail is on the side of small shares. The chance that less than half
+the globe is water is exactly 82 160 / 2²¹, about 4 %. The share of the Earth's surface that is
+water is about 71 %, a public figure, and both intervals hold it.
+
+```scala mdoc:passthrough
+fit.foreach { chains =>
+  val perChain = IArray.from(
+    chains.map(c => IArray.from(c.draws.map(q => Model.constrain(model, q).p)))
+  )
+  println(Html.scripts)
+  println(
+    Html.embed(
+      "fig-d-globe",
+      VegaLite.spec(Figures.dens(perChain, "p")),
+      "The posterior density of the share of water, one line per chain: four nearly identical " +
+        "curves rising from near zero at 0.35 to a peak near 0.7 and falling to zero near 0.95."
+    )
+  )
+}
+```
+
+### Twenty more tosses
+
+`sim` simulates data from each sample of the posterior. It needs the model read as a program that
+generates data — twenty tosses, each landing on water with probability `p`:
+
+```scala mdoc:silent
+val tossing: Generative[Share, Int] = new Generative[Share, Int]:
+  def samplePrior[F[_]: Monad: Rng]: F[Share[Double]] = Rng[F].uniform.map(Share(_))
+  def simulateData[F[_]: Monad: Rng](s: Share[Double]): F[Int] =
+    Monad[F].replicateA(tosses, Rng[F].uniform).map(_.count(_ < s.p))
+  def named(s: Share[Double]): Map[String, IArray[Double]] = Map("p" -> IArray(s.p))
+
+val generative = GenerativeModel(water, globe, tossing)
+```
+
+The share of simulations with each number of waters, beside the exact predictive, which is the
+beta-binomial with twenty trials and the posterior's (15, 7) — `dbetabinom` at `prob` 15/22 and
+`theta` 22, a log mass like every density in this module:
+
+```scala mdoc
+fit.map { chains =>
+  val simulated = Fits.sim[Rand, Share, Int](generative, chains).runA(Seed(10L)).value
+  (0 to tosses).toList.map { k =>
+    val share = simulated.count(_ == k).toDouble / simulated.length
+    k -> (rounded(share), rounded(math.exp(Rethinking.dbetabinom(k, tosses, 15.0 / 22.0, 22.0))))
+  }
+}
+```
+
+The predictive is wider than twenty tosses at a known share of 14/20 would be. Its variance is
+20 × 15 × 7 × 42 / (22² × 23) ≈ 7.92, against 20 × 0.7 × 0.3 = 4.2, because it carries the
+uncertainty about `p` as well as the luck of the tosses. A prediction made from the single most
+plausible share would be overconfident, and that is the reason the book simulates from the whole
+posterior.

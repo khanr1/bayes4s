@@ -3505,3 +3505,41 @@ cut points and delay distributions shared across cells, the zero-Jacobian leaves
 summation, a real-input FFT — and anything that would touch an agreed design: `Rev` without a boxed
 integer per node, which is where the triangle model's remaining boxing is, and the vectorised
 primitives overridden in `Real.double`.
+
+## Appendix D — the globe, worked through (D-178)
+
+The book's opening experiment, a tossed globe, is worked through at the end of appendix D with the
+façade's verbs, on twenty tosses invented for the page: fourteen waters and six lands.
+`GlobeTossingSuite` runs the page's tosses and model with its seeds and settings (`ulam` at
+`Seed(9L)`, four chains of 1 000 after 1 000 of warmup; `sim` at `Seed(10L)`) and holds every number
+the page prints to the exact Beta(15, 7) posterior.
+
+| What the page shows | Independent reference | Held to |
+|---|---|---|
+| fourteen waters in twenty tosses | the count | exact |
+| the mean on a grid of 101 points | 15/22 | 1e-6: the integrand vanishes with its first six derivatives at both ends, so the trapezoidal rule's first error terms do too |
+| `quap`'s mode and spread | 14/20 and `sqrt(0.7 × 0.3 / 20)` | 1e-6 and 1e-4: L-BFGS's tolerance, and a central difference of a central difference |
+| `ulam`'s mean | 15/22 | four MCSE from the effective number of samples |
+| the ends of `PI` at 89 % | the exact distribution function, written out as a binomial tail, at 5.5 % and 94.5 % | four MCSE of the empirical distribution function at the exact quantiles |
+| the chance that less than half is water | 82 160 / 2²¹, in integers | four MCSE of the indicator |
+| `sim`'s mean count and chance of fourteen again | the beta-binomial (20, 15, 7) as a ratio of factorials in integers | four MCSE, the simulations kept in their chains |
+| the predictive's total, and its variance in the prose, 7.92 | one, and `n a b (a + b + n) / ((a + b)² (a + b + 1))` | exact: both compared in integers |
+
+R-hat is below 1.01. The page's own comparisons print beside each number the exact value it should
+be near, computed in the page.
+
+### Mutations (6.6)
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| the example | water and land swapped in the likelihood | `ulam`'s posterior; `sim`'s predictive |
+| the example | a Beta(2, 2) prior instead of the uniform | `ulam`'s posterior |
+| the example | the simulated tosses count land | `sim`'s predictive |
+| `Rethinking.PI` | the default mass at 95 % instead of the book's 89 % | `ulam`'s posterior, at the interval's ends |
+| `Rethinking.quap` | the gradient's central difference divided by one step instead of two | `quap`'s mode and spread |
+| `LogMass.binomial` | the failures counted once too often | the grid, `quap`, `ulam` and `sim` |
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test` and `docs/mdoc` pass, and so do the
+seven scripts; `check-rethinking-origin.py` still finds no R and none of the package's datasets.

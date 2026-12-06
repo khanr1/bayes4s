@@ -19,13 +19,15 @@ The R package is distributed under the GPL. Reproducing the **names** of its fun
 source would make this module a derived work under the GPL, which is incompatible with the licence
 this library is published under.
 
-The rule followed here, without exception:
+The rule followed here:
 
 - implemented from the package's published documentation and from the papers it cites, never from
-  its source code, which has not been read;
-- none of its text, none of its examples, and none of its datasets is reproduced — the reference
-  values this module is tested against were computed independently with NumPy and SciPy, and the
-  examples use the invented world this repository generates itself.
+  its source code, which has not been read — without exception;
+- none of its text and none of its datasets is reproduced — the reference values this module is
+  tested against were computed independently with NumPy and SciPy;
+- the examples use the invented world this repository generates itself, with one exception: the
+  manual's appendix D works through the book's opening experiment, a tossed globe, on tosses
+  invented for it, in code and words of this library's own (`docs/design.md`, D-178).
 
 `scripts/check-rethinking-origin.py` enforces the mechanical floor under that rule in CI: no R
 syntax and no R files in the module, none of the package's dataset names anywhere in the

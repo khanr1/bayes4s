@@ -2231,6 +2231,8 @@ documentation. Its one deliberate omission is a rule for R's `df$column`, becaus
 string interpolation and the pattern fires on every interpolated name — a check that cries wolf
 gets switched off.
 
+*Amended by D-178*: the manual works through one of the book's experiments, on its own data.
+
 The module is its own artefact (`bayes4s-rethinking`), so a user who does not want the book's
 vocabulary never sees it, and it carries its own README saying all of the above. This is not legal
 advice, and the plan says to confirm it with a lawyer before any public release.
@@ -2733,3 +2735,28 @@ instead of a copy of a row per contribution, with the cells added in event order
 entering the map in the order `add` gives them. It kept every bit, and the nowcast forecast took
 252.8 ± 0.6 ms without it and 251.6 ± 1.0 ms with it. All of that benchmark's gain is the delay
 distribution computed once.
+
+### D-178. The manual works through the book's globe, on tosses of its own
+
+On 6 December 2026 the maintainer asked for the book's opening example as a worked example in the
+guide: tossing a globe to estimate the share of its surface that is water. The book's own counts
+were considered and set aside; the page uses twenty tosses invented for it, fourteen waters and six
+lands. The experiment is an exception to D-162's "none of its examples", and it is made once.
+
+- **What is taken** is the idea of the experiment, which is not text. The tosses, the prose, the
+  code and the checks are this library's, and neither the package's source nor its documentation
+  was consulted to write them. The one outside number the page uses is a public one: about 71 % of
+  the Earth's surface is water.
+- **Where it lives**: appendix D, the page for readers of the book, and nowhere else. That page's
+  paragraph on the package and the module's README say so, and point here.
+- **How it is held**: `GlobeTossingSuite`, in the module's tests, runs the appendix's tosses and
+  model with its seeds and settings, so the numbers the page prints are the numbers asserted. The
+  posterior is Beta(15, 7) in closed form. Its distribution function is written out as a binomial
+  tail, and its predictive as a ratio of factorials in exact integers, so that the predictive's
+  total and the variance the prose states are checked with no rounding at all. The grid's mean and
+  `quap`'s mode and spread are compared to the accuracy of each method. `ulam`'s mean, its
+  interval's ends, its tail probability and `sim`'s predictive are held within four standard
+  errors from the effective number of samples.
+
+The section uses the façade throughout — `quap`, `ulam`, `precisText`, `PI`, `HPDI`, `dens`, `sim`,
+`dbetabinom` — because showing the book's verbs on the book's first model is what the page is for.

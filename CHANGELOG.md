@@ -8,6 +8,16 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### The globe, worked through, in appendix D (6 December 2026)
+
+- **Appendix D ends with the book's opening experiment**, a tossed globe, on twenty tosses invented
+  for the page: estimated on a grid, by `quap` and by `ulam`, then read through `precisText`, `PI`,
+  `HPDI` and `dens`, and carried forward with `sim` to the predictive for twenty more tosses. The
+  experiment is the book's, by the maintainer's decision; the tosses, the code and the words are
+  this library's (D-178).
+- **`GlobeTossingSuite`** holds every number the page prints to the exact Beta(15, 7) posterior,
+  with the page's own tosses, model, seeds and settings.
+
 ### A performance pass that moves no number: forecasting and scoring (6 December 2026)
 
 Every quantile, score, widened ensemble and forecast is the same to the last bit (D-174,
