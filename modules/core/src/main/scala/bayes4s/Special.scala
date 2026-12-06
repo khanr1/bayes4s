@@ -109,12 +109,6 @@ object Special:
           (small - 0.5) * math.log1p(-large / total) +
           (large - 0.5) * math.log1p(-small / total) - 0.5 * math.log(total)
 
-  /** The standard normal quantile, by Wichura's AS241.
-    *
-    * Accurate to about 1e-16 relative over the whole range the double can express, down to
-    * p = 1e-300 and beyond. `erfinv(2p - 1)` is not used: it loses every digit below p of about
-    * 1e-50, which is exactly where the rank normalisation of the diagnostics needs it.
-    */
   /** The standard normal cumulative function, Stan's `Phi` (2.9) and the exact partner of
     * [[invPhi]].
     *
@@ -125,6 +119,12 @@ object Special:
   def phi(x: Double): Double =
     if x.isNaN then Double.NaN else 0.5 * Erfc.value(-x / math.sqrt(2.0))
 
+  /** The standard normal quantile, by Wichura's AS241.
+    *
+    * Accurate to about 1e-16 relative over the whole range the double can express, down to
+    * p = 1e-300 and beyond. `erfinv(2p - 1)` is not used: it loses every digit below p of about
+    * 1e-50, which is exactly where the rank normalisation of the diagnostics needs it.
+    */
   def invPhi(p: Double): Double =
     if p.isNaN || p < 0.0 || p > 1.0 then Double.NaN
     else if p == 0.0 then Double.NegativeInfinity
@@ -390,6 +390,31 @@ object Special:
     */
   private[bayes4s] def stdNormalLogQfDerivative(lp: Double, x: Double): Double =
     if x <= 0.0 then millsRatio(-x) else math.exp(lp) * millsRatio(x) / -math.expm1(lp)
+
+  // --- the incomplete gamma and beta (D-182) ---------------------------------------------------
+
+  /** The regularized lower incomplete gamma function `P(a, z) = gamma(a, z) / Gamma(a)`, Stan's
+    * `gamma_p`, by Commons Numbers. `NaN` unless the shape `a` is positive and finite and
+    * `z >= 0`, where Stan throws; 1 at `z = +Inf`.
+    */
+  def gammaP(a: Double, z: Double): Double = Incomplete.gammaP(a, z)
+
+  /** The regularized upper incomplete gamma function `Q(a, z) = 1 - P(a, z)`, Stan's `gamma_q`,
+    * computed directly where it is the smaller, so that it keeps its digits down to 1e-300.
+    */
+  def gammaQ(a: Double, z: Double): Double = Incomplete.gammaQ(a, z)
+
+  /** The regularized incomplete beta function `I_x(a, b)`, Stan's `inc_beta`: by Commons Numbers
+    * where both shapes are below 10, and from DLMF 8.17 where either is larger, where Commons
+    * Numbers, like Boost and so Stan, loses up to 1e5 units of roundoff (D-182). `NaN` unless `a`
+    * and `b` are positive and finite and `0 <= x <= 1`.
+    */
+  def incBeta(a: Double, b: Double, x: Double): Double = Incomplete.incBeta(a, b, x)
+
+  /** The inverse of [[incBeta]] in `x`, Stan's `inv_inc_beta`: the double next to the `x` with
+    * `I_x(a, b) = p`. `NaN` unless `a` and `b` are positive and finite and `0 <= p <= 1`.
+    */
+  def invIncBeta(a: Double, b: Double, p: Double): Double = Incomplete.invIncBeta(a, b, p)
 
   // --- internals ----------------------------------------------------------------------------
 

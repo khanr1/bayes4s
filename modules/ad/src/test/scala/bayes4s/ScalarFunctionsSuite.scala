@@ -23,7 +23,7 @@ import bayes4s.testkit.ScalarFunction
 import weaver.Expectations
 import weaver.SimpleIOSuite
 
-/** Every scalar function of D-181 against mpmath, on every interpreter.
+/** Every scalar function of D-181 and D-182 against mpmath, on every interpreter.
   *
   * The references are `scalar_functions.json`: values by mpmath at 50 significant digits, partial
   * derivatives by mpmath's numerical differentiation of the same definition — so a derivative typed
@@ -84,7 +84,11 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "log_softmax",
     "softmax",
     "variance",
-    "sd"
+    "sd",
+    "gamma_p",
+    "gamma_q",
+    "inc_beta",
+    "inv_inc_beta"
   )
 
   /** Stan's definition rounds on the way, in any evaluation in doubles: `Phi_approx` is
@@ -197,6 +201,10 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "lambert_w0" -> first([A] => (r: Real[A], x: IArray[A]) => r.lambertW0(x(0))),
     "lambert_wm1" -> first([A] => (r: Real[A], x: IArray[A]) => r.lambertWm1(x(0))),
     "owens_t" -> first([A] => (r: Real[A], x: IArray[A]) => r.owensT(x(0), x(1))),
+    "gamma_p" -> first([A] => (r: Real[A], x: IArray[A]) => r.gammaP(x(0), x(1))),
+    "gamma_q" -> first([A] => (r: Real[A], x: IArray[A]) => r.gammaQ(x(0), x(1))),
+    "inc_beta" -> first([A] => (r: Real[A], x: IArray[A]) => r.incBeta(x(0), x(1), x(2))),
+    "inv_inc_beta" -> first([A] => (r: Real[A], x: IArray[A]) => r.invIncBeta(x(0), x(1), x(2))),
     "mean" -> first([A] => (r: Real[A], x: IArray[A]) => r.mean(x)),
     "variance" -> first([A] => (r: Real[A], x: IArray[A]) => r.variance(x)),
     "sd" -> first([A] => (r: Real[A], x: IArray[A]) => r.sd(x)),
@@ -343,7 +351,9 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "logit(0.999)",
     "fmod(0.3, 0.1)", // a jump in b 9e-18 from the point
     "lambert_w0(-0.36787944117144)", // 2.3e-15 from the branch point
-    "lambert_wm1(-0.36787944117144)"
+    "lambert_wm1(-0.36787944117144)",
+    "inc_beta(0.5, 0.5, 0.999)", // the density grows as (1 - x)^-1/2, and bends on the step's scale
+    "inv_inc_beta(2.0, 3.0, 0.999999)" // 1e-6 from the edge: the step of 2e-6 crosses p = 1
   )
 
   private def moderate(name: String, x: IArray[Double]): Boolean =

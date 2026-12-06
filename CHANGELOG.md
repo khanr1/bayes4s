@@ -8,6 +8,33 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Mirroring the rest of Stan, phase 2 part 1: the incomplete gamma and beta, with their derivatives (6 December 2026)
+
+Added
+
+- **`gammaP`, `gammaQ`, `incBeta` and `invIncBeta` on `Real[A]`**, Stan's `gamma_p`, `gamma_q`,
+  `inc_beta` and `inv_inc_beta`, each with its partial derivatives in every argument, the shapes
+  included. They are also free functions in `syntax`, and their `Double` values are in `Special`
+  (D-182).
+- **The derivatives in the shapes are written from DLMF chapters 8 and 15**, not ported from Stan
+  Math, and hold to a few units of roundoff (maintainer's decision). Stan's hold to 1e-10, and its
+  `gamma_p` gives a zero derivative in the shape beyond `z / a = 10`. For the beta, the side and
+  the method are chosen by measuring each sum's cancellation: the series, DLMF 8.17.7's series for
+  a shape below 1, or the contracted fraction of DLMF 8.17.22. The prefixes carry their exponents in
+  two doubles.
+- **`scalar_functions.json`** gains the four functions at 203 points, written from each
+  tail's own definition at 50 digits. **`IncompleteConventionsSuite`** holds their domains, their
+  ends, five closed forms, the identities `P + Q = 1` and `I_x(a, b) + I_(1-x)(b, a) = 1`, and the
+  inverse's bracket.
+
+Changed
+
+- **`inc_beta`'s value where a shape is 10 or more** comes from the same evaluation as its
+  derivatives, not from Commons Numbers. Commons Numbers, SciPy and Stan all use Boost's `ibeta`,
+  which loses up to 1.9e5 units of roundoff near the mean of a small shape and a large one; this
+  value holds within the bound at every point tried.
+- **Appendix A** maps the four names, and phase 2's planned list loses them.
+
 ### Mirroring the rest of Stan, phase 1: the scalar functions, with their derivatives (6 December 2026)
 
 Added

@@ -3026,3 +3026,181 @@ that may change an existing primitive's bits (`docs/validation.md`, phase 1).
 overload `pow(A, A)` is ambiguous where `A` is `Double`, inside the `given` and at a call site alike,
 so it needs another name, and a name outside Stan's is a naming exception that only the maintainer
 adds. Until then `exp(b * log(a))` is the composition, for `a > 0`.
+
+### D-182. The incomplete gamma and beta, with their derivatives in every argument (phase 2, part 1)
+
+Part 1 of phase 2 puts on the tape Stan's `gamma_p`, `gamma_q`, `inc_beta` and `inv_inc_beta`, as
+members of `Real[A]` through D-180's hook, with free functions in `syntax` and `Double` forms in
+`Special`. Phase 2 is done in three parts, each stopped and reported: these four, then the Bessel
+functions, then the hypergeometric functions (maintainer, 6 December 2026).
+
+**Written from DLMF, not ported from Stan Math (maintainer, 6 December 2026).** The plan said to
+port Stan Math's `grad_reg_inc_gamma`, `grad_reg_lower_inc_gamma` and `inc_beta_dda`/`ddb`. Their
+own documentation states an absolute accuracy of 1e-10 (1e-5 near `(0, 0)`), their series stop at
+1e-10 or 1e-6, and `gamma_p`'s reverse mode returns a zero derivative wherever `z / a > 10`. Phase
+1 held every partial to a few units of roundoff, and the maintainer chose to hold these to the same
+bounds, so the derivatives in the shapes are written here from DLMF chapters 8 and 15 and no Stan
+Math code is ported (NOTICE is unchanged).
+
+**The incomplete gamma.** Its values are Commons Numbers' `RegularizedGamma`. Below the mean,
+`P(a, z) = D S` with `D = z^a e^-z / Gamma(a + 1)` and `S` the series of DLMF 8.7.1, differentiated
+term by term: `dP/da = D [(log z - psi(a + 1)) S - T]`, with `T` the series weighted by the
+harmonic sums `sum_j 1/(a + j)`. Above it, `Q(a, z) = a D F` with `F` Legendre's fraction (DLMF
+8.9.2) in its even contraction, evaluated by Lentz's method and differentiated with it. The series
+takes `z < a + sqrt(a)`, where the fraction's terms alternate and lose digits, and every
+`z <= 1.1`, where the fraction converges as `exp(-4 sqrt(n z))` and would need a million terms at
+`z = 0.001`. `dP/dz` is the density, `D a / z`, with `log(a / z)` added to `D`'s exponent in two
+doubles: at `(1e-6, 1e-300)` that exponent is near 690, and one double would cost 300 units of
+roundoff. Where `D` itself is subnormal, the logarithm of the factor that multiplies it joins the
+exponent first, so that the product is rounded once. At `(10, 1e-31)` `dP/da` is 74 times a
+subnormal `D`: rounded first, `D` would cost it 37 units in its last place.
+
+**The incomplete beta's derivatives.** `I_x(a, b) = P W` with `P = x^a (1 - x)^b / (a B(a, b))`
+and `W = 2F1(a + b, 1; a + 1; x)` (DLMF 8.17.8), so that `dI/da = P (W L_a + W_a)`, with `L_a`
+the derivative of `log P`, and the same for `b`; `dI/dx` is the density. `W` and its two
+derivatives come one of three ways, on a side: `I_x(a, b)` itself, or its mirror image
+`I_(1-x)(b, a) = 1 - I`, whose derivatives are negated.
+
+- *The series* of DLMF 15.2.1, whose terms are positive. Its derivatives' sums `W L_a + W_a` and
+  `W L_b + W_b` share a sign below the side's mean and cancel above it.
+- *The fraction* of DLMF 8.17.22, contracted to its odd part. Its `beta_m = 1 + d_2m + d_2m+1` is
+  formed either as `c_m + u s_m` or as `1 - t s_m`, whichever bounds its error smaller. Here `u`,
+  the complement `1 - t`, is given exactly by the caller, and `c_m = 1 - s_m` has a closed form:
+  where `t` is near 1 and `p` is large, `1 + d_2m+1` keeps few digits. The fraction is evaluated
+  by Lentz's method, differentiated with it.
+- *DLMF 8.17.7's series*, for a first shape `s` below 1: `I_u(s, r) = R F` with
+  `F = 2F1(s, 1 - r; s + 1; u)`, in which `s` is a factor of everything that would cancel. At
+  `(1e-6, 1e5, 1.5e-8)`, where `I` is near 1 and `dI/db` is of the order of `a`, `W L_b + W_b`
+  cancels by a factor of a million. The mirror image's fraction, with one shape near 0 and its
+  argument near 1, needs thousands of terms there and lost 2e6 units of roundoff.
+
+The side and the way are chosen by measurement, not prediction. On the side whose first shape is
+the smaller, the series is tried where its argument is at most 0.75, and kept if its larger
+cancellation `(|u| + |v|)/|u + v|`, times the square root of its length (at least 16), is at most
+256. Failing that, a first shape below 1 tries DLMF 8.17.7's series under the same budget.
+Otherwise the fraction is used on `x`'s tail: `I` below the mean, its mirror image above it. The
+budget was measured, not derived: of 128, 192, 256 and 384, only 256 left no point of the grid
+below beyond the bound, where 192 left two (within 1.9 times it) and 384 one (within 1.1). A series
+the budget could not keep, longer than `256²` terms, is not summed: judged from where its terms
+stop growing, that turns 6 ms at `(100, 1e6, 0.5)` into 2 µs. `L_a` is formed as
+`psi(a + 1 + b) - psi(a + 1) - 1/(a + b)`. As `psi(a + b) - psi(a) - 1/a` it kept none of its
+digits at `a = 1e-6`, the two terms being 1e6 each.
+
+**The prefix, in two doubles.** `P`'s logarithm is a sum of terms in the thousands (`a log x` is
+-1381 at `(100, 1e6, 1e-6)`), and `exp` turns half an ulp of it into a thousand units of roundoff.
+So the exponent is carried in two doubles and evaluated as `exp(hi)(1 + lo)`, times the factor
+it multiplies. Where `exp(hi)` is near the subnormal range, the factor's logarithm joins the
+exponent first, as in the gamma's, so that each output is rounded once. At `(1, 1, 1e-320)` the
+density is 1 though both `P` and `x` are subnormal, and `1/x` overflows below 5.6e-309.
+
+- For two shapes of 10 or more, it is Stirling's form, with `a log1pmx(w/a) + b log1pmx(-w/b)`
+  for the excess `w = x (a + b) - a`, carried exactly.
+- For one shape of 10 or more and one below, it is Stirling's series for the two large gamma
+  functions.
+- Below 10 for both, it is `Special.lbeta`.
+- Logarithms of a number in two doubles are reduced to `[1/sqrt 2, sqrt 2]` and summed by the atanh
+  series, its cubic term also in two doubles.
+
+The first version, with exponents in one double, was off by up to 1.5e5 units of roundoff in the
+far tails.
+
+**The value of the incomplete beta.** Below 10 for both shapes it is Commons Numbers'
+`RegularizedBeta`. Where either shape is 10 or more, it is `P W`, or `1 - P' W'` on the mirror side,
+from the same evaluation as the derivatives. Commons' implementation is `BoostBeta`, adapted from
+Boost's `ibeta`, and it loses digits there; so does SciPy's `betainc`, and so does Stan's
+`inc_beta`, which calls `boost::math::ibeta`.
+
+- At `(2, 1e6, 2.7071e-6)`, the closed form `I = 1 - y^n - n x y^(n-1)` with `n = 1e6 + 1` gives
+  the exact value: Commons' is 1.1e5 units of roundoff off, SciPy's 1.1e5, and this one 3.
+- Across the grid, Commons is beyond the value bound at 56 of the 2369 points with a shape of 10
+  or more, by up to 587 times (1.9e5 units of roundoff at `(30, 1e6)`). Every one has `a <= b`.
+  This value is within 0.27 of the bound at all 3565 points.
+- Below 10 the roles reverse. There `P` carries `Special.lbeta`'s absolute error, which at tiny
+  shapes is a relative one of a few dozen units, and the fraction converges slowly near `x = 1`.
+  Commons is within 0.14 of the bound there.
+- On the mirror side, where `P' W'` is above 1/2, `1 - P' W'` would keep only an absolute
+  accuracy, and the value is Commons'. On the grid this happens only with `a > b`, where Commons is
+  accurate.
+
+This is the plan's rule (D-179): Commons Numbers where it meets the reference, DLMF otherwise. The
+inverse solves on these values.
+
+**The inverse.** The double nearest the root of `I_x(a, b) = p`. Where the root or `p` is at most
+1/2, `x` is solved for directly; otherwise `1 - x` is, from the mirror image at `1 - p`. Two
+things decide this:
+
+- A root below 1/2 keeps its digits only if found as itself. At `(2, 1e6, 0.6)` the root is 2e-6,
+  and `1 - y` for a `y` near 1 kept `y`'s absolute accuracy, 1e5 units of roundoff of `x`. The
+  first version chose the side by `p` alone.
+- For `p` below 1/2, `1 - p` would round.
+
+Whether the root is below 1/2 is decided by `I` at 1/2, computed only when `p` is above 1/2.
+
+The root is found by Newton's method on `log I` in `log x`, kept in a bracket that every step
+narrows, with a bisection in the bits of the double where a step leaves it. Where the density
+overflows, near 0, the slope of `log I` is its limit `a`. Of the two doubles around the root, the
+one whose `I` is nearer `p` is taken. Among the subnormals the neighbours are far apart for their
+size and `I` is no straight line between them; but there `I = C x^a` to the double's precision, and
+the nearer neighbour comes from that line. At `(1e-3, 1e5, 0.3)` the root is near 1e-528, so the
+answer is 0, though `I` at 5e-324 is nearer `p` than `I(0) = 0` is.
+
+The partials come from the implicit function theorem, `dx/da = -(dI/da)/(dI/dx)` and
+`dx/dp = 1/(dI/dx)`, from the same sums. `P` is not formed: at the root `P = p / W`, and `P` moves
+by `a` units of roundoff when `x` moves by one. So the partials are those at the root wherever the
+doubles are a unit of roundoff apart. Among the subnormals, the root's offset from its double,
+`log(root/x)`, is taken from `I = C x^a` and joins them: at `(0.5, 1, 1e-160)` the root,
+`p² = 1e-320`, is 2024 times the least double, and one part in 90000 from its double. The smaller of `x` and `1 - x` enters each product
+last, so that a subnormal is rounded once. Where the root is next to 1 and `p` is at most 1/2 (a
+tiny `b`), the partials, proportional to `1 - x`, are those at the double returned. That double
+keeps only some of `1 - x`'s digits.
+
+**Domains and edges.** Every function is `NaN` outside its domain, where Stan throws (shapes
+positive and finite, `z >= 0`, `x` and `p` in `[0, 1]`), with `NaN` partials. At the ends the
+values are exact, the derivatives in the shapes 0, and the one in the argument the limit of the
+density (`+Inf`, a constant or 0, as the shape of that end is below, at or above 1). A sum gives
+`NaN` past a million terms. That happens to the incomplete gamma's series a few standard
+deviations below the mean of a shape of 1e11 or more; the beta's sums converge at the mean of two
+shapes of 1e12.
+
+**References and tolerance.** `reference/build_scalar_function_fixtures.py` writes each value at
+50 digits from the tail's own definition:
+
+- for `P`, the series where `z < a` or `z <= 1.1` and Legendre's fraction elsewhere;
+- for `I`, `mpmath.hyp2f1` on the tail's side, asserted to agree to 1e-40 with the series summed
+  directly (to 20000 terms) and with `mpmath.betainc` (for `a + b <= 2000`). It is evaluated with
+  ten guard digits: at 53 digits or fewer it does not finish half a standard deviation from the
+  mean of two shapes of 1e6;
+- for the inverse, Newton's method at the working precision.
+
+Each derivative is that of the tail, negated where the function is near 1. A function of 1e-300
+from 1 cannot be differentiated as itself at any affordable precision. The fixture holds 56
+points of each gamma function, 67 of `inc_beta` and 24 of `inv_inc_beta`, under D-181's
+bounds.
+
+The partials' bound scales with the value, which in an upper tail is loose by the tail's inverse.
+The development grids held the derivatives to the stricter scale with `min(I, 1 - I)` in place of
+`I`, which is what phase 4's log-CDFs need: the worst point is 0.70 of the bound. There were three
+grids:
+
+- 3565 beta points, each shape from 1e-6 to 1e6, at up to 15 standard deviations and at fixed
+  arguments down to 1e-12;
+- 263 gamma points;
+- every beta point read back through the inverse, both as `I_x(a, b) = p` and, above 1/2, as its
+  mirror image. Worst partial: 0.34 of the bound; worst root: 0.28.
+
+The grids are not committed: their references took hours at up to 66 digits. The fixture's points
+were chosen from them, where a method changes or once failed. The grids reached neither subnormal
+arguments nor `p` above 1/2 with a small root, so the fixture's points there came from analysis,
+and they found the three faults that the inverse and the subnormal paragraphs above describe.
+
+**Not done as Stan does, and one thing done better.** These partials hold to a few units of
+roundoff where Stan's hold to 1e-10, and `dP/da` is the derivative where Stan's reverse mode gives 0
+(`z / a > 10`). A domain error is a `NaN`, not an exception. `inc_beta`'s value, where a shape is
+large, keeps digits that Boost's, and so Stan's, does not.
+
+**Reported and not changed.** `Special.lbeta(a, b)` for `b` much larger than `a` forms
+`log1p(-large/total)`, and keeps four digits of sixteen at `(30, 1e6)`. The prefix here does not
+use it for a large shape. Changing it would move existing bits, which is the maintainer's call.
+
+**For part 2.** Stan Math's `log_modified_bessel_first_kind` follows Boost, which may not be
+ported (D-179). It will be written from DLMF and the papers, as these were.

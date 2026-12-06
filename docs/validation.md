@@ -3667,3 +3667,118 @@ finds no name still planned for phase 1, and the register of local mutation stil
 the new functions mutate nothing. No existing primitive changed — every function enters as a new
 member, through the hook or as a composition — so no existing value, gradient or draw can have
 moved, and the harness of D-174 and the benchmarks were not rerun for this phase.
+
+## Mirroring Stan, phase 2 part 1 — the incomplete gamma and beta, with their derivatives (D-182)
+
+Four names of Stan's go on the tape, `gamma_p`, `gamma_q`, `inc_beta` and `inv_inc_beta`, each
+with its partials in every argument, the shapes included. Every one is held to a reference that is
+not this library.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| every value of the four, at 203 points: shapes from 1e-6 to 1e6, tails to 1e-300, subnormal arguments and roots, and either side of every change of method | mpmath at 50 digits, from each tail's own definition (`reference/build_scalar_function_fixtures.py`). For `P`, the series where `z < a` or `z <= 1.1` and Legendre's fraction elsewhere. For `I`, `hyp2f1` on the tail's side, asserted in the generator to agree to 1e-40 with the series summed directly and with `mpmath.betainc` (for `a + b <= 2000`). For the inverse, Newton's method at 60 digits, asserted to give `p` back to 1e-40 | D-181's bound, `C` = 64 |
+| every partial derivative at those points | mpmath's `diff` of the tail's definition, negated where the function is near 1 | D-181's bound, `C_g` = 256 |
+| the tape's value and gradient | `Double`'s, the dual-number oracle, central differences | as in D-181; two more points that central differences cannot measure, `inc_beta(0.5, 0.5, 0.999)` and `inv_inc_beta(2, 3, 0.999999)`, are listed, and the list is asserted |
+| the domains, the ends, five closed forms (`P(1, z) = 1 - e^-z`, `P(1/2, z) = erf(sqrt z)`, `I_x(a, 1) = x^a`, `I_x(1, b) = 1 - (1 - x)^b`, `inv_inc_beta(a, 1, p) = p^(1/a)`), the identities `P + Q = 1` and `I_x(a, b) + I_(1-x)(b, a) = 1`, the double next to the root, and the subnormal roots | the closed forms; the limits of the density | `IncompleteConventionsSuite`: exact at the edges and the subnormal roots, 4 units of roundoff for the identities, 1e-14 and 1e-13 for the closed forms |
+| development grids, not committed: 3565 beta points, 263 gamma points, and every beta point read back through the inverse in both orientations | mpmath at up to 66 digits | the partials to the stricter scale `min(I, 1 - I)` + conditioning that phase 4's log-CDFs need |
+
+**How close.** As shares of their bounds at the fixture's points:
+
+- Values: `inc_beta` within 0.25, the gamma functions within 0.11, and `inv_inc_beta` within 0.02.
+- Partials: `inc_beta` within 0.53, the gamma functions within 0.16, and the inverse within 0.08.
+
+The worst partial is 137 units of roundoff of its scale, at `(1e6, 1e6)` half a standard
+deviation above the mean, where the fraction's `beta_m` must be `1 - t s_m`. The gamma's worst is
+42 units, at `(1e6, 1e6)`; the inverse's 20, at `(0.1, 5, 0.3)`. At the subnormal points the
+bound is the floor of eight subnormal spacings.
+
+On the grids, the worst partial is 0.70 of the stricter bound for the beta, 0.195 for the gamma
+and 0.34 for the inverse. The worst value is 0.27 of the bound for the beta, and the worst root
+0.28.
+
+**Commons Numbers, SciPy and Boost.** The values of the gamma functions, and of the beta where both
+shapes are below 10, are Commons Numbers'. Where a shape is 10 or more, Commons' `RegularizedBeta`
+is beyond the value bound at 56 of the grid's 2369 such points, by up to 587 times, every one with
+`a <= b`: 1.9e5 units of roundoff at `(30, 1e6)`. At `(2, 1e6, 2.7071e-6)` the closed form
+`1 - y^n - n x y^(n-1)`, `n = 1e6 + 1`, gives the exact value: Commons is 1.1e5 units off, SciPy
+1.1e5, this library 3. Commons' beta is adapted from Boost's `ibeta`, and SciPy's `betainc` and
+Stan's `inc_beta` both call Boost (D-182).
+
+SciPy, compared at generation time and not trusted, differs from mpmath in two ways. Near the mean
+of a small shape and a large one it has Boost's error: 1.8e-11 at `(2, 1e6, 2.7071e-6)`, and 1.4e-11
+for the inverse at `(2, 1e6, 0.6)`. And it does not reach subnormal results: `gammainc(10, 1e-31)`
+and `betainc(2, 3, 1e-160)` are 0, where mpmath gives 2.8e-317 and 6e-320, and
+`betaincinv(0.5, 1, 1e-160)` is 2.2e-308, the least normal double, where the root is 1e-320.
+
+### Mutations (6.6)
+
+Each was applied, both suites run, and the change reverted, by a script. Twenty-two of the 23
+were caught.
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `L_a` | as `psi(a + b) - psi(a) - 1/a` | the partials against mpmath, at `(1e-6, 1e5, 1.5e-8)` |
+| DLMF 8.17.7's series | left out | the partials against mpmath, at `(1e-6, 1e5, 1.5e-8)` |
+| its `t_k'` | the sign of its second term flipped | the partials against mpmath, `d/db` at `(1e-6, 1e5, 1.5e-8)` |
+| the cancellation budget | every series accepted, whatever it cancels | the partials against mpmath, `d/db` at `(100, 200, 0.6)` |
+| the mirror image's partials | in the two shapes swapped | the closed forms `I_x(1, b)` and `inv_inc_beta(a, 1, p)`; the partials against mpmath, at `(0.5, 0.5, 0.999)`; central differences |
+| the value where a shape is 10 or more | Commons Numbers' | the values against mpmath, at `(2, 1e6, 2.7071e-6)`, 1.3e-11 off; the inverse's partials, at `(10, 1e5, 0.999)` |
+| the value on the mirror side | `1 - P'W'` even where `P'W'` is above 1/2 | the values against mpmath, at `(10, 1e-6, 0.95)`, by 9700 times the bound |
+| the fraction's `beta_m` | always `1 - t s_m` | the partials against mpmath, at `(1e-6, 1e5, 2e-5)` |
+| the fraction's `beta_m` | always `c_m + u s_m` | the partials against mpmath, at `(1e6, 1e6)` half a standard deviation above the mean, **narrowly**: 4.8e-17 against a bound of 3.5e-17 |
+| `logTwo` | without its cubic term | four closed forms; the values against mpmath, at `(0.01, 100, 0.001)`, 9e-6 off; the partials, at `gamma_p(1e-6, 1e-8)`; both central-difference tests |
+| the beta prefix's exponent | without its low part | the partials against mpmath, the density at `(1, 1, 1e-320)` |
+| the inverse's mirror side | divided by `p`, not `1 - p` | the closed form at `(2.5, 1, 0.7)`; the partials against mpmath, at `(2, 3, 0.999999)`; central differences |
+| the inverse | solved on Commons Numbers' values | the values against mpmath, the root at `(2, 1e6, 0.6)` |
+| gamma: `dP/da` below the mean | without its `T` term | the partials against mpmath, at `(1e-6, 1e-8)`; central differences |
+| gamma: the series' stretch | ending at the mean, not at `a + sqrt(a)` | the partials against mpmath, at `(1e6, 1e6)` |
+| gamma: the density's exponent | in one double | the partials against mpmath, at `(1e-6, 1e-300)` |
+| a subnormal prefix | rounded before it is multiplied | the partials against mpmath, `dP/da` at `(10, 1e-31)` |
+| the beta's density | divided by a subnormal `x y` | the partials against mpmath, the density at `(2, 3, 1e-160)` |
+| the inverse's side | chosen by `p` alone | the values against mpmath, the root at `(2, 1e6, 0.6)` |
+| the subnormal root | the neighbour whose `I` is nearer `p` | the subnormal test, `inv_inc_beta(0.01, 1, 5e-4)` |
+| the inverse's partials | at the subnormal double, not at the root | the partials against mpmath, at `(0.5, 1, 1e-160)` |
+| the inverse's partials | with the subnormal factor first | the partials against mpmath, at `(0.5, 1, 1e-160)` |
+| Newton's slope where the density overflows | infinite, not `a` | none: it changes the number of steps only (below) |
+
+Points added in this part, with what each found or catches:
+
+- `inv_inc_beta(1e-3, 1e5, 0.3)`, whose root is below the least double: the solver stepped one
+  double at a time where the density overflows, and returned 5.4e-309 where the answer is 0.
+- `inv_inc_beta(2, 1e6, 0.6)`, a root below 1/2 with `p` above it, which was 1e5 units of
+  roundoff off when found as `1 - y`. It catches the inverse's side and its values.
+- `gamma_p(10, 1e-31)`, whose `dP/da` was 37 units in its last place off: it was rounded from a
+  subnormal `D`. It catches the single rounding.
+- `inc_beta(1, 1, 1e-320)` and `(2, 3, 1e-160)`, and `inv_inc_beta(1, 2, 1e-320)` and
+  `(0.5, 1, 1e-160)`: subnormal arguments and roots. The beta has the gamma's fault, so these were
+  added together with the fix, and not run against the code before it. They catch the four
+  mutations that undo it: the exponent's low part, the density's division, the root's offset and
+  the order of the products.
+- In `IncompleteConventionsSuite`, `inv_inc_beta(0.01, 1, 5e-4) = 0` and
+  `inv_inc_beta(0.5, 1, 1e-160) = p²` to the bit. They catch the choice between subnormal
+  neighbours, which the fixture's floor of eight subnormal spacings cannot see.
+- `inc_beta(10, 1e-6, 0.95)` and `(1e6, 1e6)` half a standard deviation above the mean, added after
+  their mutations survived the first run. Each is the grid's worst point under its mutation. Under
+  the mirror side's mutation, a dozen grid points or more are beyond the value bound, by up to 9700
+  times. Under the fraction's, only this one is, by 1.37 times.
+
+The mutation of Newton's slope survives by construction, for two reasons. The slope's limit `a` is
+needed only where the density overflows, below about 1e-308. And a root among the subnormals is
+found from the left tail's line, which is exact there, so Newton has nothing to do; only a root
+below the least double sends the solver down there. With the infinite slope it steps one double at
+a time until its 200 steps run out, and the subnormal rule then gives 0, the same answer. The
+mutation costs time only: 238 µs against 118 at `(1e-3, 1e5, 0.3)`, and 133 against 29 at
+`(1e-3, 2, 0.3)`.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 710 tests, 15 of them new. `sbt slow:test` passes with 37, and `docs/mdoc` and `doc` compile
+every example, the two new ones in `Real`'s doc included. The eight scripts pass.
+`check-stan-coverage.py` counts the four names as mapped; phase 2 stays open, its Bessel and
+hypergeometric functions still planned. The register of local mutation still counts 31 sites: the
+new code mutates nothing.
+
+The four functions are new members, on `Real` through the hook and in `Special`, and no existing
+code calls them. NOTICE is unchanged, since nothing was ported. No existing value, gradient or draw
+can have moved, so the harness of D-174 and the benchmarks were not rerun for this part.

@@ -137,8 +137,14 @@ def partial_conditioning(fn, args, real):
 FUNCTIONS = {}
 
 
-def entry(name, fn, points, real=None, scipy_fn=None, gradient=True):
-    """One function: its cases, and SciPy's largest relative difference from them."""
+def entry(name, fn, points, real=None, scipy_fn=None, gradient=True, tail=None):
+    """One function: its cases, and SciPy's largest relative difference from them.
+
+    `tail`, when given, maps a case's arguments to `(g, sign)`: the derivatives are `sign` times
+    those of `g`, which is the function itself or its complement `1 - fn`. A regularized incomplete
+    function near 1 is `1 - t` for a tail `t` of 1e-300, and `1 - t` is 1 at any precision a
+    difference can afford, so its derivatives are those of the tail, negated.
+    """
     cases = []
     differences = []
     for args in points:
@@ -147,8 +153,9 @@ def entry(name, fn, points, real=None, scipy_fn=None, gradient=True):
         value = fn(*[M(a) for a in args])
         case = {"args": args, "value": f(value)}
         if gradient:
-            case["gradient"] = partials(fn, args, positions)
-            case["gradient_conditioning"] = partial_conditioning(fn, args, positions)
+            g, sign = (fn, 1) if tail is None else tail(*args)
+            case["gradient"] = [sign * d for d in partials(g, args, positions)]
+            case["gradient_conditioning"] = partial_conditioning(g, args, positions)
         cases.append(case)
         if scipy_fn is not None:
             theirs = float(scipy_fn(*args))
@@ -438,6 +445,240 @@ for h, a in OWENS_POINTS:
     assert abs(one - other) <= mp.mpf(10) ** -30 * abs(other), (h, a, one, other)
 
 entry("owens_t", owens_t, OWENS_POINTS, scipy_fn=sp.owens_t)
+
+# ---- incomplete gamma and beta (D-182) ------------------------------------------------------------
+# Written from their series and fractions rather than taken from mpmath's `gammainc` and `betainc`:
+# `gammainc` stops converging once `diff` moves a large shape off an integer (a = 1e4 + 1e-35), and
+# `betainc` takes 76 seconds a value at a = b = 1e4. Each definition is asserted below to agree with
+# mpmath's own function to 1e-40 wherever that function answers in a second.
+
+
+def lower_series(a, z):
+    """P(a, z) = z^a e^-z / Gamma(a + 1) sum_k z^k / (a + 1)_k (DLMF 8.7.1, 8.2.7): positive terms,
+    summed until they fall below the working precision and decrease."""
+    if z == 0:
+        return mp.mpf(0)
+    s, t, k = mp.mpf(1), mp.mpf(1), 0
+    eps = mp.mpf(2) ** (-mp.mp.prec - 10)
+    while True:
+        k += 1
+        t *= z / (a + k)
+        s += t
+        if t < eps * s and k > z - a:
+            break
+    return mp.exp(a * mp.log(z) - z - mp.loggamma(a + 1)) * s
+
+
+def upper_fraction(a, z):
+    """Q(a, z) = z^a e^-z / Gamma(a) times Legendre's continued fraction (DLMF 8.9.2), in its even
+    contraction 1/(z + 1 - a - 1(1 - a)/(z + 3 - a - 2(2 - a)/(z + 5 - a - ...))), by Lentz. Used
+    only where `by_series` is false."""
+    tiny = mp.mpf(10) ** (-4 * mp.mp.dps)
+    eps = mp.mpf(2) ** (-mp.mp.prec - 10)
+    fraction, c, d, n = tiny, tiny, mp.mpf(0), 0
+    while True:
+        n += 1
+        an = mp.mpf(1) if n == 1 else -(n - 1) * (n - 1 - a)
+        bn = z + 2 * n - 1 - a
+        d = bn + an * d
+        d = tiny if d == 0 else d
+        c = bn + an / c
+        c = tiny if c == 0 else c
+        d = 1 / d
+        fraction *= c * d
+        if abs(c * d - 1) < eps:
+            break
+    return mp.exp(a * mp.log(z) - z - mp.loggamma(a)) * fraction
+
+
+def by_series(a, z):
+    """Where P comes from its series: below the shape, and wherever z <= 1.1, where Legendre's
+    fraction converges like exp(-4 sqrt(n z)) and would need a million terms at z = 0.001."""
+    return z < a or z <= mp.mpf("1.1")
+
+
+def gamma_p(a, z):
+    return lower_series(a, z) if by_series(a, z) else 1 - upper_fraction(a, z)
+
+
+def gamma_q(a, z):
+    return 1 - lower_series(a, z) if by_series(a, z) else upper_fraction(a, z)
+
+
+def gamma_p_tail(a, z):
+    """What to differentiate for P: its series where it is used, minus Q's fraction elsewhere."""
+    return (lower_series, 1) if by_series(M(a), M(z)) else (upper_fraction, -1)
+
+
+def gamma_q_tail(a, z):
+    return (lower_series, -1) if by_series(M(a), M(z)) else (upper_fraction, 1)
+
+
+def beta_series(a, b, x):
+    """I_x(a, b) = x^a (1 - x)^b / (a B(a, b)) 2F1(a + b, 1; a + 1; x) (DLMF 8.17.8 with Euler's
+    transformation 15.8.1), the hypergeometric function by mpmath's `hyp2f1`, which transforms near
+    x = 1: summed term by term, it needs 1.6 million terms at (1e5, 10, 0.9999). `beta_sum` sums
+    it where that takes fewer than 20000 terms, as a check.
+
+    It is evaluated with ten guard digits: at 53 digits or fewer, `hyp2f1(2e6, 1, 1e6 + 1, 0.4998)`,
+    half a standard deviation from the mean of two shapes of 1e6, does not finish in minutes, and
+    at 56 it takes 8 ms."""
+    if x == 0:
+        return mp.mpf(0)
+    with mp.workdps(mp.mp.dps + 10):
+        w = mp.hyp2f1(a + b, 1, a + 1, x)
+    return beta_prefix(a, b, x) * w
+
+
+def beta_prefix(a, b, x):
+    return mp.exp(a * mp.log(x) + b * mp.log1p(-x) - mp.log(a) - mp.log(mp.beta(a, b)))
+
+
+def beta_sum(a, b, x, most=20000):
+    """The same, its positive terms summed until they fall below the working precision and
+    decrease; None where that takes more than `most` terms."""
+    s, t, k = mp.mpf(1), mp.mpf(1), 0
+    eps = mp.mpf(2) ** (-mp.mp.prec - 10)
+    while k < most:
+        t *= (a + b + k) / (a + 1 + k) * x
+        k += 1
+        s += t
+        if t < eps * s and (a + b + k) * x < a + 1 + k:
+            return beta_prefix(a, b, x) * s
+    return None
+
+
+def inc_beta(a, b, x):
+    """The series below the mean, the complement of its mirror image above it."""
+    return beta_series(a, b, x) if x * (a + b) <= a else 1 - beta_series(b, a, 1 - x)
+
+
+def inc_beta_tail(a, b, x):
+    if M(x) * (M(a) + M(b)) <= M(a):
+        return beta_series, 1
+    return (lambda s, t, u: beta_series(t, s, 1 - u)), -1
+
+
+def inv_inc_beta(a, b, p):
+    """The x with I_x(a, b) = p, by Newton's method on log I in log x (on the mirror image when
+    p > 1/2), from SciPy's double as the start, to the working precision."""
+    if p > mp.mpf(1) / 2:
+        return 1 - inv_inc_beta(b, a, 1 - p)
+    density = lambda x: mp.exp((a - 1) * mp.log(x) + (b - 1) * mp.log1p(-x) - mp.log(mp.beta(a, b)))
+    start = float(sp.betaincinv(float(a), float(b), float(p)))
+    t = mp.log(mp.mpf(start) if 0 < start < 1 else mp.mpf("0.5"))
+    target = mp.log(p)
+    eps = mp.mpf(2) ** (-mp.mp.prec + 20)
+    for _ in range(200):
+        x = mp.exp(t)
+        value = inc_beta(a, b, x)
+        step = (mp.log(value) - target) * value / (x * density(x))
+        t -= step
+        if abs(step) < eps:
+            return mp.exp(t)
+    raise AssertionError(("inv_inc_beta did not converge", a, b, p))
+
+
+def agrees(name, ours, theirs, args):
+    assert abs(ours - theirs) <= mp.mpf("1e-40") * abs(theirs), (name, args, ours, theirs)
+
+
+# Shapes over twelve decades. For each, arguments in the far left tail, about the mean, and in the
+# far right tail, the tails reaching 1e-300 where the shape allows; and points on either side of
+# where an implementation is likely to change method (z = a, z = a + sqrt(a), z = 1.1).
+GAMMA_POINTS = [
+    (1e-6, 1e-8), (1e-6, 0.5), (1e-6, 30.0),
+    (1e-3, 1e-3), (1e-3, 1.0), (1e-3, 20.0),
+    (0.5, 1e-300), (0.5, 0.25), (0.5, 0.5), (0.5, 3.0), (0.5, 650.0), (0.37, 0.8),
+    (0.3, 1.1), (1.05, 1.1), (1.2, 1.1), (1.0, 1e-5), (1.0, 1.0), (1.0, 700.0),
+    (2.5, 0.01), (2.5, 2.5), (3.7, 2.2), (4.0, 5.99), (4.0, 6.0), (2.5, 10.0), (2.5, 300.0),
+    (10.0, 0.5), (10.0, 9.5), (10.0, 10.0), (10.0, 12.0), (10.0, 60.0), (7.3, 15.1), (30.0, 1e-6),
+    (50.0, 50.0), (100.0, 20.0), (100.0, 90.0), (100.0, 100.0), (100.0, 109.9), (100.0, 110.0),
+    (100.0, 250.0), (123.4, 98.7),
+    (2000.0, 1000.0), (1000.0, 1700.0), (2468.0, 2500.0),
+    (1e4, 8000.0), (1e4, 9900.0), (1e4, 1e4), (1e4, 10099.0), (1e4, 10101.0), (1e4, 11500.0),
+    (1e6, 970000.0), (1e6, 999000.0), (1e6, 1e6), (1e6, 1005000.0), (1e6, 1030000.0),
+    # The density z^(a - 1) e^-z / Gamma(a) where its exponent is near 690, and where z^a e^-z /
+    # Gamma(a + 1), of which it is a / z times, is subnormal.
+    (1e-6, 1e-300), (10.0, 1e-31),
+]
+for a, z in GAMMA_POINTS:
+    try:
+        tail_mp = mp.gammainc(a, 0, z, regularized=True) if z < a else \
+            mp.gammainc(a, z, mp.inf, regularized=True)
+    except mp.libmp.NoConvergence:
+        continue
+    with mp.workdps(60):
+        agrees("gamma", gamma_p(M(a), M(z)) if z < a else gamma_q(M(a), M(z)), tail_mp, (a, z))
+entry("gamma_p", gamma_p, GAMMA_POINTS, scipy_fn=sp.gammainc, tail=gamma_p_tail)
+entry("gamma_q", gamma_q, GAMMA_POINTS, scipy_fn=sp.gammaincc, tail=gamma_q_tail)
+
+BETA_POINTS = [
+    (0.5, 0.5, 0.001), (0.5, 0.5, 0.5), (0.5, 0.5, 0.999),
+    (1.0, 1.0, 0.3), (2.0, 3.0, 0.4), (2.0, 3.0, 0.9), (2.0, 3.0, 1e-100),
+    (3.7, 1.3, 0.2), (3.7, 1.3, 0.95), (0.1, 5.0, 0.01), (5.0, 0.1, 0.99),
+    (0.01, 0.01, 0.5), (0.001, 0.002, 0.3), (0.01, 100.0, 0.001),
+    (10.0, 10.0, 0.1), (10.0, 10.0, 0.5), (10.0, 10.0, 0.95),
+    (100.0, 200.0, 0.05), (100.0, 200.0, 0.2), (100.0, 200.0, 0.333), (100.0, 200.0, 0.36),
+    (100.0, 200.0, 0.6), (1000.0, 1000.0, 0.45), (1000.0, 1000.0, 0.51),
+    (1e4, 1e4, 0.42), (1e4, 1e4, 0.49), (1e4, 1e4, 0.5), (1e4, 1e4, 0.505), (1e4, 1e4, 0.56),
+    (1e4, 1.0, 0.9999), (1.0, 1e4, 1e-4), (1e5, 10.0, 0.9999), (10.0, 1e5, 2e-5),
+    (0.5, 50.0, 1e-6), (50.0, 0.5, 0.999999), (20.0, 1000.0, 0.5),
+    (10.0, 1e5, 4.2e-4), (1e5, 10.0, 0.99958), (3.0, 1e6, 1.2e-5), (1e6, 1e6, 0.5004),
+    # One shape near 0 and the other large: I is near 1, and dI/db of the order of the small shape,
+    # until b x is near 1, beyond the reach of the fraction of the mirror image.
+    (1e-6, 1e5, 1.5e-8), (1e-6, 1e5, 2e-5), (1e-4, 1e5, 5.1e-8), (1e-3, 1e3, 2e-4),
+    (1e-3, 1e5, 2e-5), (1e5, 1e-6, 0.99999998),
+    # I below 1/2 at every double below 1.
+    (1e5, 1e-6, 0.99999999999),
+    # Near the mean of a small shape and a large one, where Boost's algorithm, in SciPy as in
+    # Commons Numbers, loses up to 1e5 units of roundoff.
+    (2.0, 1e6, 2.7071e-6), (30.0, 1e6, 3.2738e-5), (10.0, 1e5, 1.158e-4), (1e5, 1e6, 0.0905),
+    # Where x^a (1 - x)^b / B(a, b) is subnormal, and a derivative a few hundred times it, or the
+    # density, x^-1 times it, is not.
+    (1.0, 1.0, 1e-320), (2.0, 3.0, 1e-160),
+]
+
+
+def standardised(a, b, k):
+    """The double k standard deviations from the mean of Beta(a, b)."""
+    return float(a / (a + b) + k * math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1))))
+
+
+# Either side of two standard deviations from the mean of large shapes, where the sums of the
+# derivatives begin to cancel and an implementation may change from a series to a fraction.
+BETA_POINTS += [(a, b, standardised(a, b, k)) for a, b in [(100.0, 1e4), (1e4, 100.0), (1e4, 1e4)]
+                for k in (-2.01, -1.99, 1.99, 2.01)]
+# Half a standard deviation above the mean of two shapes of 1e6, where the fraction's beta_m keeps
+# its digits only as 1 - t s_m; and a small I on the mirror side, where 1 - I would keep few.
+BETA_POINTS += [(1e6, 1e6, standardised(1e6, 1e6, 0.5)), (10.0, 1e-6, 0.95)]
+for a, b, x in BETA_POINTS:
+    tail, _ = inc_beta_tail(a, b, x)
+    with mp.workdps(60):
+        summed = beta_sum(M(a), M(b), M(x)) if tail is beta_series else \
+            beta_sum(M(b), M(a), 1 - M(x))
+        if summed is not None:
+            agrees("inc_beta", tail(M(a), M(b), M(x)), summed, (a, b, x))
+    if a + b <= 2000:
+        agrees("inc_beta", inc_beta(M(a), M(b), M(x)),
+               mp.betainc(a, b, 0, x, regularized=True), (a, b, x))
+entry("inc_beta", inc_beta, BETA_POINTS, scipy_fn=sp.betainc, tail=inc_beta_tail)
+
+INVERSE_POINTS = [
+    (0.5, 0.5, 0.25), (1.0, 1.0, 0.37), (2.0, 3.0, 0.5), (2.0, 3.0, 1e-10), (2.0, 3.0, 0.999999),
+    (3.7, 1.3, 0.9), (10.0, 10.0, 0.5), (10.0, 10.0, 1e-50), (0.1, 5.0, 0.3), (5.0, 0.1, 0.7),
+    (100.0, 200.0, 0.01), (100.0, 200.0, 0.99), (1000.0, 1000.0, 0.5), (1e4, 10.0, 0.5),
+    (0.5, 50.0, 1e-5), (0.01, 0.01, 0.6), (1e4, 1e4, 1e-100),
+    (10.0, 1e5, 0.999), (1e5, 10.0, 1e-3), (3.0, 1e6, 0.5),
+    # A root below the least double; one above 1/2 with p above 1/2; and two subnormal roots, one
+    # where I is no straight line between neighbouring doubles.
+    (1e-3, 1e5, 0.3), (2.0, 1e6, 0.6), (1.0, 2.0, 1e-320), (0.5, 1.0, 1e-160),
+]
+for a, b, p in INVERSE_POINTS:
+    with mp.workdps(60):
+        x = inv_inc_beta(M(a), M(b), M(p))
+        agrees("inv_inc_beta", inc_beta(M(a), M(b), x), M(p), (a, b, p))
+entry("inv_inc_beta", inv_inc_beta, INVERSE_POINTS, scipy_fn=sp.betaincinv)
 
 # ---- functions of a vector, as scalars ----------------------------------------------------------
 vectors = [(1.5, -2.0, 3.25, 0.5), (1e8, 1e8 + 1, 1e8 + 2), (2.0,), (-0.3, 0.7)]

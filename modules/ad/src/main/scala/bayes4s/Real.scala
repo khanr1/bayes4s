@@ -128,6 +128,14 @@ import scala.reflect.ClassTag
   * val w0: DiffFn = new DiffFn:
   *   def apply[A: Real](q: IArray[A]): A = Real[A].lambertW0(q(0))
   * val omega: ValueAndGradient = Reverse.valueAndGradient(w0, IArray(1.0))
+  *
+  * // The chance that a Beta(a, b) proportion is below 0.3, with its derivatives in both shapes.
+  * val below: DiffFn = new DiffFn:
+  *   def apply[A: Real](q: IArray[A]): A = Real[A].incBeta(q(0), q(1), Real[A].const(0.3))
+  * val atShapes: ValueAndGradient = Reverse.valueAndGradient(below, IArray(2.0, 5.0))
+  *
+  * // The chance that a Poisson count of mean z is below n: Q(n, z), differentiable in z.
+  * def poissonBelow[A: Real](n: Int, z: A): A = Real[A].gammaQ(Real[A].const(n.toDouble), z)
   * ```
   */
 trait Real[A]:
@@ -781,6 +789,59 @@ trait Real[A]:
     val logs = logSoftmax(xs)
     vectorOf(logs.length)(i => exp(logs(i)))
 
+  // --- the incomplete gamma and beta (docs/design.md, D-182) --------------------------------
+
+  /** Stan's `gamma_p`: the regularized lower incomplete gamma function `P(a, z)`, with its partial
+    * derivatives in both arguments, the shape included ([[Special.gammaP]] for the value).
+    */
+  def gammaP(a: A, z: A): A =
+    val x = value(a)
+    val y = value(z)
+    val result = Special.gammaP(x, y)
+    if !wantsPartials then primitive2(a, z, result, 0.0, 0.0)
+    else primitive2(a, z, result, Incomplete.gammaPShape(x, y), Incomplete.gammaPArgument(x, y))
+
+  /** Stan's `gamma_q`: `Q(a, z) = 1 - P(a, z)`, computed directly where it is the smaller; its
+    * partial derivatives are exactly the negatives of [[gammaP]]'s.
+    */
+  def gammaQ(a: A, z: A): A =
+    val x = value(a)
+    val y = value(z)
+    val result = Special.gammaQ(x, y)
+    if !wantsPartials then primitive2(a, z, result, 0.0, 0.0)
+    else
+      primitive2(
+        a,
+        z,
+        result,
+        0.0 - Incomplete.gammaPShape(x, y),
+        0.0 - Incomplete.gammaPArgument(x, y)
+      )
+
+  /** Stan's `inc_beta`: the regularized incomplete beta function `I_x(a, b)`, with its partial
+    * derivatives in all three arguments ([[Special.incBeta]] for the value).
+    */
+  def incBeta(a: A, b: A, x: A): A =
+    val (p, q, r) = (value(a), value(b), value(x))
+    if !wantsPartials then
+      primitiveN(3, i => Real.third(a, b, x, i), Special.incBeta(p, q, r), _ => 0.0)
+    else
+      val (result, da, db, dx) = Incomplete.incBetaWithGradient(p, q, r)
+      primitiveN(3, i => Real.third(a, b, x, i), result, i => Real.third(da, db, dx, i))
+
+  /** Stan's `inv_inc_beta`: the `x` with `I_x(a, b) = p`, with its partial derivatives in all
+    * three arguments, by the implicit function theorem ([[Special.invIncBeta]] for the value).
+    */
+  def invIncBeta(a: A, b: A, p: A): A =
+    val (s, t, u) = (value(a), value(b), value(p))
+    if !wantsPartials then
+      primitiveN(3, i => Real.third(a, b, p, i), Special.invIncBeta(s, t, u), _ => 0.0)
+    else
+      // The root and its partials from one solve: the partials need 1 - x as well as x, and near
+      // 1 only the solve knows it.
+      val (result, da, db, dp) = Incomplete.invIncBetaWithGradient(s, t, u)
+      primitiveN(3, i => Real.third(a, b, p, i), result, i => Real.third(da, db, dp, i))
+
   // --- vectorised primitives, with the defaults that define them ----------------------------
 
   def sum(xs: IArray[A]): A =
@@ -987,6 +1048,10 @@ object Real:
       largest * math.sqrt(vs.foldLeft(0.0) { (s, v) =>
         val r = v / largest; s + r * r
       })
+
+  /** The `i`th of three, for a primitive of three arguments. */
+  private def third[T](first: T, second: T, last: T, i: Int): T =
+    if i == 0 then first else if i == 1 then second else last
 
   private[bayes4s] def logBinomialCoefficient(n: Double, k: Double): Double =
     if k == 0.0 || k == n then 0.0 else -math.log(n + 1.0) - Special.lbeta(k + 1.0, n - k + 1.0)

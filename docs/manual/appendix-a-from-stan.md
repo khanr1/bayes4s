@@ -133,6 +133,10 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `lambert_w0` | `Real.lambertW0` |
 | `lambert_wm1` | `Real.lambertWm1` |
 | `owens_t` | `Real.owensT` |
+| `gamma_p` | `Real.gammaP` |
+| `gamma_q` | `Real.gammaQ` |
+| `inc_beta` | `Real.incBeta` |
+| `inv_inc_beta` | `Real.invIncBeta` |
 | `softmax` | `Real.softmax` |
 | `log_softmax` | `Real.logSoftmax` |
 | `mean` | `Real.mean` |
@@ -196,7 +200,8 @@ its constraint gives: `Transform.of(Constraint.Ordered).constrain(u)` returns th
 
 Every function of the table on `Real` reads the model's scalar, so a model calls it and its gradient
 comes with it; `Phi`, `inv_Phi`, `digamma`, `logit`, `log1m_exp` and `log_diff_exp` also keep their
-`Double` forms in `Special` and `LogExp`, for the code around a model. `cholesky_decompose` takes a
+`Double` forms in `Special` and `LogExp`, for the code around a model, and `gamma_p`, `gamma_q`,
+`inc_beta` and `inv_inc_beta` have theirs in `Special`. `cholesky_decompose` takes a
 `Double` today; on the tape it is planned with the rest, below.
 
 ## Structure
@@ -376,7 +381,6 @@ distribution functions, 5 linear algebra on the tape and the multivariate famili
 
 | Stan | Planned |
 |---|---|
-| `gamma_p`, `gamma_q`, `inc_beta`, `inv_inc_beta` | phase 2 |
 | `bessel_first_kind`, `bessel_second_kind`, `modified_bessel_first_kind`, `modified_bessel_second_kind`, `log_modified_bessel_first_kind` | phase 2 |
 | `hypergeometric_1F0`, `hypergeometric_2F1`, `hypergeometric_3F2`, `hypergeometric_pFq` | phase 2 |
 | `uniform_*`, `double_exponential_*`, `skew_double_exponential_*`, `gumbel_*`, `exp_mod_normal_*`, `skew_normal_*` | phase 3 |
