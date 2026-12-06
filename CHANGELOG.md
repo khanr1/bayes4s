@@ -8,6 +8,81 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Mirroring the rest of Stan, phase 1: the scalar functions, with their derivatives (6 December 2026)
+
+Added
+
+- **Stan's scalar functions on `Real[A]`, each with its derivative**, and as free functions in
+  `syntax`: `abs`, `fmin`, `fmax`, `fdim`, `fmod`, `step`, `intStep`, `floor`, `ceil`, `round`,
+  `trunc`; `square`, `inv`, `invSqrt`, `invSquare`, `cbrt`, `hypot`, `exp2`, `log2`, `log10`,
+  `log1m`, `lmultiply`, `fma`, `ldexp`; the thirteen trigonometric and hyperbolic functions with
+  `atan2`; `erf`, `erfc`, `invErfc`, `phi`, `phiApprox`, `invPhi`, `stdNormalLogQf`, `invCloglog`,
+  `logInvLogitDiff`, `logMix` (two densities, or two vectors), `binaryLogLoss`, `logit`,
+  `log1mExp`, `logDiffExp`; `tgamma`, `digamma`, `trigamma`, `lmgamma`, `beta`, `lchoose`, the
+  falling and rising factorials and their logs; `lambertW0`, `lambertWm1`, `owensT`; and on a
+  vector `mean`, `variance`, `sd`, `prod`, `min`, `max`, `norm1`, `norm2`, `dotSelf`,
+  `squaredDistance`, `distance`, `logSoftmax`, `softmax` (D-181).
+- **`Special`** gains the `Double` values behind them: `erf`, `erfc`, `invErfc`, `tgamma`,
+  `trigamma`, `lchoose`, `lambertW0`, `lambertWm1`, `owensT`, `stdNormalLogQf`, and
+  `choose(n, k): Either[BayesError, Int]`, which returns an error value where Stan stops.
+- **`ScalarFunctionsSuite`** holds every function's value and every partial derivative to mpmath at
+  50 digits — 76 functions at 385 points, written by
+  `reference/build_scalar_function_fixtures.py` from their definitions — on `Double`, on the tape
+  and on the dual-number oracle, and to central differences wherever those measure the derivative. **`ScalarConventionsSuite`** holds Stan's conventions at
+  every kink, pole and edge of a domain.
+- **Chapter 2** shows a model calling them: the eight schools with a contaminated-normal
+  likelihood, through `logMix`.
+
+Changed
+
+- **Appendix A** maps the 72 names phase 1 planned, and maps `Phi`, `inv_Phi`, `digamma`, `logit`,
+  `log1m_exp`, `log_diff_exp` and `softmax` to `Real`, where a model can call them; their `Double`
+  forms stay in `Special` and `LogExp`.
+- **Five functions keep digits Stan's formulas lose** — `inv_cloglog`, `log_inv_logit_diff`,
+  `log_mix`, `log_falling_factorial`, `log_rising_factorial` — and `norm2` and `distance` are
+  scaled so that they do not overflow; the values are Stan's functions', and D-181 says where each
+  formula matters.
+- **`NOTICE`** names what follows Stan Math: `lchoose` its `binomial_coefficient_log.hpp`, and the
+  derivatives at kinks its `rev/fun` files.
+
+Not done, and why
+
+- **`pow(A, A)`**: an overload beside `pow(A, Double)` is ambiguous where `A` is `Double`, so it
+  needs a name of its own, which is a naming exception for the maintainer to decide.
+- **What Stan does and this phase does not** — element-wise forms on containers, `log_mix` over an
+  array of vectors, matrix arguments, complex arguments, exceptions, derivatives beyond the first —
+  is listed in appendix A, "Where a name here does less than Stan's", each with what to write
+  instead.
+
+### Mirroring the rest of Stan, phase 0: the hook, the notices, the accounting (6 December 2026)
+
+Added
+
+- **A hook for new scalar functions on `Real[A]`**: `primitive1`, `primitive2` and `primitiveN`
+  take a function's value and partial derivatives and make one primitive of them in every
+  interpreter — the value for `Double`, one node on the tape. `wantsPartials` lets a function whose
+  derivative is costly skip it on the value-only path. The roadmap's seventy functions will come in
+  this way (D-180).
+- **`NOTICE`**, naming every file that follows Stan's or ArviZ's code and what it follows, and the
+  Stan trademark. Every published jar — classes, sources, documentation — now carries `LICENSE`,
+  `NOTICE` and the BSD-3 texts under `META-INF/`; `sbt checkNotices` fails when one is missing, in
+  CI and before every commit (D-179).
+- **Appendix A accounts for every function of Stan's**: the 584 names of the Functions Reference
+  2.40, each mapped here, planned with its phase, or out of scope with its reason.
+  `scripts/check-stan-coverage.py` holds it to the names, which
+  `reference/extract_stan_function_index.py` extracts from Stan's documentation sources.
+
+Changed
+
+- **Appendix A's table** gained the rows of what existed without one — `exp`, `log`, `sqrt`,
+  `pow`, `sum`, `identity_matrix`, `lkj_corr_lpdf`, the 21 generators, the transforms'
+  `_unconstrain` and `_jacobian` — and names the Cholesky-correlation transform by the language's
+  name, `cholesky_factor_corr_constrain`.
+- **`check-stan-names.py` requires the owner to define the member**: a row naming `Cdf.normal` no
+  longer passes because `LogDensity` has a `normal`.
+- **The README's licence section** covers ported code, not only copied data. CLAUDE.md states what
+  may be ported and what never.
+
 ### The globe, worked through, in appendix D (6 December 2026)
 
 - **Appendix D ends with the book's opening experiment**, a tossed globe, on twenty tosses invented

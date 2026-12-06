@@ -29,3 +29,4 @@ capability,chapter,marker
 "a prediction for a group that is not in the data",11-multilevel-models.md,Hierarchy.newGroup
 "empirical Bayes against full Bayes on the same gamma-Poisson model",11-multilevel-models.md,GammaPoissonHierarchical
 "the chains, the posterior, the predictive checks, the calibration, the Pareto shapes, a fan chart, the effect of pooling",12-plots.md,Catalogue.
+"Stan's scalar functions, special functions and reductions on the tape, with their derivatives",02-writing-a-model.md,"logMix(0.9.lift[A]"

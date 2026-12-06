@@ -127,8 +127,8 @@ value from another tool. Never against an earlier output of this library, which 
 change rather than error. Where references disagree, Stan wins over ArviZ and mpmath wins over
 SciPy, and the gap is documented rather than hidden behind a wider tolerance.
 
-Data copied from Stan, Stan Math and posteriordb keeps its BSD-3-Clause licence; the texts are in
-`LICENSES/`.
+Data copied from Stan, Stan Math and posteriordb keeps its BSD-3-Clause licence (see Licence,
+below).
 
 ## Content rule
 
@@ -148,3 +148,10 @@ outside, so the digests cannot be read back by dictionary attack. See `docs/desi
 ## Licence
 
 Apache 2.0. See `LICENSE`.
+
+Some of the code follows Stan's and Stan Math's own: the sampler, its adaptation, the convergence
+diagnostics and the transforms. That code keeps their BSD-3-Clause notice, and so does the data
+copied from Stan, Stan Math and posteriordb. Some diagnostics follow ArviZ, which is Apache 2.0.
+`NOTICE` names each file and what it follows; the BSD-3 texts are in `LICENSES/`, and every
+published jar carries both under `META-INF/`. "Stan" is a registered trademark of NumFOCUS: bayes4s
+uses the name to say what it follows, and is not affiliated with or endorsed by the Stan project.

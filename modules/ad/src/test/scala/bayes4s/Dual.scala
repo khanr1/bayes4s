@@ -82,6 +82,27 @@ object Dual:
           (Special.digamma(b.value) - shared) * b.derivative
       )
 
+    // The hook's chain rule skips an argument whose derivative is zero: a constant carries no
+    // derivative, and an infinite partial in it must not become `Inf * 0 = NaN`. The tape never
+    // carries an adjoint into a constant either, so the two agree (docs/design.md, D-180).
+    private def term(partial: Double, derivative: Double): Double =
+      if derivative == 0.0 then 0.0 else partial * derivative
+
+    def primitive1(a: Dual, result: Double, partial: Double): Dual =
+      Dual(result, term(partial, a.derivative))
+    def primitive2(a: Dual, b: Dual, result: Double, pa: Double, pb: Double): Dual =
+      Dual(result, term(pa, a.derivative) + term(pb, b.derivative))
+    def primitiveN(
+        count: Int,
+        parentAt: Int => Dual,
+        result: Double,
+        partialAt: Int => Double
+    ): Dual =
+      Dual(
+        result,
+        (0 until count).foldLeft(0.0)((s, i) => s + term(partialAt(i), parentAt(i).derivative))
+      )
+
   /** The gradient, one forward pass per coordinate. */
   def gradient(f: DiffFn, x: IArray[Double]): IArray[Double] =
     IArray.tabulate(x.length) { i =>

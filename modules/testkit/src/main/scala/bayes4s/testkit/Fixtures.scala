@@ -32,6 +32,27 @@ final case class VectorCase(x: IArray[Double], value: Double)
 /** One case with two scalar arguments, such as `lbeta`. */
 final case class PairCase(a: Double, b: Double, value: Double)
 
+/** One point of a function of `scalar_functions.json`: its arguments, its value, and its partial
+  * derivative in each real argument, the value by mpmath at 50 digits and the derivatives by
+  * mpmath's numerical differentiation of the same definition. `gradientConditioning` holds, for
+  * each partial `g_i`, `sum_j |x_j dg_i/dx_j|` from mpmath's second derivatives: what one rounding
+  * of each argument does to that partial.
+  */
+final case class ScalarCase(
+    args: IArray[Double],
+    value: Double,
+    gradient: Option[IArray[Double]],
+    gradientConditioning: Option[IArray[Double]]
+)
+
+/** A function of `scalar_functions.json`: the positions of its real arguments — the others are
+  * integers, such as `lmgamma`'s dimension; none when every argument is real — and its cases.
+  */
+final case class ScalarFunction(real: Option[List[Int]], cases: List[ScalarCase]):
+  /** The real arguments of a case, in order: what a gradient is taken with respect to. */
+  def realArgs(c: ScalarCase): IArray[Double] =
+    real.fold(c.args)(positions => IArray.from(positions.map(c.args(_))))
+
 /** One density evaluated at an extreme argument. */
 final case class ExtremeCase(distribution: String, args: IArray[Double], value: Double)
 
@@ -331,6 +352,22 @@ object Fixtures:
       v <- c.get("value")(using d)
     yield PairCase(a, b, v)
 
+  private given scalarCase: Decoder[ScalarCase] = Decoder.instance: c =>
+    for
+      args <- c.get("args")(using ds)
+      v <- c.get("value")(using d)
+      g <- c.get[Option[IArray[Double]]]("gradient")(using Decoder.decodeOption(using ds))
+      k <- c.get[Option[IArray[Double]]]("gradient_conditioning")(using
+        Decoder.decodeOption(using ds)
+      )
+    yield ScalarCase(args, v, g, k)
+
+  private given scalarFunction: Decoder[ScalarFunction] = Decoder.instance: c =>
+    for
+      real <- c.get[Option[List[Int]]]("real")
+      cases <- c.get[List[ScalarCase]]("cases")
+    yield ScalarFunction(real, cases)
+
   private given extremeCase: Decoder[ExtremeCase] = Decoder.instance: c =>
     for
       name <- c.get[String]("distribution")
@@ -399,6 +436,16 @@ object Fixtures:
 
   def specialPairs(name: String): Either[String, List[PairCase]] =
     at[List[PairCase]]("python/special_functions.json", List("functions", name))
+
+  /** A function of `scalar_functions.json`, by Stan's name: `owens_t`, `log_mix`, … */
+  def scalarFunction(name: String): Either[String, ScalarFunction] =
+    at[ScalarFunction]("python/scalar_functions.json", List("functions", name))
+
+  /** Every Stan name `scalar_functions.json` holds, so that a suite can check it misses none. */
+  def scalarFunctionNames: Either[String, List[String]] =
+    at[Json]("python/scalar_functions.json", List("functions")).flatMap(
+      _.asObject.map(_.keys.toList).toRight("scalar_functions.json: functions is not an object")
+    )
 
   /** The arguments at which lgamma and digamma must return an infinity rather than throw. */
   def poles(name: String): Either[String, IArray[Double]] =

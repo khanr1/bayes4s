@@ -33,6 +33,8 @@ of the repository and is never cited from it.
   (the current `io.github.bayes4s` is a placeholder and has **not** been claimed), fill in
   `developers`, then run `sbt githubWorkflowGenerate` and commit the result.
 
+*Amended by D-179*: every published jar carries `LICENSE`, `NOTICE` and the BSD-3 texts.
+
 ### D-2. Dependency versions, checked on 3 November 2026
 
 Every version below was read from Maven Central on that day, not from memory.
@@ -454,6 +456,8 @@ new.
 `HalfStudentT` and `HalfCauchy` can delegate to the full law instead of duplicating its density.
 The constructor stays out of the public API; only the package can reach it.
 
+*Amended by D-179*: a plain `bernoulli` arrives in phase 3, with the rest of Stan's families.
+
 ### D-32. The fixture mapping is keyed by law, function **and** parameter
 
 `bernoulli` calls its parameter `theta` in both `lpdf` and `lpdf_logit`, where it is a probability
@@ -550,6 +554,8 @@ This is an addition to a public signature beyond the renamings of 2.9, so it was
 maintainer with the alternative — porting Stan Math's `stirling_diff` series against `Real[A]`,
 which would duplicate `Special.lbeta` inside a module that holds no reference data for it.
 **Confirmed on 5 November 2026: `lbeta` stays a primitive.**
+
+*Amended by D-180*: the scalar functions that come next enter through one hook instead.
 
 ### D-39. `@targetName` where the overloads erase alike
 
@@ -1187,6 +1193,9 @@ suite from compiling at all and the CI error would point at the test rather than
 
 The check is one-directional on purpose: a function this library has and the table does not is not
 an error, because the table is for names Stan also has.
+
+*Amended by D-179*: the check now requires the owner to define the member, and a row may
+list several names.
 
 ### D-89. ArviZ is the reference for leave-one-out and power scaling, with its source read as the specification
 
@@ -2760,3 +2769,260 @@ lands. The experiment is an exception to D-162's "none of its examples", and it 
 
 The section uses the façade throughout — `quap`, `ulam`, `precisText`, `PI`, `HPDI`, `dens`, `sim`,
 `dbetabinom` — because showing the book's verbs on the book's first model is what the page is for.
+
+## Mirroring the rest of Stan
+
+### D-179. Everything Stan has, accounted for; what may be ported, and the notices that travel
+
+On 6 December 2026 the maintainer asked for a plan to add what this library does not yet mirror
+from Stan, and for a check that doing so is legal under Stan's licences. Measured against the 584
+function names of the Stan Functions Reference 2.40: 20 of Stan's 78 distribution families are here
+in full and 4 in part; no family has its distribution functions (`_cdf`, `_lcdf`, `_lccdf`); some
+seventy scalar functions are missing and six exist on `Double` only; the tape has no linear algebra
+beyond `dot`, `matVec` and `lowerSolve`; there are no solvers.
+
+**The roadmap**, one phase at a time, each started by the maintainer and ended by a report:
+
+1. the scalar functions whose derivatives are in closed form;
+2. the special functions with derivatives in every argument — incomplete gamma and beta, Bessel,
+   hypergeometric;
+3. the univariate families: a density or mass on the tape, a law, a generator;
+4. the distribution functions — objects `Cdf`, `LogCdf` and `LogCcdf`, and `cdf`, `lcdf`, `lccdf`
+   on the laws — and truncation;
+5. linear algebra on the tape, the multivariate families, the GLMs and the matrix parameter types;
+6. the solvers: hidden Markov models, `integrate_1d`, the algebraic solvers, the ODE solvers, then
+   the stiff ones and DAEs.
+
+This entry and D-180 are the phase that prepares them. **Out of scope**, and listed so in appendix
+A: complex numbers and the FFT, the embedded Laplace approximation, `map_rect` and `reduce_sum`,
+`wiener`, `gaussian_dlm_obs`, the unnormalised forms (D-45), and the container utilities Scala's
+collections already are.
+
+**The licences**, read on 6 December 2026 from each project's own licence file or page:
+
+| Source | Licence | What this library may do |
+|---|---|---|
+| Stan, Stan Math, stanc3, CmdStan, posteriordb, R's `posterior` | BSD-3-Clause | read, port, copy test values; keep the notice with the source **and** with any binary; claim no endorsement |
+| Stan's documentation | code BSD-3; text and images CC BY-ND 4.0 | use its facts — names, signatures, formulas; adapt none of its prose |
+| the Stan name and logo | registered trademarks of NumFOCUS | refer to Stan, as an open-source package may; no logo, no "Stan" in this library's name, nothing that suggests the project endorses it |
+| `rstan`, R's `loo` | GPL-3 | never read or translate; the same caution for the other R interfaces until each is checked |
+| ArviZ, properscoring | Apache-2.0, as this library | follow, with attribution |
+
+**What may be ported.** Papers and DLMF come first. Stan and Stan Math may be read and ported, as
+the sampler, its adaptation and the diagnostics were; a ported function's Scaladoc names the file it
+follows, and `NOTICE` lists it. Never ported: the code Stan Math bundles from Boost, Eigen and
+SUNDIALS, under licences of their own — their algorithms come from the literature; any GPL package,
+as for the rethinking module (D-162); Numerical Recipes and ACM TOMS code; and the prose of Stan's
+documentation, whose sentences are written fresh here.
+
+**The notices that travel.** BSD-3 asks for the notice with a redistribution in binary form as well
+as in source. `LICENSES/` was in the repository, which covers the source; but the jars carried no
+notice at all — not even the Apache licence — and the README attributed only the data. Nothing had
+been released, so nothing infringed; now:
+
+- `NOTICE`, at the root, names every file that follows Stan's code (the leapfrog, NUTS, the
+  adaptation, the effective sample size, the transforms, the type-7 quantile) or ArviZ's arithmetic
+  (PSIS, leave-one-out, power scaling, the KDE), what each follows, and the trademark;
+- every published module's binary, sources and documentation jars carry `LICENSE`, `NOTICE` and
+  `LICENSES/*` under `META-INF/`, through the packages' mappings, so nothing lands on a test
+  classpath; the unpublished modules carry none;
+- `checkNotices` opens each published module's binary and sources jars and fails when one of those
+  files is missing. Its list is written out rather than read from the mapping, so a file dropped
+  from the mapping is caught instead of being dropped from both. CI runs it, and so does the line
+  CLAUDE.md asks for before every commit.
+
+This is not legal advice. D-162's recommendation — a lawyer's look before any public release —
+stands for this as for the rethinking module.
+
+**Every name accounted for.** `reference/extract_stan_function_index.py` reads the sources of the
+Functions Reference, at stan-dev/docs `b07b2a9`, into `reference/stan/functions-index-2.40.txt`:
+names only, which are facts, with its normalisation stated in its header. Appendix A holds them in
+three lists — the mapped table, the planned list with each row's phase, the out-of-scope list with
+each row's reason — and `scripts/check-stan-coverage.py` fails when a name is in none of them or in
+two, when a row names nothing Stan has, and, with `--through-phase N`, when a closed phase still has
+planned rows. A row may hold several names; `stem_*` stands for a family's `_lpdf` or `_lpmf`,
+`_cdf`, `_lcdf`, `_lccdf` and `_rng` only, so that `normal_*` does not swallow `normal_id_glm_lpdf`,
+and `*_cdf` for every name ending that way. An exact listing outranks a pattern. Today: 93 names
+here, 383 planned, 108 out of scope.
+
+The mapped table gained the rows of what existed without one: `exp`, `expm1`, `log`, `log1p`,
+`sqrt`, `pow`, `sum`, `identity_matrix` (which is `Matrix.identity`), `lkj_corr_lpdf`, the 21
+generators, and the transforms' `_unconstrain` and `_jacobian`. Its Cholesky-correlation row now
+carries the language's name, `cholesky_factor_corr_constrain`, rather than Stan Math's C++ one.
+
+**`check-stan-names.py` is stricter** (amending D-88). It matched a row's last segment anywhere in
+the sources, so a row naming `Cdf.normal` would have passed because `LogDensity` has a `normal`. The
+owner must now be declared, and the member defined in its body; and a row may list several names.
+
+**What this amends.** D-31: a plain `bernoulli` arrives in phase 3, with the rest of Stan's
+families. Appendix A's "laws outside the specification" is gone, replaced by the lists. D-1: the
+jars carry the licence texts.
+
+### D-180. New scalar functions enter `Real[A]` through one hook
+
+The roadmap adds some seventy differentiable functions. One abstract method each — the precedent of
+`lgamma` and `lbeta` (D-38) — would grow the trait and each of its three interpreters by as many,
+and every interpreter written outside this repository with them. On 6 December 2026 the maintainer
+chose a hook instead: three abstract methods, once.
+
+```scala
+def primitive1(a: A, result: Double, partial: Double): A
+def primitive2(a: A, b: A, result: Double, pa: Double, pb: Double): A
+def primitiveN(count: Int, parentAt: Int => A, result: Double, partialAt: Int => Double): A
+def wantsPartials: Boolean = true
+```
+
+The caller computes the value and the partial derivatives from the arguments' values. `Double`
+returns `result`; the tape records one node through the builders it already has, so no annotated
+site is added and the register of D-13 is unchanged; the dual-number oracle applies the chain rule,
+skipping an argument whose derivative is zero — a constant carries none, and an infinite partial
+there, the cube root's at zero, must not become `Inf × 0 = NaN`. The tape never carries an adjoint
+into a constant either, so the two agree. `wantsPartials` is `false` for `Double` alone: phase 2's
+derivatives of the incomplete gamma and beta in their shapes cost many times their values, and a
+value-only read can skip them.
+
+The shapes are chosen. `primitiveN` copies the tape's own `nary`: no length can mismatch — which
+the no-throw rule would have to answer with a `NaN` in three places — and a caller with several
+groups of arguments indexes into them instead of copying them into one array. `result`, because
+`value` would shadow `Real.value` in every implementation. `primitive1/2/N`, because `unary` would
+sit beside `unary_-`, `lift` is taken, and one overloaded `primitive` would erase alike for `A` and
+`IArray[A]`.
+
+What it costs, said once:
+
+- a source break for any `Real` instance outside this repository. None is published — there is no
+  tag, so MiMa has no baseline — and the three here are the only ones;
+- the hook is first order, like every primitive already: a `Double` partial is not differentiated
+  again;
+- **the oracle's independence.** The derivative is typed once, by the caller, and the dual-number
+  oracle can vouch only for the wiring: which argument receives which partial, and that the chain
+  rule is applied. A function added through the hook is therefore held to central differences as
+  well, and to a reference derivative (mpmath's `diff`) where the phase provides one.
+  `PrimitiveHookSuite` checks the wiring on functions whose partials differ from each other, so a
+  swap shows.
+
+The existing primitives are untouched, and every existing tape keeps its bits. This amends D-38 for
+what comes next; `lgamma` and `lbeta` stay what they are.
+
+### D-181. Stan's scalar functions, with their derivatives, on `Real[A]` (phase 1)
+
+Phase 1 of D-179 puts on the tape every scalar function of appendix A whose derivative has a closed
+form: some eighty, from `abs` to Owen's T, and the reductions of a vector. Each is a **concrete
+member of `Real[A]`**, so an interpreter has them all once it has D-180's hook, and each has a free
+function in `syntax`, as `exp` has. The `Double` values that `java.lang.Math` lacks are in
+`Special` (`erf`, `erfc`, `invErfc`, `tgamma`, `trigamma`, `lchoose`, `choose`, `lambertW0`,
+`lambertWm1`, `owensT`, `stdNormalLogQf`) and in a private `Elementary` (`asinh`, `acosh`, `atanh`,
+`round`, `trunc`), and `Special`'s agree with the `Double` interpreter to the bit.
+
+**Three ways in, chosen per function.**
+
+- *Branching on the value*, with Stan Math's convention at a kink, read from its `rev/fun` file:
+  `abs` passes its argument's gradient with its sign and gives 0 at 0; `fmin` and `fmax` return the
+  other argument where one is `NaN` and the second on a tie; `fdim` is a constant 0 where `a <= b`;
+  `min` and `max` pass the gradient to the first extreme element. `step`, `floor`, `ceil`, `round`
+  and `trunc` are constants: Stan gives them the derivative 0, and a constant costs no edge.
+  `int_step` returns an `Int`, as Stan's does.
+- *A composition* of the primitives that exist, where it is as accurate as one primitive would be:
+  `square`, `inv`, `invSqrt`, `log1m`, `binaryLogLoss`, `invCloglog`, `phiApprox`,
+  `logInvLogitDiff`, `lmgamma`, the two plain factorials, `mean`, `variance` (two passes), `sd`,
+  `prod`, `norm1`, `dotSelf`, `squaredDistance`, `logSoftmax`, `softmax`.
+- *One node through the hook* everywhere else: where the derivative is a function of its own (the
+  trigonometric and hyperbolic functions, `erf` to `owensT`), and where a composition would lose
+  what the hook keeps — `invSquare`, whose composed derivative underflows at `1e100` to 0 instead of
+  -2e-300; `beta`, whose composed partial `B (psi(b) - psi(a + b))` cancels to 6e-11 at
+  `(0.001, 1000)`; `lchoose` and the two log factorials, whose partials are differences of digammas
+  and are computed as one difference (`Special.digammaDifference`); `logMix`, whose composition has
+  a `NaN` partial at `theta = 0`; `norm2` and `distance`, scaled.
+
+**Derivatives that keep their digits.** The quantiles' derivatives are written with Mills' ratio,
+`R(x) = Phi(-x)/phi(x)`, by Commons Numbers' `Erfcx`: `1/phi(x)` at the quantile of `p = 1e-300`
+would multiply the error of `x` by `x²`, 1400, where `R(|x|)/min(p, 1 - p)` is the same number and
+as accurate as `x`. Lambert W's derivative `W/(x(1 + W))` takes `1 + W` from the branch series
+without its leading -1 near the branch point, where `1 + w` would keep nine digits of sixteen.
+`erf`'s and `erfc`'s carry `x²` in two doubles (`Math.fma`).
+
+**Signatures and names.** Stan's integer arguments stay integers: `lmgamma(k: Int, a)`,
+`ldexp(a, n: Int)`, `binaryLogLoss(y: Int, yHat)`, `fallingFactorial(a, n: Int)`,
+`risingFactorial(a, n: Int)`. `choose` counts, so it is `Special.choose(n: Int, k: Int):
+Either[BayesError, Int]`, with `InvalidArgument` for a negative argument and `NumericalOverflow`
+past `Int.MaxValue`, where Stan throws; it is not on `Real`, having no derivative. `logMix` has a
+scalar form and a vector form, both Stan's. `Phi`, `Phi_approx` and `inv_Phi` are `phi`, `phiApprox`
+and `invPhi`, by D-107's pairing; `std_normal_qf`, which has `inv_Phi`'s values, is `invPhi` too.
+No naming exception is added.
+
+**Where the values differ from Stan's formula, and why.** The function is Stan's; the formula keeps
+digits Stan's loses, and the references are the functions' definitions at 50 digits.
+
+- `inv_cloglog` is `-expm1(-exp(x))`; Stan's `1 - exp(-exp(x))` is 30% off at `x = -37` and 0 below
+  -37.43, where the value is `e^x`.
+- `log_inv_logit_diff` is `log_inv_logit(x) + log1m_exp(y - x) + log1m_inv_logit(y)`; Stan's
+  `x - log1p_exp(x) + ...` cancels its first two terms, and at `(30, -30)` it is 0.6% off.
+- `log_mix` is shifted by the largest density of positive weight, which is an argument and so
+  exact; its log is `log1p` of a sum of non-positive terms while that sum is above -1/2. Stan's
+  `log_sum_exp(log(theta) + lambda1, log1m(theta) + lambda2)` keeps seven digits of sixteen at
+  `(0.5, 0, -1e-10)`, and its partials `exp(lambda - v)` carry half an ulp of `v` into `exp`: up to
+  8000 units of roundoff at `v = -10000`.
+- `log_falling_factorial` and `log_rising_factorial` are `lgamma(n) - lbeta(.., n)` where both
+  arguments of `lbeta` are positive; Stan's difference of two log-gammas cancels when `x` is large.
+- `norm2` and `distance` divide by the largest magnitude before squaring, so `(3e200, 4e200)` has
+  the norm 5e200 rather than an overflow.
+- Where Stan throws on an argument outside a function's domain, the function returns `NaN`, as
+  every numeric function here does; `choose` returns a `Left`.
+
+`lchoose` follows Stan Math's `binomial_coefficient_log.hpp` (its branches, its domain
+`n >= -1, k >= -1, n - k >= -1`), ported and listed in `NOTICE`; the conventions at kinks name their
+`rev/fun` files in the Scaladoc. `Phi_approx` is Stan's logistic approximation with Stan's
+constants, and no more accurate than Stan's.
+
+**What comes from Commons Numbers**, measured as D-17 measured `Digamma`: `Erf`, `Erfc`,
+`InverseErfc` and `Gamma` stay, their worst error at the reference points 1.3 units of roundoff of
+the scale `|f| + sum |x_i df/dx_i|` where the bound below allows 64, and so does `Erfcx`, through
+which the quantiles' derivatives come within 1.8. `Trigamma` does not: at `x = 10` it is 6.7e-13
+relative away from mpmath, some six thousand units of roundoff, where the bound allows 128. `trigamma` is the recurrence to 20 and the asymptotic
+series above (DLMF 5.15), with the reflection formula below zero, and holds 1.8e-16 relative. Owen's
+T is 32-point Gauss–Legendre over `[0, min(a, 10/h)]` with Owen's reduction (1956) above `a = 1`;
+Lambert W is the series of Corless et al. (1996) at the branch point, Halley's iteration elsewhere
+and Newton's on `w + log|w| = log|x|` far out.
+
+**The references and the tolerance.** `reference/build_scalar_function_fixtures.py` writes each
+function's values by mpmath at 50 digits from its definition, and its partials by mpmath's `diff`
+of that definition, a central difference of step 1e-30 (relative below 1), asserted to agree to
+1e-24 with one 1e4 times finer; and next to each partial `sum_j |x_j dg_i/dx_j|` from the second
+derivatives. `ScalarFunctionsSuite` holds a value to `C u (|f| + sum |x_i df/dx_i|)`, `C` 16, or 64
+for a series or an iteration, and a partial to `C_g u (|g_i| + scale/max(1, |x_i|))`, `C_g` 64 or
+256, with a floor of eight subnormal spacings; the tape gives `Double`'s bits, the dual-number
+oracle agrees to 1e-12, and central differences agree to 1e-7 wherever they measure the derivative,
+which is wherever their steps `h` and `2h` agree. The thirteen points where they do not, each a step
+from an edge, a jump or a branch point, are listed in the suite.
+
+The suite's first run found five faults in the library — `invSquare`'s underflow, `beta`'s
+cancelling partial, `log_inv_logit_diff` written as Stan writes it, the quantiles' `1/phi(x)`, and
+Lambert W's `1 + w` near the branch point, 9e-11 off — each corrected in the code as described
+above; measuring every function against its bound afterwards found a sixth, `log_mix`'s weights,
+140 units of roundoff from the reference within a bound of 256. It found faults in its own
+references too, each corrected in the generator and none by a tolerance: partials of `floor`,
+`ceil`, `round` and `trunc`, which measured a jump (they now carry none, and
+`ScalarConventionsSuite` holds Stan's 0); `sin`, `cos` and `tan` at `1e22`, differentiated with a
+step relative to the argument, which was wider than their period; the singleton `log_softmax`,
+whose derivative of a constant was mpmath's noise; and Lambert W at 2.3e-15 from its branch point,
+where a step of 1e-20 left a truncation error of 3e-13. One function needed more room than the partials' bound gives:
+`Phi_approx` at -20, whose polynomial argument is -596, so that rounding it, and Stan's constants
+as doubles, put up to a thousand units of roundoff into `exp` in any evaluation in doubles, Stan's
+included. Its partials alone add `C_g u sum_j |x_j dg_i/dx_j|`, which is that rounding's share.
+Making that the rule for every function was considered and refused: it would excuse `1/(1 - x²)`
+for `atanh`'s derivative at `0.999999999`, six digits lost, fourteen thousand times over, where the
+bound as it is catches it.
+
+**What phase 1 does not do as Stan does** is listed for the reader in appendix A, "Where a name here
+does less than Stan's": `pow` of two reals (below), Stan's element-wise forms on containers,
+`log_mix` over an array of vectors, the matrix and row-vector forms of the reductions (phase 5),
+complex arguments (out of scope), exceptions (a `NaN` here, rejected by the sampler as Stan's throw
+is), and derivatives beyond the first. One limit is this library's own and not a difference from
+Stan: the tape's `logSumExp`, an existing primitive, forms its partials as `exp(x - v)` and carries
+half an ulp of `v` into them — 33 units of roundoff on `softmax` at -1000 — and is left for a phase
+that may change an existing primitive's bits (`docs/validation.md`, phase 1).
+
+**Deferred: `pow(A, A)`.** Stan's `pow` takes two reals; `Real.pow` takes an `A` and a `Double`. An
+overload `pow(A, A)` is ambiguous where `A` is `Double`, inside the `given` and at a call site alike,
+so it needs another name, and a name outside Stan's is a naming exception that only the maintainer
+adds. Until then `exp(b * log(a))` is the composition, for `a > 0`.

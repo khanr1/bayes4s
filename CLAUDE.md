@@ -6,8 +6,9 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
 ## Commands
 
 - Build and test: `sbt test`
-- Before every commit: `sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test`
-  (`scalafixAll --check` needs the quotes; it takes an argument)
+- Before every commit: `sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test checkNotices`
+  (`scalafixAll --check` needs the quotes; it takes an argument; `checkNotices` fails when a
+  published jar lacks `NOTICE` or a licence text)
 - Slow statistical suites (SBC, posteriordb): `sbt slow:test`, sources in each module's
   `src/slow/scala`
 - Stress mode (fresh seeds, more draws): `sbt -Dbayes4s.stress=true slow:test`
@@ -15,7 +16,8 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
 - Private-term check: `python3 scripts/check-private-terms.py`
 - Local-mutation register check: `python3 scripts/check-mutation-register.py`
 - The other checks: `scripts/check-manual.py`, `check-scaladoc.py`, `check-terminology.py`,
-  `check-stan-names.py` and `check-rethinking-origin.py`, each run with `python3`
+  `check-stan-names.py`, `check-stan-coverage.py` and `check-rethinking-origin.py`, each run with
+  `python3`
 - Benchmarks (JMH; figures in `docs/validation.md`):
   `sbt "benchmarks/Jmh/run -i 5 -wi 3 -w 2s -r 2s -f1 -t1 -prof gc"`
 - The build needs a JDK 23 or newer (scalafmt does); the artefacts target Java 17. Homebrew's
@@ -53,6 +55,12 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
   `scripts/check-stan-names.py`, D-88).
 - The optional `rethinking` module mirrors the R package's function names from its documentation
   only. Never read, copy or translate that package's source code (GPL).
+- Stan and Stan Math (BSD-3) may be read and ported: name the source file in the Scaladoc and list
+  it in `NOTICE`. Never port Boost, Eigen, SUNDIALS, GPL packages (`rstan`, R `loo`), Numerical
+  Recipes or ACM TOMS code, and never adapt the prose of Stan's documentation (CC BY-ND); see
+  `docs/design.md`, D-179.
+- Every Stan function is in appendix A: mapped, planned (with its phase) or out of scope
+  (`scripts/check-stan-coverage.py`).
 
 ## Plots
 

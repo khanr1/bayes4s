@@ -37,39 +37,167 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `log_inv_logit` | `LogExp.logInvLogit` |
 | `log1m_inv_logit` | `LogExp.log1mInvLogit` |
 | `log1p_exp` | `LogExp.log1pExp` |
-| `log1m_exp` | `LogExp.log1mExp` |
-| `logit` | `LogExp.logit` |
 | `log_sum_exp` | `LogExp.logSumExp` |
-| `log_diff_exp` | `LogExp.logDiffExp` |
 | `lgamma` | `Special.lgamma` |
-| `digamma` | `Special.digamma` |
 | `lbeta` | `Special.lbeta` |
-| `Phi` | `Special.phi` |
-| `inv_Phi` | `Special.invPhi` |
 | `quantile` | `Quantile.quantile` |
 | `cumulative_sum` | `Real.cumulativeSum` |
 | `dot_product` | `Real.dot` |
-| `softmax` | `Transform.of` |
 | `cholesky_decompose` | `Linalg.cholesky` |
 | `mdivide_left_tri_low` | `Linalg.lowerSolve` |
 | `sum_to_zero_constrain` | `Constraint.SumToZero` |
 | `simplex_constrain` | `Constraint.Simplex` |
 | `ordered_constrain` | `Constraint.Ordered` |
 | `offset_multiplier_constrain` | `Constraint.OffsetMultiplier` |
-| `cholesky_corr_constrain` | `Constraint.CholeskyFactorCorr` |
+| `cholesky_factor_corr_constrain` | `Constraint.CholeskyFactorCorr` |
 | `rhat` | `Convergence.rhatRank` |
 | `ess_bulk` | `Convergence.essBulk` |
 | `ess_tail` | `Convergence.essTail` |
 | `mcse_mean` | `Convergence.mcseMean` |
 | `mcse_sd` | `Convergence.mcseSd` |
 | `autocovariance` | `Convergence.autocovariance` |
+| `lower_bound_constrain` | `Constraint.LowerBound` |
+| `upper_bound_constrain` | `Constraint.UpperBound` |
+| `lower_upper_bound_constrain` | `Constraint.Interval` |
+| `lower_bound_unconstrain`, `upper_bound_unconstrain`, `lower_upper_bound_unconstrain`, `offset_multiplier_unconstrain`, `ordered_unconstrain`, `simplex_unconstrain`, `sum_to_zero_unconstrain`, `cholesky_factor_corr_unconstrain` | `Transform.unconstrain` |
+| `lower_bound_jacobian`, `upper_bound_jacobian`, `lower_upper_bound_jacobian`, `offset_multiplier_jacobian`, `ordered_jacobian`, `simplex_jacobian`, `sum_to_zero_jacobian`, `cholesky_factor_corr_jacobian` | `Transform.constrain` |
+| `exp` | `Real.exp` |
+| `expm1` | `Real.expm1` |
+| `log` | `Real.log` |
+| `log1p` | `Real.log1p` |
+| `sqrt` | `Real.sqrt` |
+| `pow` | `Real.pow` |
+| `sum` | `Real.sum` |
+| `abs` | `Real.abs` |
+| `int_step` | `Real.intStep` |
+| `step` | `Real.step` |
+| `fmin` | `Real.fmin` |
+| `fmax` | `Real.fmax` |
+| `fdim` | `Real.fdim` |
+| `fmod` | `Real.fmod` |
+| `floor` | `Real.floor` |
+| `ceil` | `Real.ceil` |
+| `round` | `Real.round` |
+| `trunc` | `Real.trunc` |
+| `square` | `Real.square` |
+| `inv` | `Real.inv` |
+| `inv_sqrt` | `Real.invSqrt` |
+| `inv_square` | `Real.invSquare` |
+| `cbrt` | `Real.cbrt` |
+| `hypot` | `Real.hypot` |
+| `exp2` | `Real.exp2` |
+| `log2` | `Real.log2` |
+| `log10` | `Real.log10` |
+| `log1m` | `Real.log1m` |
+| `lmultiply` | `Real.lmultiply` |
+| `fma` | `Real.fma` |
+| `ldexp` | `Real.ldexp` |
+| `sin` | `Real.sin` |
+| `cos` | `Real.cos` |
+| `tan` | `Real.tan` |
+| `asin` | `Real.asin` |
+| `acos` | `Real.acos` |
+| `atan` | `Real.atan` |
+| `atan2` | `Real.atan2` |
+| `sinh` | `Real.sinh` |
+| `cosh` | `Real.cosh` |
+| `tanh` | `Real.tanh` |
+| `asinh` | `Real.asinh` |
+| `acosh` | `Real.acosh` |
+| `atanh` | `Real.atanh` |
+| `erf` | `Real.erf` |
+| `erfc` | `Real.erfc` |
+| `inv_erfc` | `Real.invErfc` |
+| `Phi` | `Real.phi` |
+| `Phi_approx` | `Real.phiApprox` |
+| `inv_Phi`, `std_normal_qf` | `Real.invPhi` |
+| `std_normal_log_qf` | `Real.stdNormalLogQf` |
+| `inv_cloglog` | `Real.invCloglog` |
+| `logit` | `Real.logit` |
+| `log1m_exp` | `Real.log1mExp` |
+| `log_diff_exp` | `Real.logDiffExp` |
+| `log_inv_logit_diff` | `Real.logInvLogitDiff` |
+| `log_mix` | `Real.logMix` |
+| `binary_log_loss` | `Real.binaryLogLoss` |
+| `tgamma` | `Real.tgamma` |
+| `digamma` | `Real.digamma` |
+| `trigamma` | `Real.trigamma` |
+| `lmgamma` | `Real.lmgamma` |
+| `beta` | `Real.beta` |
+| `choose` | `Special.choose` |
+| `lchoose` | `Real.lchoose` |
+| `falling_factorial` | `Real.fallingFactorial` |
+| `log_falling_factorial` | `Real.logFallingFactorial` |
+| `rising_factorial` | `Real.risingFactorial` |
+| `log_rising_factorial` | `Real.logRisingFactorial` |
+| `lambert_w0` | `Real.lambertW0` |
+| `lambert_wm1` | `Real.lambertWm1` |
+| `owens_t` | `Real.owensT` |
+| `softmax` | `Real.softmax` |
+| `log_softmax` | `Real.logSoftmax` |
+| `mean` | `Real.mean` |
+| `variance` | `Real.variance` |
+| `sd` | `Real.sd` |
+| `prod` | `Real.prod` |
+| `min` | `Real.min` |
+| `max` | `Real.max` |
+| `norm1` | `Real.norm1` |
+| `norm2` | `Real.norm2` |
+| `distance` | `Real.distance` |
+| `squared_distance` | `Real.squaredDistance` |
+| `dot_self` | `Real.dotSelf` |
+| `identity_matrix` | `Matrix.identity` |
+| `lkj_corr_lpdf` | `LogDensity.lkjCorr` |
+| `std_normal_rng` | `Rng.normal` |
+| `normal_rng` | `Normal.sample` |
+| `lognormal_rng` | `LogNormal.sample` |
+| `gamma_rng` | `Gamma.sample` |
+| `beta_rng` | `Beta.sample` |
+| `logistic_rng` | `Logistic.sample` |
+| `student_t_rng` | `StudentT.sample` |
+| `cauchy_rng` | `Cauchy.sample` |
+| `exponential_rng` | `Exponential.sample` |
+| `ordered_logistic_rng` | `OrderedLogistic.sample` |
+| `multi_normal_cholesky_rng` | `MultiNormalCholesky.sample` |
+| `lkj_corr_cholesky_rng` | `LkjCorrCholesky.sample` |
+| `poisson_rng` | `Poisson.sample` |
+| `poisson_log_rng` | `PoissonLog.sample` |
+| `neg_binomial_2_rng` | `NegBinomial2.sample` |
+| `neg_binomial_rng` | `NegBinomial.sample` |
+| `binomial_rng` | `Binomial.sample` |
+| `bernoulli_logit_rng` | `BernoulliLogit.sample` |
+| `beta_binomial_rng` | `BetaBinomial.sample` |
+| `categorical_rng` | `Categorical.sample` |
+| `dirichlet_rng` | `Dirichlet.sample` |
 
 <!-- stan-names:end -->
 
-Two rows need a word. `std_normal_lpdf` is `LogDensity.normal` with a mean of zero and a scale of
-one, because a second name for the same formula is a second thing to keep right.
-`softmax` is not a function here: it is what `Constraint.Simplex` applies, and a model that wants a
-simplex declares one rather than calling anything.
+A few rows need a word. `std_normal_lpdf` is `LogDensity.normal` with a mean of zero and a scale
+of one, because a second name for the same formula is a second thing to keep right, and for the
+same reason `std_normal_qf`, which Stan gives the same values as `inv_Phi`, is `Real.invPhi`.
+`softmax` is a function of a vector here, as in Stan; a model whose parameter is a simplex still
+declares one with `Constraint.Simplex` rather than calling it.
+
+`choose` counts, so it takes integers and returns one: `Special.choose` gives an error value,
+`Left`, where Stan stops the program — a negative argument, or a count beyond the largest `Int`.
+`Phi_approx` is Stan's logistic approximation of `Phi`, with Stan's constants, and no more accurate
+than Stan's; where a model wants `Phi`, `Real.phi` is exact to a few units of roundoff, tails
+included. Five functions give the same values as Stan's by another formula, which keeps digits
+Stan's loses: `inv_cloglog`, `log_inv_logit_diff`, `log_mix`, `log_falling_factorial` and
+`log_rising_factorial`; and `norm2` and `distance` are scaled, so that `(3e200, 4e200)` has the norm
+5e200 rather than an overflow. `docs/design.md`, D-181, gives the arguments where each matters.
+Where Stan stops the program on an argument outside a function's domain, the function here
+returns `NaN`, as every numeric function of this library does.
+
+A `_rng` is the `sample` of the law of the same name, a program in `Rng` that nothing runs until it
+is given a seed. A transform's `_unconstrain` and `_jacobian` are one method each of the `Transform`
+its constraint gives: `Transform.of(Constraint.Ordered).constrain(u)` returns the constrained values
+**and** their log Jacobian, which Stan adds to the target and this library hands back.
+
+Every function of the table on `Real` reads the model's scalar, so a model calls it and its gradient
+comes with it; `Phi`, `inv_Phi`, `digamma`, `logit`, `log1m_exp` and `log_diff_exp` also keep their
+`Double` forms in `Special` and `LogExp`, for the code around a model. `cholesky_decompose` takes a
+`Double` today; on the tape it is planned with the rest, below.
 
 ## Structure
 
@@ -199,13 +327,116 @@ density is read by three interpreters, so a constant has to become whichever sca
 The `[A] => ...` in `mapN` is the one piece of ceremony Scala needs and Stan does not; chapter 2
 explains why the function has to work for every scalar.
 
-## What Stan has and this library does not
+## Where a name here does less than Stan's
 
-- the cumulative distribution functions (`_cdf`, `_lcdf`, `_lccdf`);
-- the laws outside the specification: `chi_square`, `double_exponential`, `inv_gamma`;
-- a parameter bound that depends on another parameter — `real<lower=0, upper=1-alpha1>`. Declare
-  the raw parameter on the unit interval, multiply, and add `log(1 - alpha1)` to the target; that
-  is exactly what Stan's own transform does, and appendix B of the validation notes records it;
-- a differentiable `cholesky_decompose` as a primitive. A model that needs one writes the recursion
-  out of the scalar operations, which the tape differentiates; the Gaussian process of posteriordb
-  is fitted that way, at eleven dimensions.
+A row of the table above says that a function exists here under that name; it does not always say
+that every form of it does. These are the differences, each with what to write instead.
+
+- **`pow` of two reals.** `Real.pow` takes the model's scalar and a `Double`. Stan's `pow(x, y)`
+  with both on the tape has no member yet: an overload `pow(A, A)` beside `pow(A, Double)` is
+  ambiguous where the scalar is `Double`, so it needs a name of its own, which is the maintainer's
+  to choose (D-181). Meanwhile `exp(y * log(x))` is the same function for `x > 0`.
+- **Whole containers at once.** Stan applies a scalar function to a vector, an array or a matrix
+  element by element — `sin(v)`, `lchoose(n, k)` on two arrays. Here each takes one scalar, and a
+  container is mapped: `Real[A].vectorOf(v.length)(i => sin(v(i)))`. The values and the gradients
+  are the same; the tape holds one node per element.
+- **`log_mix` of many observations.** Stan's `log_mix(theta, lps)` also takes an array of vectors,
+  one mixture per observation, and sums them. Here `logMix` takes one vector of log densities;
+  the sum over observations is written out, as `sum` of a `logMix` for each.
+- **Matrices and row vectors.** `mean`, `variance`, `sd`, `prod`, `min`, `max`, `norm1`, `norm2`,
+  `log_softmax` and the rest take an `IArray`. Stan's forms on a `matrix` or a `row_vector` come
+  with the linear algebra of the roadmap's phase 5; until then, flatten the matrix.
+- **Complex numbers.** Stan's trigonometric, hyperbolic, `pow`, `exp` and `log` also take a
+  `complex`. Complex numbers are out of scope (D-179).
+- **Integers.** Stan's `abs`, `min`, `max` and `int_step` of an `int` are Scala's own `math.abs`,
+  `math.min` and `math.max` and a comparison; `choose` is `Special.choose`, which returns `Left`
+  where Stan stops the program.
+- **An argument outside a function's domain.** Stan throws, and the sampler rejects the proposal.
+  Here the function returns `NaN`, the sampler counts a `NaN` density as an infinite energy, and
+  the proposal is rejected all the same; what differs is that nothing is thrown, and a model read
+  outside a sampler sees the `NaN`.
+- **Derivatives beyond the first.** Stan Math also differentiates these functions in forward mode
+  and nests the two for Hessians. Here every function has its first derivative only, as every
+  primitive of the tape does (D-180).
+
+## What Stan has and this library does not, yet
+
+The two lists below and the table at the top account for **every** function of the Stan Functions
+Reference 2.40: its 584 names, extracted from Stan's documentation sources by
+`reference/extract_stan_function_index.py` into `reference/stan/functions-index-2.40.txt`.
+`scripts/check-stan-coverage.py` fails in CI when a name is in no list, or in two. A row may hold
+several names; `stem_*` stands for a family's `_lpdf` or `_lpmf`, `_cdf`, `_lcdf`, `_lccdf` and
+`_rng`, and `*_cdf` for every name that ends that way.
+
+A phase is a step of the roadmap that `docs/design.md`, D-179, sets out: 1 the scalar functions, 2
+the special functions with derivatives in every argument, 3 the univariate families, 4 the
+distribution functions, 5 linear algebra on the tape and the multivariate families, 6 the solvers.
+
+<!-- stan-planned:begin -->
+
+| Stan | Planned |
+|---|---|
+| `gamma_p`, `gamma_q`, `inc_beta`, `inv_inc_beta` | phase 2 |
+| `bessel_first_kind`, `bessel_second_kind`, `modified_bessel_first_kind`, `modified_bessel_second_kind`, `log_modified_bessel_first_kind` | phase 2 |
+| `hypergeometric_1F0`, `hypergeometric_2F1`, `hypergeometric_3F2`, `hypergeometric_pFq` | phase 2 |
+| `uniform_*`, `double_exponential_*`, `skew_double_exponential_*`, `gumbel_*`, `exp_mod_normal_*`, `skew_normal_*` | phase 3 |
+| `inv_gamma_*`, `chi_square_*`, `inv_chi_square_*`, `scaled_inv_chi_square_*`, `weibull_*`, `frechet_*`, `rayleigh_*`, `loglogistic_*` | phase 3 |
+| `pareto_*`, `pareto_type_2_*`, `beta_proportion_*`, `von_mises_*` | phase 3 |
+| `bernoulli_*`, `neg_binomial_2_log_*`, `categorical_*`, `categorical_logit_*`, `discrete_range_*`, `hypergeometric_*` | phase 3 |
+| `ordered_probit_*`, `poisson_binomial_*`, `beta_neg_binomial_*`, `yule_simon_*` | phase 3 |
+| `*_cdf`, `*_lcdf`, `*_lccdf` | phase 4 |
+| `inverse`, `inverse_spd`, `chol2inv`, `generalized_inverse`, `determinant`, `log_determinant` | phase 5 |
+| `mdivide_left_spd`, `mdivide_right_spd`, `mdivide_right_tri_low`, `multiply_lower_tri_self_transpose`, `crossprod`, `tcrossprod` | phase 5 |
+| `quad_form`, `quad_form_diag`, `quad_form_sym`, `trace`, `trace_quad_form`, `trace_gen_quad_form`, `trace_dot` | phase 5 |
+| `diagonal`, `diag_matrix`, `diag_pre_multiply`, `diag_post_multiply`, `add_diag`, `symmetrize_from_lower_tri` | phase 5 |
+| `columns_dot_product`, `rows_dot_product`, `columns_dot_self`, `rows_dot_self` | phase 5 |
+| `eigendecompose_sym`, `eigenvalues_sym`, `eigenvectors_sym`, `singular_values`, `svd`, `svd_U`, `svd_V` | phase 5 |
+| `qr`, `qr_Q`, `qr_R`, `qr_thin`, `qr_thin_Q`, `qr_thin_R`, `matrix_power`, `matrix_exp`, `matrix_exp_multiply`, `scale_matrix_exp_multiply` | phase 5 |
+| `gp_exp_quad_cov`, `gp_exponential_cov`, `gp_matern23_cov`, `gp_matern52_cov`, `gp_periodic_cov`, `gp_dot_prod_cov` | phase 5 |
+| `csr_extract`, `csr_extract_w`, `csr_extract_v`, `csr_extract_u`, `csr_matrix_times_vector`, `csr_to_dense_matrix` | phase 5 |
+| `multi_normal_*`, `multi_normal_prec_*`, `multi_student_t_*`, `multi_student_t_cholesky_*`, `multi_student_cholesky_t_rng`, `multi_gp_*`, `multi_gp_cholesky_*` | phase 5 |
+| `wishart_*`, `wishart_cholesky_*`, `inv_wishart_*`, `inv_wishart_cholesky_*` | phase 5 |
+| `dirichlet_*`, `multinomial_*`, `multinomial_logit_*`, `dirichlet_multinomial_*`, `lkj_corr_rng` | phase 5 |
+| `normal_id_glm_*`, `bernoulli_logit_glm_*`, `poisson_log_glm_*`, `neg_binomial_2_log_glm_*`, `binomial_logit_glm_*`, `ordered_logistic_glm_*`, `categorical_logit_glm_*` | phase 5 |
+| `positive_ordered_constrain`, `positive_ordered_unconstrain`, `positive_ordered_jacobian`, `unit_vectors_constrain`, `unit_vectors_unconstrain`, `unit_vectors_jacobian` | phase 5 |
+| `cholesky_factor_cov_constrain`, `cholesky_factor_cov_unconstrain`, `cholesky_factor_cov_jacobian`, `cov_matrix_constrain`, `cov_matrix_unconstrain`, `cov_matrix_jacobian` | phase 5 |
+| `corr_matrix_constrain`, `corr_matrix_unconstrain`, `corr_matrix_jacobian` | phase 5 |
+| `stochastic_row_constrain`, `stochastic_row_unconstrain`, `stochastic_row_jacobian`, `stochastic_column_constrain`, `stochastic_column_unconstrain`, `stochastic_column_jacobian` | phase 5 |
+| `hmm_marginal`, `hmm_hidden_state_prob`, `hmm_latent_rng` | phase 6 |
+| `integrate_1d_gauss_kronrod`, `integrate_1d_gauss_kronrod_tol`, `integrate_1d_double_exponential`, `integrate_1d_double_exponential_tol` | phase 6 |
+| `solve_newton`, `solve_newton_tol`, `solve_powell`, `solve_powell_tol` | phase 6 |
+| `ode_rk45`, `ode_rk45_tol`, `ode_ckrk`, `ode_ckrk_tol`, `ode_adams`, `ode_adams_tol`, `ode_bdf`, `ode_bdf_tol`, `ode_adjoint_tol_ctl`, `dae`, `dae_tol` | phase 6 |
+
+<!-- stan-planned:end -->
+
+<!-- stan-out-of-scope:begin -->
+
+| Stan | Why not |
+|---|---|
+| `to_complex`, `get_real`, `get_imag`, `arg`, `conj`, `norm`, `polar`, `proj` | no complex numbers: nothing a model here needs is complex-valued |
+| `fft`, `inv_fft`, `fft2`, `inv_fft2`, `complex_schur_decompose`, `complex_schur_decompose_t`, `complex_schur_decompose_u` | complex-valued results |
+| `eigendecompose`, `eigenvalues`, `eigenvectors` | complex-valued results for a matrix that is not symmetric; the symmetric forms are planned |
+| `laplace_marginal`, `laplace_marginal_tol`, `laplace_latent_solve`, `laplace_latent_solve_tol`, `generate_laplace_options` | the embedded Laplace approximation is not part of the roadmap |
+| `laplace_marginal_bernoulli_logit_*`, `laplace_marginal_tol_bernoulli_logit_*`, `laplace_marginal_poisson_log_*`, `laplace_marginal_tol_poisson_log_*`, `laplace_marginal_neg_binomial_2_log_*`, `laplace_marginal_tol_neg_binomial_2_log_*` | the same |
+| `laplace_latent_rng`, `laplace_latent_tol_rng`, `laplace_latent_bernoulli_logit_rng`, `laplace_latent_tol_bernoulli_logit_rng`, `laplace_latent_poisson_log_rng`, `laplace_latent_tol_poisson_log_rng`, `laplace_latent_neg_binomial_2_log_rng`, `laplace_latent_tol_neg_binomial_2_log_rng` | the same |
+| `map_rect`, `reduce_sum`, `reduce_sum_static` | parallelism is not a function of the model here: independent gradients already run in parallel, and a model's sums are single nodes of the tape |
+| `wiener_lpdf`, `wiener_lcdf_unnorm`, `wiener_lccdf_unnorm` | a first-passage time law with its own numerical literature, not part of the roadmap |
+| `gaussian_dlm_obs_lpdf` | a Kalman filter, better written as a model than as one density |
+| `print`, `reject`, `fatal_error` | errors are values (`BayesError`) and output belongs to the `effect` module |
+| `target` | the target is `logPrior` plus `logLikelihood`, which a model returns rather than reads |
+| `e`, `pi`, `sqrt2`, `not_a_number`, `positive_infinity`, `negative_infinity`, `machine_precision`, `is_nan`, `is_inf`, `to_int` | Scala's own: `math.E`, `math.Pi`, `Double.NaN`, `Double.PositiveInfinity`, `Math.ulp(1.0)`, `isNaN`, `toInt` |
+| `size`, `num_elements`, `dims`, `rows`, `cols`, `row`, `col`, `head`, `tail`, `segment`, `block`, `sub_row`, `sub_col`, `reverse` | Scala's collections, on an `IArray` of any scalar the tape included: `length`, `take`, `drop`, `slice`, `reverse` |
+| `rep_array`, `rep_vector`, `rep_row_vector`, `rep_matrix`, `ones_array`, `ones_int_array`, `ones_vector`, `ones_row_vector`, `zeros_array`, `zeros_int_array`, `zeros_vector`, `zeros_row_vector` | Scala's collections: `IArray.fill`, or `Real.vectorOf` for the tape's scalar |
+| `linspaced_array`, `linspaced_int_array`, `linspaced_vector`, `linspaced_row_vector`, `one_hot_array`, `one_hot_int_array`, `one_hot_vector`, `one_hot_row_vector`, `uniform_simplex` | Scala's collections: `IArray.tabulate` |
+| `append_array`, `append_row`, `append_col`, `to_vector`, `to_row_vector`, `to_matrix`, `to_array_1d`, `to_array_2d`, `to_vector_array`, `to_row_vector_array` | Scala's collections: `++`, `flatten`, `grouped`; a vector and an array are both an `IArray` here |
+| `sort_asc`, `sort_desc`, `sort_indices_asc`, `sort_indices_desc`, `rank` | Scala's collections: `sortBy` on the values, which leaves the tape untouched as Stan's sorting does |
+
+<!-- stan-out-of-scope:end -->
+
+Beyond the functions, one thing in the language has no counterpart yet: a parameter bound that
+depends on another parameter — `real<lower=0, upper=1-alpha1>`. Declare the raw parameter on the
+unit interval, multiply, and add `log(1 - alpha1)` to the target; that is exactly what Stan's own
+transform does, and appendix B of the validation notes records it. Until phase 5 makes
+`cholesky_decompose` a primitive of the tape, a model that needs a differentiable Cholesky factor
+writes the recursion out of the scalar operations; the Gaussian process of posteriordb is fitted
+that way, at eleven dimensions.

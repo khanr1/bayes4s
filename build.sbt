@@ -79,6 +79,12 @@ ThisBuild / githubWorkflowBuildPreamble ++= Seq(
     commands = List("python3 scripts/check-stan-names.py"),
     name = Some("Check the table of Stan names")
   ),
+  // Appendix A accounts for every function of Stan's: here, planned, or out of scope
+  // (docs/design.md, D-179).
+  WorkflowStep.Run(
+    commands = List("python3 scripts/check-stan-coverage.py"),
+    name = Some("Check that every Stan function is accounted for")
+  ),
   // The manual's own checklist: a capability with no example, an error missing from appendix B, a
   // `get` in an example, a chapter that should draw a figure and does not (§9.5).
   WorkflowStep.Run(
@@ -104,6 +110,12 @@ ThisBuild / githubWorkflowBuildPreamble ++= Seq(
 ThisBuild / githubWorkflowBuildPostamble += WorkflowStep.Sbt(
   List("docs/mdoc"),
   name = Some("Compile the manual")
+)
+
+// Every published jar carries the licence texts and the NOTICE (docs/design.md, D-179).
+ThisBuild / githubWorkflowBuildPostamble += WorkflowStep.Sbt(
+  List("checkNotices"),
+  name = Some("Check the notices in the published jars")
 )
 
 // The demonstration page of the plot catalogue, and a browser's opinion of it. A specification
@@ -133,7 +145,49 @@ lazy val Slow = config("slow").extend(Test)
 
 lazy val weaverFramework = new TestFramework("weaver.framework.CatsEffect")
 
-lazy val commonSettings = Seq(
+// The licence texts travel with every published jar — classes, sources and documentation: the
+// library's Apache licence, the NOTICE naming the third-party code the library follows, and the
+// BSD-3 texts that NOTICE points to. BSD-3 asks for the notice with every redistribution in binary
+// form as well as in source (docs/design.md, D-179).
+lazy val legalFiles = Def.setting {
+  val base = (ThisBuild / baseDirectory).value
+  val licences = Option((base / "LICENSES").listFiles).toList.flatten.sortBy(_.getName)
+  Seq(base / "LICENSE" -> "META-INF/LICENSE", base / "NOTICE" -> "META-INF/NOTICE") ++
+    licences.map(f => f -> s"META-INF/LICENSES/${f.getName}")
+}
+
+lazy val checkNotices =
+  taskKey[Unit]("Fails when a published jar lacks the licence texts or the NOTICE")
+
+lazy val legalSettings = Seq(packageBin, packageSrc, packageDoc).map { pkg =>
+  Compile / pkg / mappings ++= (if ((publish / skip).value) Nil else legalFiles.value)
+} :+ (checkNotices := Def.taskDyn {
+  if ((publish / skip).value) Def.task(())
+  else
+    Def.task {
+      // Written out rather than read from `legalFiles`, so that a file dropped from the mapping
+      // is missed here instead of being dropped from both.
+      val base = (ThisBuild / baseDirectory).value
+      val wanted = Set("META-INF/LICENSE", "META-INF/NOTICE") ++
+        Option((base / "LICENSES").list).toList.flatten.map(n => s"META-INF/LICENSES/$n")
+      Seq((Compile / packageBin).value, (Compile / packageSrc).value).foreach { jar =>
+        val zip = new java.util.zip.ZipFile(jar)
+        val present =
+          try {
+            val entries = zip.entries()
+            Iterator
+              .continually(entries)
+              .takeWhile(_.hasMoreElements)
+              .map(_.nextElement.getName)
+              .toSet
+          } finally zip.close()
+        val missing = (wanted -- present).toList.sorted
+        if (missing.nonEmpty) sys.error(s"${jar.getName} lacks ${missing.mkString(", ")}")
+      }
+    }
+}.value)
+
+lazy val commonSettings = legalSettings ++ Seq(
   // Scaladoc examples are type-checked, not merely rendered. Scala 3's scaladoc compiles the
   // snippets in doc comments, so an example that stops compiling fails `sbt doc` the way a manual
   // example that stops compiling fails `docs/mdoc`. The key has to be set per project: scoped to

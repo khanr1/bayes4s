@@ -71,6 +71,9 @@ jobs:
       - name: Check the table of Stan names
         run: python3 scripts/check-stan-names.py
 
+      - name: Check that every Stan function is accounted for
+        run: python3 scripts/check-stan-coverage.py
+
       - name: Check the manual's checklist
         run: python3 scripts/check-manual.py
 
@@ -104,6 +107,9 @@ jobs:
 
       - name: Compile the manual
         run: sbt '++ ${{ matrix.scala }}' docs/mdoc
+
+      - name: Check the notices in the published jars
+        run: sbt '++ ${{ matrix.scala }}' checkNotices
 
       - name: Build the demonstration page
         run: sbt '++ ${{ matrix.scala }}' 'examples/runMain bayes4s.examples.CatalogueDemo target/catalogue.html --quick'

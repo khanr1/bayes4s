@@ -1,0 +1,5443 @@
+{
+ "provenance": "mpmath 1.4.1 at 50 significant digits, rounded to double; derivatives, and the second derivatives of gradient_conditioning, by mpmath.diff; SciPy 1.18.1 compared, not trusted",
+ "functions": {
+  "abs": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.5,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -3.0
+     ],
+     "value": 3.0,
+     "gradient": [
+      -1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1e-300
+     ],
+     "value": 1e-300,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -1e+300
+     ],
+     "value": 1e+300,
+     "gradient": [
+      -1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    }
+   ]
+  },
+  "fmin": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      2.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      2.0,
+      1.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -3.0,
+      5.0
+     ],
+     "value": -3.0,
+     "gradient": [
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      5.0,
+      -3.0
+     ],
+     "value": -3.0,
+     "gradient": [
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "fmax": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      2.0,
+      1.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -3.0,
+      5.0
+     ],
+     "value": 5.0,
+     "gradient": [
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      5.0,
+      -3.0
+     ],
+     "value": 5.0,
+     "gradient": [
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "fdim": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      3.0,
+      1.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0,
+      -1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1.0,
+      3.0
+     ],
+     "value": 0.0,
+     "gradient": [
+      0.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -2.5,
+      -7.0
+     ],
+     "value": 4.5,
+     "gradient": [
+      1.0,
+      -1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "fmod": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      7.5,
+      2.0
+     ],
+     "value": 1.5,
+     "gradient": [
+      1.0,
+      -3.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -7.5,
+      2.0
+     ],
+     "value": -1.5,
+     "gradient": [
+      1.0,
+      3.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      7.5,
+      -2.0
+     ],
+     "value": 1.5,
+     "gradient": [
+      1.0,
+      3.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      10000000000.5,
+      3.0
+     ],
+     "value": 1.5,
+     "gradient": [
+      1.0,
+      -3333333333.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.3,
+      0.1
+     ],
+     "value": 0.09999999999999998,
+     "gradient": [
+      1.0,
+      -2.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "floor": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.5
+     ],
+     "value": 2.0
+    },
+    {
+     "args": [
+      -2.5
+     ],
+     "value": -3.0
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": -1.0
+    },
+    {
+     "args": [
+      0.49999999999999994
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      1.7
+     ],
+     "value": 1.0
+    },
+    {
+     "args": [
+      -1.7
+     ],
+     "value": -2.0
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 1e+300
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "ceil": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.5
+     ],
+     "value": 3.0
+    },
+    {
+     "args": [
+      -2.5
+     ],
+     "value": -2.0
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 1.0
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      0.49999999999999994
+     ],
+     "value": 1.0
+    },
+    {
+     "args": [
+      1.7
+     ],
+     "value": 2.0
+    },
+    {
+     "args": [
+      -1.7
+     ],
+     "value": -1.0
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 1e+300
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "round": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.5
+     ],
+     "value": 3.0
+    },
+    {
+     "args": [
+      -2.5
+     ],
+     "value": -3.0
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 1.0
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": -1.0
+    },
+    {
+     "args": [
+      0.49999999999999994
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      1.7
+     ],
+     "value": 2.0
+    },
+    {
+     "args": [
+      -1.7
+     ],
+     "value": -2.0
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 1e+300
+    }
+   ]
+  },
+  "trunc": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.5
+     ],
+     "value": 2.0
+    },
+    {
+     "args": [
+      -2.5
+     ],
+     "value": -2.0
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      0.49999999999999994
+     ],
+     "value": 0.0
+    },
+    {
+     "args": [
+      1.7
+     ],
+     "value": 1.0
+    },
+    {
+     "args": [
+      -1.7
+     ],
+     "value": -1.0
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 1e+300
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "square": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5
+     ],
+     "value": 2.25,
+     "gradient": [
+      3.0
+     ],
+     "gradient_conditioning": [
+      3.0
+     ]
+    },
+    {
+     "args": [
+      -3e+100
+     ],
+     "value": 9e+200,
+     "gradient": [
+      -6e+100
+     ],
+     "gradient_conditioning": [
+      6e+100
+     ]
+    },
+    {
+     "args": [
+      1e-160
+     ],
+     "value": 1e-320,
+     "gradient": [
+      2e-160
+     ],
+     "gradient_conditioning": [
+      2e-160
+     ]
+    }
+   ]
+  },
+  "inv": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      4.0
+     ],
+     "value": 0.25,
+     "gradient": [
+      -0.0625
+     ],
+     "gradient_conditioning": [
+      0.125
+     ]
+    },
+    {
+     "args": [
+      -0.125
+     ],
+     "value": -8.0,
+     "gradient": [
+      -64.0
+     ],
+     "gradient_conditioning": [
+      128.0
+     ]
+    },
+    {
+     "args": [
+      1e-300
+     ],
+     "value": 9.999999999999999e+299,
+     "gradient": [
+      -Infinity
+     ],
+     "gradient_conditioning": [
+      Infinity
+     ]
+    }
+   ]
+  },
+  "inv_sqrt": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      4.0
+     ],
+     "value": 0.5,
+     "gradient": [
+      -0.0625
+     ],
+     "gradient_conditioning": [
+      0.09375
+     ]
+    },
+    {
+     "args": [
+      1e-300
+     ],
+     "value": 1e+150,
+     "gradient": [
+      -Infinity
+     ],
+     "gradient_conditioning": [
+      Infinity
+     ]
+    },
+    {
+     "args": [
+      73000000000.0
+     ],
+     "value": 3.7011660509880264e-06,
+     "gradient": [
+      -2.5350452404027577e-17
+     ],
+     "gradient_conditioning": [
+      3.8025678606041365e-17
+     ]
+    }
+   ]
+  },
+  "inv_square": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      4.0
+     ],
+     "value": 0.0625,
+     "gradient": [
+      -0.03125
+     ],
+     "gradient_conditioning": [
+      0.09375
+     ]
+    },
+    {
+     "args": [
+      -0.3
+     ],
+     "value": 11.111111111111112,
+     "gradient": [
+      74.07407407407408
+     ],
+     "gradient_conditioning": [
+      222.22222222222226
+     ]
+    },
+    {
+     "args": [
+      1e+100
+     ],
+     "value": 1e-200,
+     "gradient": [
+      -2e-300
+     ],
+     "gradient_conditioning": [
+      5.999999999999999e-300
+     ]
+    }
+   ]
+  },
+  "cbrt": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      27.0
+     ],
+     "value": 3.0,
+     "gradient": [
+      0.037037037037037035
+     ],
+     "gradient_conditioning": [
+      0.024691358024691357
+     ]
+    },
+    {
+     "args": [
+      -8.0
+     ],
+     "value": -2.0,
+     "gradient": [
+      0.08333333333333333
+     ],
+     "gradient_conditioning": [
+      0.05555555555555555
+     ]
+    },
+    {
+     "args": [
+      1e-300
+     ],
+     "value": 1e-100,
+     "gradient": [
+      3.3333333333333334e+199
+     ],
+     "gradient_conditioning": [
+      2.2222222222222222e+199
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 1.2599210498948732,
+     "gradient": [
+      0.20998684164914552
+     ],
+     "gradient_conditioning": [
+      0.13999122776609702
+     ]
+    },
+    {
+     "args": [
+      -5e+200
+     ],
+     "value": -7.937005259840998e+66,
+     "gradient": [
+      5.291336839893998e-135
+     ],
+     "gradient_conditioning": [
+      3.5275578932626655e-135
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "hypot": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      3.0,
+      4.0
+     ],
+     "value": 5.0,
+     "gradient": [
+      0.6,
+      0.8
+     ],
+     "gradient_conditioning": [
+      0.768,
+      0.576
+     ]
+    },
+    {
+     "args": [
+      1e-300,
+      1e-300
+     ],
+     "value": 1.414213562373095e-300,
+     "gradient": [
+      0.7071067811865476,
+      0.7071067811865476
+     ],
+     "gradient_conditioning": [
+      0.7071067811865476,
+      0.7071067811865476
+     ]
+    },
+    {
+     "args": [
+      1e+300,
+      1e+300
+     ],
+     "value": 1.4142135623730952e+300,
+     "gradient": [
+      0.7071067811865476,
+      0.7071067811865476
+     ],
+     "gradient_conditioning": [
+      0.7071067811865476,
+      0.7071067811865476
+     ]
+    },
+    {
+     "args": [
+      -2.0,
+      0.5
+     ],
+     "value": 2.0615528128088303,
+     "gradient": [
+      -0.9701425001453319,
+      0.24253562503633297
+     ],
+     "gradient_conditioning": [
+      0.11413441178180375,
+      0.456537647127215
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "exp2": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      10.0
+     ],
+     "value": 1024.0,
+     "gradient": [
+      709.782712893384
+     ],
+     "gradient_conditioning": [
+      4919.838862522382
+     ]
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": 0.7071067811865476,
+     "gradient": [
+      0.4901290717342736
+     ],
+     "gradient_conditioning": [
+      0.16986579209153746
+     ]
+    },
+    {
+     "args": [
+      1000.5
+     ],
+     "value": 1.5153420044823246e+301,
+     "gradient": [
+      1.0503550379909792e+301
+     ],
+     "gradient_conditioning": [
+      7.284146584869667e+303
+     ]
+    },
+    {
+     "args": [
+      -1070.0
+     ],
+     "value": 8e-323,
+     "gradient": [
+      5.4e-323
+     ],
+     "gradient_conditioning": [
+      4.0637e-320
+     ]
+    },
+    {
+     "args": [
+      0.1
+     ],
+     "value": 1.0717734625362931,
+     "gradient": [
+      0.7428967537560017
+     ],
+     "gradient_conditioning": [
+      0.051493679031310864
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "log2": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      8.0
+     ],
+     "value": 3.0,
+     "gradient": [
+      0.18033688011112042
+     ],
+     "gradient_conditioning": [
+      0.18033688011112042
+     ]
+    },
+    {
+     "args": [
+      0.1
+     ],
+     "value": -3.321928094887362,
+     "gradient": [
+      14.426950408889633
+     ],
+     "gradient_conditioning": [
+      14.426950408889633
+     ]
+    },
+    {
+     "args": [
+      1e-300
+     ],
+     "value": -996.5784284662087,
+     "gradient": [
+      1.4426950408889632e+300
+     ],
+     "gradient_conditioning": [
+      1.4426950408889632e+300
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": 1.584962500721156,
+     "gradient": [
+      0.4808983469629878
+     ],
+     "gradient_conditioning": [
+      0.4808983469629878
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "log10": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1000.0
+     ],
+     "value": 3.0,
+     "gradient": [
+      0.00043429448190325184
+     ],
+     "gradient_conditioning": [
+      0.00043429448190325184
+     ]
+    },
+    {
+     "args": [
+      0.2
+     ],
+     "value": -0.6989700043360187,
+     "gradient": [
+      2.171472409516259
+     ],
+     "gradient_conditioning": [
+      2.171472409516259
+     ]
+    },
+    {
+     "args": [
+      1e-300
+     ],
+     "value": -300.0,
+     "gradient": [
+      4.342944819032518e+299
+     ],
+     "gradient_conditioning": [
+      4.342944819032518e+299
+     ]
+    },
+    {
+     "args": [
+      7.0
+     ],
+     "value": 0.8450980400142568,
+     "gradient": [
+      0.06204206884332169
+     ],
+     "gradient_conditioning": [
+      0.06204206884332169
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "log1m": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": -0.6931471805599453,
+     "gradient": [
+      -2.0
+     ],
+     "gradient_conditioning": [
+      2.0
+     ]
+    },
+    {
+     "args": [
+      1e-20
+     ],
+     "value": -1e-20,
+     "gradient": [
+      -1.0
+     ],
+     "gradient_conditioning": [
+      1e-20
+     ]
+    },
+    {
+     "args": [
+      -3.0
+     ],
+     "value": 1.3862943611198906,
+     "gradient": [
+      -0.25
+     ],
+     "gradient_conditioning": [
+      0.1875
+     ]
+    },
+    {
+     "args": [
+      0.999999
+     ],
+     "value": -13.815510557935518,
+     "gradient": [
+      -999999.9999712444
+     ],
+     "gradient_conditioning": [
+      999998999942.4886
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "lmultiply": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.0,
+      3.0
+     ],
+     "value": 2.1972245773362196,
+     "gradient": [
+      1.0986122886681098,
+      0.6666666666666666
+     ],
+     "gradient_conditioning": [
+      1.0,
+      1.3333333333333333
+     ]
+    },
+    {
+     "args": [
+      -1.5,
+      0.25
+     ],
+     "value": 2.0794415416798357,
+     "gradient": [
+      -1.3862943611198906,
+      -6.0
+     ],
+     "gradient_conditioning": [
+      1.0,
+      12.0
+     ]
+    },
+    {
+     "args": [
+      0.001,
+      10000000000.0
+     ],
+     "value": 0.02302585092994046,
+     "gradient": [
+      23.025850929940457,
+      1e-13
+     ],
+     "gradient_conditioning": [
+      1.0,
+      2e-13
+     ]
+    }
+   ]
+  },
+  "fma": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.0,
+      3.0,
+      4.0
+     ],
+     "value": 10.0,
+     "gradient": [
+      3.0,
+      2.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      3.0,
+      2.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.1,
+      10.0,
+      -1.0
+     ],
+     "value": 5.551115123125783e-17,
+     "gradient": [
+      10.0,
+      0.1,
+      1.0
+     ],
+     "gradient_conditioning": [
+      10.0,
+      0.1,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1e+16,
+      1.0000000000000002,
+      -1e+16
+     ],
+     "value": 2.220446049250313,
+     "gradient": [
+      1.0000000000000002,
+      1e+16,
+      1.0
+     ],
+     "gradient_conditioning": [
+      1.0000000000000002,
+      1e+16,
+      0.0
+     ]
+    }
+   ]
+  },
+  "ldexp": {
+   "real": [
+    0
+   ],
+   "cases": [
+    {
+     "args": [
+      1.5,
+      10
+     ],
+     "value": 1536.0,
+     "gradient": [
+      1024.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      3.0,
+      -1074
+     ],
+     "value": 1.5e-323,
+     "gradient": [
+      5e-324
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1.0,
+      1023
+     ],
+     "value": 8.98846567431158e+307,
+     "gradient": [
+      8.98846567431158e+307
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.75,
+      -3
+     ],
+     "value": 0.09375,
+     "gradient": [
+      0.125
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "sin": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.479425538604203,
+     "gradient": [
+      0.8775825618903728
+     ],
+     "gradient_conditioning": [
+      0.2397127693021015
+     ]
+    },
+    {
+     "args": [
+      -1.2
+     ],
+     "value": -0.9320390859672263,
+     "gradient": [
+      0.3623577544766736
+     ],
+     "gradient_conditioning": [
+      1.1184469031606716
+     ]
+    },
+    {
+     "args": [
+      1e-08
+     ],
+     "value": 1e-08,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      1e-16
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": 0.1411200080598672,
+     "gradient": [
+      -0.9899924966004454
+     ],
+     "gradient_conditioning": [
+      0.42336002417960167
+     ]
+    },
+    {
+     "args": [
+      100.0
+     ],
+     "value": -0.5063656411097588,
+     "gradient": [
+      0.8623188722876839
+     ],
+     "gradient_conditioning": [
+      50.63656411097588
+     ]
+    },
+    {
+     "args": [
+      100000.0
+     ],
+     "value": 0.03574879797201651,
+     "gradient": [
+      -0.9993608074382124
+     ],
+     "gradient_conditioning": [
+      3574.879797201651
+     ]
+    },
+    {
+     "args": [
+      1e+22
+     ],
+     "value": -0.8522008497671888,
+     "gradient": [
+      0.523214785395139
+     ],
+     "gradient_conditioning": [
+      8.522008497671888e+21
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "cos": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.8775825618903728,
+     "gradient": [
+      -0.479425538604203
+     ],
+     "gradient_conditioning": [
+      0.4387912809451864
+     ]
+    },
+    {
+     "args": [
+      -1.2
+     ],
+     "value": 0.3623577544766736,
+     "gradient": [
+      0.9320390859672263
+     ],
+     "gradient_conditioning": [
+      0.4348293053720083
+     ]
+    },
+    {
+     "args": [
+      1e-08
+     ],
+     "value": 1.0,
+     "gradient": [
+      -1e-08
+     ],
+     "gradient_conditioning": [
+      1e-08
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": -0.9899924966004454,
+     "gradient": [
+      -0.1411200080598672
+     ],
+     "gradient_conditioning": [
+      2.9699774898013365
+     ]
+    },
+    {
+     "args": [
+      100.0
+     ],
+     "value": 0.8623188722876839,
+     "gradient": [
+      0.5063656411097588
+     ],
+     "gradient_conditioning": [
+      86.2318872287684
+     ]
+    },
+    {
+     "args": [
+      100000.0
+     ],
+     "value": -0.9993608074382124,
+     "gradient": [
+      -0.03574879797201651
+     ],
+     "gradient_conditioning": [
+      99936.08074382125
+     ]
+    },
+    {
+     "args": [
+      1e+22
+     ],
+     "value": 0.523214785395139,
+     "gradient": [
+      0.8522008497671888
+     ],
+     "gradient_conditioning": [
+      5.232147853951389e+21
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "tan": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.5463024898437905,
+     "gradient": [
+      1.2984464104095248
+     ],
+     "gradient_conditioning": [
+      0.7093445069354557
+     ]
+    },
+    {
+     "args": [
+      -1.2
+     ],
+     "value": -2.5721516221263188,
+     "gradient": [
+      7.615963967207052
+     ],
+     "gradient_conditioning": [
+      47.01459377353731
+     ]
+    },
+    {
+     "args": [
+      1e-08
+     ],
+     "value": 1e-08,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      2.0000000000000005e-16
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": -0.1425465430742778,
+     "gradient": [
+      1.0203195169424268
+     ],
+     "gradient_conditioning": [
+      0.8726581198281599
+     ]
+    },
+    {
+     "args": [
+      100.0
+     ],
+     "value": -0.5872139151569291,
+     "gradient": [
+      1.3448201821539292
+     ],
+     "gradient_conditioning": [
+      157.93942486893263
+     ]
+    },
+    {
+     "args": [
+      100000.0
+     ],
+     "value": -0.035771662952898776,
+     "gradient": [
+      1.0012796118704157
+     ],
+     "gradient_conditioning": [
+      7163.4873594875635
+     ]
+    },
+    {
+     "args": [
+      1e+22
+     ],
+     "value": -1.6287782256068988,
+     "gradient": [
+      3.652918508211158
+     ],
+     "gradient_conditioning": [
+      1.189958825218154e+23
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.939773924696708e-16
+  },
+  "asin": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.5235987755982989,
+     "gradient": [
+      1.1547005383792515
+     ],
+     "gradient_conditioning": [
+      0.3849001794597505
+     ]
+    },
+    {
+     "args": [
+      -0.9
+     ],
+     "value": -1.1197695149986342,
+     "gradient": [
+      2.294157338705618
+     ],
+     "gradient_conditioning": [
+      9.78035497027132
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1e-10,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      1.0000000000000001e-20
+     ]
+    },
+    {
+     "args": [
+      0.999999
+     ],
+     "value": 1.5693821131146521,
+     "gradient": [
+      707.1069579531425
+     ],
+     "gradient_conditioning": [
+      353552948.63627446
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 2.1203697876423442e-16
+  },
+  "acos": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 1.0471975511965979,
+     "gradient": [
+      -1.1547005383792515
+     ],
+     "gradient_conditioning": [
+      0.3849001794597505
+     ]
+    },
+    {
+     "args": [
+      -0.9
+     ],
+     "value": 2.6905658417935308,
+     "gradient": [
+      -2.294157338705618
+     ],
+     "gradient_conditioning": [
+      9.78035497027132
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1.5707963266948965,
+     "gradient": [
+      -1.0
+     ],
+     "gradient_conditioning": [
+      1.0000000000000001e-20
+     ]
+    },
+    {
+     "args": [
+      0.999999
+     ],
+     "value": 0.0014142136802445852,
+     "gradient": [
+      -707.1069579531425
+     ],
+     "gradient_conditioning": [
+      353552948.63627446
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 2.1203697876423442e-16
+  },
+  "atan": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.4636476090008061,
+     "gradient": [
+      0.8
+     ],
+     "gradient_conditioning": [
+      0.32
+     ]
+    },
+    {
+     "args": [
+      -3.0
+     ],
+     "value": -1.2490457723982544,
+     "gradient": [
+      0.1
+     ],
+     "gradient_conditioning": [
+      0.18
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1e-10,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      2.0000000000000002e-20
+     ]
+    },
+    {
+     "args": [
+      10000000000.0
+     ],
+     "value": 1.5707963266948965,
+     "gradient": [
+      1e-20
+     ],
+     "gradient_conditioning": [
+      2e-20
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.1972703008409414e-16
+  },
+  "atan2": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      1.0
+     ],
+     "value": 0.7853981633974483,
+     "gradient": [
+      0.5,
+      -0.5
+     ],
+     "gradient_conditioning": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "args": [
+      -1.0,
+      -1.0
+     ],
+     "value": -2.356194490192345,
+     "gradient": [
+      -0.5,
+      0.5
+     ],
+     "gradient_conditioning": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "args": [
+      1e-300,
+      1.0
+     ],
+     "value": 1e-300,
+     "gradient": [
+      1.0,
+      -1e-300
+     ],
+     "gradient_conditioning": [
+      1.0,
+      3e-300
+     ]
+    },
+    {
+     "args": [
+      3.0,
+      -4.0
+     ],
+     "value": 2.498091544796509,
+     "gradient": [
+      -0.16,
+      -0.12
+     ],
+     "gradient_conditioning": [
+      0.16,
+      0.1872
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      10000000000.0
+     ],
+     "value": 5e-11,
+     "gradient": [
+      1e-10,
+      -5e-21
+     ],
+     "gradient_conditioning": [
+      1e-10,
+      1.5e-20
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "sinh": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.5210953054937474,
+     "gradient": [
+      1.1276259652063807
+     ],
+     "gradient_conditioning": [
+      0.2605476527468737
+     ]
+    },
+    {
+     "args": [
+      -2.0
+     ],
+     "value": -3.6268604078470186,
+     "gradient": [
+      3.7621956910836314
+     ],
+     "gradient_conditioning": [
+      7.253720815694037
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1e-10,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      1.0000000000000001e-20
+     ]
+    },
+    {
+     "args": [
+      20.0
+     ],
+     "value": 242582597.70489514,
+     "gradient": [
+      242582597.70489514
+     ],
+     "gradient_conditioning": [
+      4851651954.097902
+     ]
+    },
+    {
+     "args": [
+      700.0
+     ],
+     "value": 5.0711602736750225e+303,
+     "gradient": [
+      5.0711602736750225e+303
+     ],
+     "gradient_conditioning": [
+      3.5498121915725157e+306
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "cosh": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 1.1276259652063807,
+     "gradient": [
+      0.5210953054937474
+     ],
+     "gradient_conditioning": [
+      0.5638129826031903
+     ]
+    },
+    {
+     "args": [
+      -2.0
+     ],
+     "value": 3.7621956910836314,
+     "gradient": [
+      -3.6268604078470186
+     ],
+     "gradient_conditioning": [
+      7.524391382167263
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1.0,
+     "gradient": [
+      1e-10
+     ],
+     "gradient_conditioning": [
+      1e-10
+     ]
+    },
+    {
+     "args": [
+      20.0
+     ],
+     "value": 242582597.70489514,
+     "gradient": [
+      242582597.70489514
+     ],
+     "gradient_conditioning": [
+      4851651954.097903
+     ]
+    },
+    {
+     "args": [
+      700.0
+     ],
+     "value": 5.0711602736750225e+303,
+     "gradient": [
+      5.0711602736750225e+303
+     ],
+     "gradient_conditioning": [
+      3.5498121915725157e+306
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "tanh": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.46211715726000974,
+     "gradient": [
+      0.7864477329659274
+     ],
+     "gradient_conditioning": [
+      0.36343099069179363
+     ]
+    },
+    {
+     "args": [
+      -2.0
+     ],
+     "value": -0.9640275800758169,
+     "gradient": [
+      0.07065082485316447
+     ],
+     "gradient_conditioning": [
+      0.2724373748542261
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1e-10,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      2.0000000000000002e-20
+     ]
+    },
+    {
+     "args": [
+      20.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      1.6993417021166355e-17
+     ],
+     "gradient_conditioning": [
+      6.797366808466542e-16
+     ]
+    },
+    {
+     "args": [
+      -15.0
+     ],
+     "value": -0.9999999999998128,
+     "gradient": [
+      3.743049187535369e-13
+     ],
+     "gradient_conditioning": [
+      1.1229147562604007e-11
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "asinh": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1e-10,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      1.0000000000000001e-20
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.48121182505960347,
+     "gradient": [
+      0.8944271909999159
+     ],
+     "gradient_conditioning": [
+      0.17888543819998318
+     ]
+    },
+    {
+     "args": [
+      -3.0
+     ],
+     "value": -1.8184464592320668,
+     "gradient": [
+      0.31622776601683794
+     ],
+     "gradient_conditioning": [
+      0.28460498941515416
+     ]
+    },
+    {
+     "args": [
+      10000000000.0
+     ],
+     "value": 23.7189981105004,
+     "gradient": [
+      1e-10
+     ],
+     "gradient_conditioning": [
+      1e-10
+     ]
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 691.4686750787737,
+     "gradient": [
+      1e-300
+     ],
+     "gradient_conditioning": [
+      1e-300
+     ]
+    },
+    {
+     "args": [
+      -1e-300
+     ],
+     "value": -1e-300,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.644135762312943e-16
+  },
+  "acosh": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0000000001
+     ],
+     "value": 1.4142136208675862e-05,
+     "gradient": [
+      70710.67519157329
+     ],
+     "gradient_conditioning": [
+      353553346757764.44
+     ]
+    },
+    {
+     "args": [
+      1.5
+     ],
+     "value": 0.9624236501192069,
+     "gradient": [
+      0.8944271909999159
+     ],
+     "gradient_conditioning": [
+      1.6099689437998486
+     ]
+    },
+    {
+     "args": [
+      10.0
+     ],
+     "value": 2.993222846126381,
+     "gradient": [
+      0.10050378152592121
+     ],
+     "gradient_conditioning": [
+      0.10151897123830425
+     ]
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 691.4686750787737,
+     "gradient": [
+      1e-300
+     ],
+     "gradient_conditioning": [
+      1e-300
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.644135762312943e-16
+  },
+  "atanh": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1e-10,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      2.0000000000000002e-20
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.5493061443340549,
+     "gradient": [
+      1.3333333333333333
+     ],
+     "gradient_conditioning": [
+      0.8888888888888888
+     ]
+    },
+    {
+     "args": [
+      -0.99
+     ],
+     "value": -2.6466524123622457,
+     "gradient": [
+      50.25125628140699
+     ],
+     "gradient_conditioning": [
+      4949.875003156477
+     ]
+    },
+    {
+     "args": [
+      0.999999999
+     ],
+     "value": 10.708206522644144,
+     "gradient": [
+      500000014.3909661
+     ],
+     "gradient_conditioning": [
+      5.000000277819327e+17
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "erf": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -6.0
+     ],
+     "value": -1.0,
+     "gradient": [
+      2.617301239249265e-16
+     ],
+     "gradient_conditioning": [
+      1.8844568922594708e-14
+     ]
+    },
+    {
+     "args": [
+      -2.0
+     ],
+     "value": -0.9953222650189527,
+     "gradient": [
+      0.020666985354092053
+     ],
+     "gradient_conditioning": [
+      0.16533588283273642
+     ]
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": -0.5204998778130465,
+     "gradient": [
+      0.8787825789354448
+     ],
+     "gradient_conditioning": [
+      0.4393912894677224
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 1.1283791670955126e-10,
+     "gradient": [
+      1.1283791670955126
+     ],
+     "gradient_conditioning": [
+      2.2567583341910253e-20
+     ]
+    },
+    {
+     "args": [
+      0.3
+     ],
+     "value": 0.3286267594591274,
+     "gradient": [
+      1.031260909618963
+     ],
+     "gradient_conditioning": [
+      0.18562696373141332
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 0.8427007929497149,
+     "gradient": [
+      0.4151074974205947
+     ],
+     "gradient_conditioning": [
+      0.8302149948411894
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": 0.9999779095030014,
+     "gradient": [
+      0.00013925305194674786
+     ],
+     "gradient_conditioning": [
+      0.002506554935041461
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.3174581463713006e-16
+  },
+  "erfc": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -3.0
+     ],
+     "value": 1.9999779095030015,
+     "gradient": [
+      -0.00013925305194674786
+     ],
+     "gradient_conditioning": [
+      0.002506554935041461
+     ]
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": 1.5204998778130465,
+     "gradient": [
+      -0.8787825789354448
+     ],
+     "gradient_conditioning": [
+      0.4393912894677224
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": 0.999999999887162,
+     "gradient": [
+      -1.1283791670955126
+     ],
+     "gradient_conditioning": [
+      2.2567583341910253e-20
+     ]
+    },
+    {
+     "args": [
+      0.3
+     ],
+     "value": 0.6713732405408726,
+     "gradient": [
+      -1.031260909618963
+     ],
+     "gradient_conditioning": [
+      0.18562696373141332
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 0.15729920705028513,
+     "gradient": [
+      -0.4151074974205947
+     ],
+     "gradient_conditioning": [
+      0.8302149948411894
+     ]
+    },
+    {
+     "args": [
+      6.0
+     ],
+     "value": 2.1519736712498913e-17,
+     "gradient": [
+      -2.617301239249265e-16
+     ],
+     "gradient_conditioning": [
+      1.8844568922594708e-14
+     ]
+    },
+    {
+     "args": [
+      26.0
+     ],
+     "value": 5.663192408856143e-296,
+     "gradient": [
+      -2.9470349932662697e-294
+     ],
+     "gradient_conditioning": [
+      3.984391310895996e-291
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 3.8369236520207303e-16
+  },
+  "inv_erfc": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1e-300
+     ],
+     "value": 26.209469960516124,
+     "gradient": [
+      -1.9063218669084349e+298
+     ],
+     "gradient_conditioning": [
+      1.9049373322465825e+298
+     ]
+    },
+    {
+     "args": [
+      1e-20
+     ],
+     "value": 6.601580622355143,
+     "gradient": [
+      -7.489880193897079e+18
+     ],
+     "gradient_conditioning": [
+      7.406749706808445e+18
+     ]
+    },
+    {
+     "args": [
+      1e-05
+     ],
+     "value": 3.123413274340875,
+     "gradient": [
+      -15289.601636019475
+     ],
+     "gradient_conditioning": [
+      14603.32624874115
+     ]
+    },
+    {
+     "args": [
+      0.3
+     ],
+     "value": 0.7328690779592169,
+     "gradient": [
+      -1.5163632173337644
+     ],
+     "gradient_conditioning": [
+      1.0110767656085384
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 0.0,
+     "gradient": [
+      -0.886226925452758
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1.5
+     ],
+     "value": -0.4769362762044699,
+     "gradient": [
+      -1.1125848189719498
+     ],
+     "gradient_conditioning": [
+      1.7711195249901
+     ]
+    },
+    {
+     "args": [
+      1.999
+     ],
+     "value": -2.3267537655135464,
+     "gradient": [
+      -198.9395177644452
+     ],
+     "gradient_conditioning": [
+      368158.92815579096
+     ]
+    },
+    {
+     "args": [
+      1.9999999999
+     ],
+     "value": -4.572824958544925,
+     "gradient": [
+      -1068953387.1289288
+     ],
+     "gradient_conditioning": [
+      2.0900761248322675e+19
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.9086214297027087e-16
+  },
+  "Phi": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -38.0
+     ],
+     "value": 2.88542835e-316,
+     "gradient": [
+      1.097221052e-314
+     ],
+     "gradient_conditioning": [
+      1.584387199099e-311
+     ]
+    },
+    {
+     "args": [
+      -20.0
+     ],
+     "value": 2.7536241186062337e-89,
+     "gradient": [
+      5.520948362159764e-88
+     ],
+     "gradient_conditioning": [
+      2.2083793448639053e-85
+     ]
+    },
+    {
+     "args": [
+      -5.0
+     ],
+     "value": 2.866515718791939e-07,
+     "gradient": [
+      1.4867195147342977e-06
+     ],
+     "gradient_conditioning": [
+      3.716798786835744e-05
+     ]
+    },
+    {
+     "args": [
+      -1.0
+     ],
+     "value": 0.15865525393145705,
+     "gradient": [
+      0.24197072451914334
+     ],
+     "gradient_conditioning": [
+      0.24197072451914334
+     ]
+    },
+    {
+     "args": [
+      0.0
+     ],
+     "value": 0.5,
+     "gradient": [
+      0.3989422804014327
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.6914624612740131,
+     "gradient": [
+      0.35206532676429947
+     ],
+     "gradient_conditioning": [
+      0.08801633169107487
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": 0.9986501019683699,
+     "gradient": [
+      0.0044318484119380075
+     ],
+     "gradient_conditioning": [
+      0.03988663570744207
+     ]
+    },
+    {
+     "args": [
+      8.5
+     ],
+     "value": 1.0,
+     "gradient": [
+      8.16623563166955e-17
+     ],
+     "gradient_conditioning": [
+      5.90010524388125e-15
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.0
+  },
+  "Phi_approx": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -20.0
+     ],
+     "value": 9.394497809206966e-260,
+     "gradient": [
+      8.104595682011613e-258
+     ],
+     "gradient_conditioning": [
+      1.396769553460736e-254
+     ]
+    },
+    {
+     "args": [
+      -3.0
+     ],
+     "value": 0.001231955278117661,
+     "gradient": [
+      0.004309878265261251
+     ],
+     "gradient_conditioning": [
+      0.04048904019173293
+     ]
+    },
+    {
+     "args": [
+      0.0
+     ],
+     "value": 0.5,
+     "gradient": [
+      0.3994
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 0.8413303471805675,
+     "gradient": [
+      0.2415272899216564
+     ],
+     "gradient_conditioning": [
+      0.24180038682517274
+     ]
+    },
+    {
+     "args": [
+      5.0
+     ],
+     "value": 0.9999999498375978,
+     "gradient": [
+      3.455988691570435e-07
+     ],
+     "gradient_conditioning": [
+      1.1374269811628643e-05
+     ]
+    }
+   ]
+  },
+  "inv_Phi": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1e-300
+     ],
+     "value": -37.0470962993612,
+     "gradient": [
+      2.697304465042612e+298
+     ],
+     "gradient_conditioning": [
+      2.695343477901816e+298
+     ]
+    },
+    {
+     "args": [
+      1e-10
+     ],
+     "value": -6.361340902404057,
+     "gradient": [
+      1535723698.1963859
+     ],
+     "gradient_conditioning": [
+      1500288713.062846
+     ]
+    },
+    {
+     "args": [
+      0.025
+     ],
+     "value": -1.9599639845400543,
+     "gradient": [
+      17.110083080332714
+     ],
+     "gradient_conditioning": [
+      14.3447286151804
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.0,
+     "gradient": [
+      2.5066282746310007
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.9
+     ],
+     "value": 1.2815515655446006,
+     "gradient": [
+      5.698059856117005
+     ],
+     "gradient_conditioning": [
+      37.44834326279801
+     ]
+    },
+    {
+     "args": [
+      0.9999999999
+     ],
+     "value": 6.361340889697422,
+     "gradient": [
+      1535723574.0619514
+     ],
+     "gradient_conditioning": [
+      1.5002884673756723e+19
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.732623258360053e-16
+  },
+  "std_normal_log_qf": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -100000.0
+     ],
+     "value": -447.1978936785251,
+     "gradient": [
+      0.002236135308013656
+     ],
+     "gradient_conditioning": [
+      0.001118129396662018
+     ]
+    },
+    {
+     "args": [
+      -800.0
+     ],
+     "value": -39.88469483825668,
+     "gradient": [
+      0.025056542789192556
+     ],
+     "gradient_conditioning": [
+      0.012577124663944242
+     ]
+    },
+    {
+     "args": [
+      -50.0
+     ],
+     "value": -9.674825283612357,
+     "gradient": [
+      0.10229041222240622
+     ],
+     "gradient_conditioning": [
+      0.05297688758297292
+     ]
+    },
+    {
+     "args": [
+      -10.0
+     ],
+     "value": -3.913946240531893,
+     "gradient": [
+      0.24133388727990132
+     ],
+     "gradient_conditioning": [
+      0.13377653625625568
+     ]
+    },
+    {
+     "args": [
+      -3.6888794541139363
+     ],
+     "value": -1.9599639845400543,
+     "gradient": [
+      0.4277520770083179
+     ],
+     "gradient_conditioning": [
+      0.255026481746065
+     ]
+    },
+    {
+     "args": [
+      -0.6931471805599453
+     ],
+     "value": 2.9064941568900345e-17,
+     "gradient": [
+      1.2533141373155003
+     ],
+     "gradient_conditioning": [
+      0.8687311606361592
+     ]
+    },
+    {
+     "args": [
+      -1e-05
+     ],
+     "value": 4.264891910308923,
+     "gradient": [
+      22327.626261384343
+     ],
+     "gradient_conditioning": [
+      21261.68587346878
+     ]
+    },
+    {
+     "args": [
+      -1e-20
+     ],
+     "value": 9.262340089798407,
+     "gradient": [
+      1.0674725333014e+19
+     ],
+     "gradient_conditioning": [
+      1.0554414389338886e+19
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.0
+  },
+  "inv_cloglog": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -40.0
+     ],
+     "value": 4.248354255291589e-18,
+     "gradient": [
+      4.248354255291589e-18
+     ],
+     "gradient_conditioning": [
+      1.6993417021166355e-16
+     ]
+    },
+    {
+     "args": [
+      -5.0
+     ],
+     "value": 0.00671529793215851,
+     "gradient": [
+      0.0066926996775355145
+     ],
+     "gradient_conditioning": [
+      0.03323802310913742
+     ]
+    },
+    {
+     "args": [
+      0.0
+     ],
+     "value": 0.6321205588285577,
+     "gradient": [
+      0.36787944117144233
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 0.9340119641546875,
+     "gradient": [
+      0.17937407873401717
+     ],
+     "gradient_conditioning": [
+      0.30821521998524376
+     ]
+    },
+    {
+     "args": [
+      3.0
+     ],
+     "value": 0.9999999981078213,
+     "gradient": [
+      3.8005425040443575e-08
+     ],
+     "gradient_conditioning": [
+      2.1760618286724813e-06
+     ]
+    }
+   ]
+  },
+  "log_inv_logit_diff": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      2.0,
+      1.0
+     ],
+     "value": -1.8988648439482771,
+     "gradient": [
+      0.701179628891444,
+      -1.3130352854993312
+     ],
+     "gradient_conditioning": [
+      2.97200795343039,
+      2.9586327158648587
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      -0.5
+     ],
+     "value": -1.4068291137472952,
+     "gradient": [
+      0.9595173756674719,
+      -0.9595173756674719
+     ],
+     "gradient_conditioning": [
+      1.0381754503085896,
+      1.0381754503085896
+     ]
+    },
+    {
+     "args": [
+      30.0,
+      -30.0
+     ],
+     "value": -1.871524593768035e-13,
+     "gradient": [
+      9.357622968840175e-14,
+      -9.357622968840175e-14
+     ],
+     "gradient_conditioning": [
+      2.8072868906520526e-12,
+      2.8072868906520526e-12
+     ]
+    },
+    {
+     "args": [
+      -20.0,
+      -25.0
+     ],
+     "value": -20.00676075152453,
+     "gradient": [
+      1.0067836528451506,
+      -0.006783654920192175
+     ],
+     "gradient_conditioning": [
+      0.30733532083171483,
+      0.30733527995584115
+     ]
+    }
+   ]
+  },
+  "log_mix": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.3,
+      -1.0,
+      -2.0
+     ],
+     "value": -1.5842647781563712,
+     "gradient": [
+      1.1338167915449948,
+      0.5381015262244488,
+      0.4618984737755511
+     ],
+     "gradient_conditioning": [
+      3.9363517793134966,
+      1.100713783525771,
+      1.100713783525771
+     ]
+    },
+    {
+     "args": [
+      0.999,
+      -1000.0,
+      -1.0
+     ],
+     "value": -7.907755278982136,
+     "gradient": [
+      -999.9999999999991,
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      998999.9999999983,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      1e-10,
+      5.0,
+      -5.0
+     ],
+     "value": -4.999997797455846,
+     "gradient": [
+      22025.41728279922,
+      2.2026417280596676e-06,
+      0.999997797358272
+     ],
+     "gradient_conditioning": [
+      220263.73617683558,
+      2.4229005640940204e-05,
+      2.4229005640940204e-05
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      0.0,
+      -1e-10
+     ],
+     "value": -4.999999999875e-11,
+     "gradient": [
+      1e-10,
+      0.500000000025,
+      0.499999999975
+     ],
+     "gradient_conditioning": [
+      1.00000000005e-10,
+      0.500000000025,
+      0.500000000025
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      -700.0,
+      -700.5
+     ],
+     "value": -700.2190701963798,
+     "gradient": [
+      0.48983732480741826,
+      0.6224593312018546,
+      0.37754066879814546
+     ],
+     "gradient_conditioning": [
+      1316.6107660557195,
+      329.5927063627363,
+      329.5927063627363
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      -10000.0,
+      -10000.5
+     ],
+     "value": -10000.21907019638,
+     "gradient": [
+      0.48983732480741826,
+      0.6224593312018546,
+      0.37754066879814546
+     ],
+     "gradient_conditioning": [
+      18800.88695385435,
+      4700.661753312394,
+      4700.661753312394
+     ]
+    }
+   ]
+  },
+  "log_mix_vector": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.2,
+      0.3,
+      0.5,
+      -1.0,
+      -2.0,
+      -0.5
+     ],
+     "value": -0.873610138271912,
+     "gradient": [
+      0.8812712058863106,
+      0.32420155874193907,
+      1.4529705824003123,
+      0.17625424117726213,
+      0.09726046762258171,
+      0.7264852912001561
+     ],
+     "gradient_conditioning": [
+      2.0987556075987115,
+      1.0844464174410324,
+      2.190400419296363,
+      0.5338742476310595,
+      0.40367519573056493,
+      0.7661237441879862
+     ]
+    },
+    {
+     "args": [
+      0.9,
+      0.1,
+      -700.0,
+      -720.0
+     ],
+     "value": -700.1053605154289,
+     "gradient": [
+      1.1111111108566476,
+      2.2901706910739093e-09,
+      0.999999999770983,
+      2.2901706910739095e-10
+     ],
+     "gradient_conditioning": [
+      1.11111147219469,
+      3.254332551271252e-06,
+      3.2566227219612773e-07,
+      3.2566227219612773e-07
+     ]
+    },
+    {
+     "args": [
+      1e-10,
+      0.9999999999,
+      5.0,
+      -5.0
+     ],
+     "value": -4.999997797455846,
+     "gradient": [
+      22026.417280596677,
+      0.9999977974582718,
+      2.2026417280596676e-06,
+      0.999997797358272
+     ],
+     "gradient_conditioning": [
+      242290.10492350522,
+      1.0000198238270381,
+      2.6431642517149028e-05,
+      2.6431642517149028e-05
+     ]
+    },
+    {
+     "args": [
+      0.9,
+      0.1,
+      -10000.0,
+      -10020.0
+     ],
+     "value": -10000.105360515428,
+     "gradient": [
+      1.1111111108566476,
+      2.2901706910739093e-09,
+      0.999999999770983,
+      2.2901706910739095e-10
+     ],
+     "gradient_conditioning": [
+      1.111116205214117,
+      4.585150739549048e-05,
+      4.585379756618051e-06,
+      4.585379756618051e-06
+     ]
+    }
+   ]
+  },
+  "binary_log_loss": {
+   "real": [
+    1
+   ],
+   "cases": [
+    {
+     "args": [
+      1,
+      0.3
+     ],
+     "value": 1.2039728043259361,
+     "gradient": [
+      -3.3333333333333335
+     ],
+     "gradient_conditioning": [
+      3.3333333333333335
+     ]
+    },
+    {
+     "args": [
+      0,
+      0.3
+     ],
+     "value": 0.35667494393873234,
+     "gradient": [
+      1.4285714285714286
+     ],
+     "gradient_conditioning": [
+      0.6122448979591836
+     ]
+    },
+    {
+     "args": [
+      1,
+      1e-10
+     ],
+     "value": 23.025850929940457,
+     "gradient": [
+      -10000000000.0
+     ],
+     "gradient_conditioning": [
+      10000000000.0
+     ]
+    },
+    {
+     "args": [
+      0,
+      0.9999999999
+     ],
+     "value": 23.02585084720009,
+     "gradient": [
+      9999999172.59636
+     ],
+     "gradient_conditioning": [
+      9.999998344192785e+19
+     ]
+    }
+   ]
+  },
+  "logit": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1e-300
+     ],
+     "value": -690.7755278982137,
+     "gradient": [
+      9.999999999999999e+299
+     ],
+     "gradient_conditioning": [
+      9.999999999999999e+299
+     ]
+    },
+    {
+     "args": [
+      0.25
+     ],
+     "value": -1.0986122886681098,
+     "gradient": [
+      5.333333333333333
+     ],
+     "gradient_conditioning": [
+      3.5555555555555554
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.0,
+     "gradient": [
+      4.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.999
+     ],
+     "value": 6.906754778648553,
+     "gradient": [
+      1001.0010010010001
+     ],
+     "gradient_conditioning": [
+      998998.9989989973
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "log1m_exp": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -800.0
+     ],
+     "value": 0.0,
+     "gradient": [
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -1.0
+     ],
+     "value": -0.4586751453870819,
+     "gradient": [
+      -0.5819767068693265
+     ],
+     "gradient_conditioning": [
+      0.9206735942077923
+     ]
+    },
+    {
+     "args": [
+      -0.6931471805599453
+     ],
+     "value": -0.6931471805599453,
+     "gradient": [
+      -1.0
+     ],
+     "gradient_conditioning": [
+      1.3862943611198906
+     ]
+    },
+    {
+     "args": [
+      -1e-10
+     ],
+     "value": -23.025850929990458,
+     "gradient": [
+      -9999999999.5
+     ],
+     "gradient_conditioning": [
+      10000000000.0
+     ]
+    }
+   ]
+  },
+  "log_diff_exp": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      0.0
+     ],
+     "value": 0.5413248546129181,
+     "gradient": [
+      1.5819767068693265,
+      -0.5819767068693265
+     ],
+     "gradient_conditioning": [
+      0.9206735942077923,
+      0.9206735942077923
+     ]
+    },
+    {
+     "args": [
+      0.0,
+      -1e-10
+     ],
+     "value": -23.025850929990458,
+     "gradient": [
+      10000000000.5,
+      -9999999999.5
+     ],
+     "gradient_conditioning": [
+      10000000000.0,
+      10000000000.0
+     ]
+    },
+    {
+     "args": [
+      1000.0,
+      999.0
+     ],
+     "value": 999.5413248546129,
+     "gradient": [
+      1.5819767068693265,
+      -0.5819767068693265
+     ],
+     "gradient_conditioning": [
+      1840.426514821377,
+      1840.426514821377
+     ]
+    },
+    {
+     "args": [
+      -1.0,
+      -700.0
+     ],
+     "value": -1.0,
+     "gradient": [
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "tgamma": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.001
+     ],
+     "value": 999.4237724845955,
+     "gradient": [
+      -999999.0127560216
+     ],
+     "gradient_conditioning": [
+      1999999.9981909203
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 1.772453850905516,
+     "gradient": [
+      -3.480230906913262
+     ],
+     "gradient_conditioning": [
+      7.7900887212031265
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      -0.5772156649015329
+     ],
+     "gradient_conditioning": [
+      1.978111990655945
+     ]
+    },
+    {
+     "args": [
+      1.5
+     ],
+     "value": 0.886226925452758,
+     "gradient": [
+      0.03233839744888501
+     ],
+     "gradient_conditioning": [
+      1.2444403610649035
+     ]
+    },
+    {
+     "args": [
+      5.0
+     ],
+     "value": 24.0,
+     "gradient": [
+      36.146824042363214
+     ],
+     "gradient_conditioning": [
+      298.765606427947
+     ]
+    },
+    {
+     "args": [
+      10.5
+     ],
+     "value": 1133278.3889487856,
+     "gradient": [
+      2609941.301896269
+     ],
+     "gradient_conditioning": [
+      64301278.06950447
+     ]
+    },
+    {
+     "args": [
+      170.5
+     ],
+     "value": 5.56209241456e+305,
+     "gradient": [
+      2.8565793548542186e+306
+     ],
+     "gradient_conditioning": [
+      Infinity
+     ]
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": -3.544907701811032,
+     "gradient": [
+      -0.12935358979554004
+     ],
+     "gradient_conditioning": [
+      15.838884621997332
+     ]
+    },
+    {
+     "args": [
+      -1.5
+     ],
+     "value": 2.363271801207355,
+     "gradient": [
+      1.6617502606685965
+     ],
+     "gradient_conditioning": [
+      35.001269765331855
+     ]
+    },
+    {
+     "args": [
+      -10.3
+     ],
+     "value": -5.26236323953561e-07,
+     "gradient": [
+      -2.4535260752508773e-06
+     ],
+     "gradient_conditioning": [
+      0.00019905752088872014
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.401675957183235e-16
+  },
+  "digamma": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.001
+     ],
+     "value": -1000.5755719318103,
+     "gradient": [
+      1000001.6425331958
+     ],
+     "gradient_conditioning": [
+      2000000.0023976322
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": -1.9635100260214235,
+     "gradient": [
+      4.934802200544679
+     ],
+     "gradient_conditioning": [
+      8.41439832211716
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": -0.5772156649015329,
+     "gradient": [
+      1.6449340668482264
+     ],
+     "gradient_conditioning": [
+      2.4041138063191885
+     ]
+    },
+    {
+     "args": [
+      2.5
+     ],
+     "value": 0.7031566406452432,
+     "gradient": [
+      0.49035775610023485
+     ],
+     "gradient_conditioning": [
+      0.5905101291043185
+     ]
+    },
+    {
+     "args": [
+      10.0
+     ],
+     "value": 2.251752589066721,
+     "gradient": [
+      0.10516633568168575
+     ],
+     "gradient_conditioning": [
+      0.11049834970802068
+     ]
+    },
+    {
+     "args": [
+      100000.0
+     ],
+     "value": 11.512920464961896,
+     "gradient": [
+      1.0000050000166667e-05
+     ],
+     "gradient_conditioning": [
+      1.00001000005e-05
+     ]
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": 0.03648997397857652,
+     "gradient": [
+      8.934802200544679
+     ],
+     "gradient_conditioning": [
+      0.41439832211716
+     ]
+    },
+    {
+     "args": [
+      -2.3
+     ],
+     "value": 3.3173231575618227,
+     "gradient": [
+      14.725912160961292
+     ],
+     "gradient_conditioning": [
+      158.04172281732167
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 2.677394928123076e-16
+  },
+  "trigamma": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.001
+     ],
+     "value": 1000001.6425331958,
+     "gradient": [
+      -2000000002.3976321
+     ],
+     "gradient_conditioning": [
+      6000000000.006469
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 4.934802200544679,
+     "gradient": [
+      -16.82879664423432
+     ],
+     "gradient_conditioning": [
+      48.70454551700122
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 1.6449340668482264,
+     "gradient": [
+      -2.4041138063191885
+     ],
+     "gradient_conditioning": [
+      6.493939402266829
+     ]
+    },
+    {
+     "args": [
+      2.5
+     ],
+     "value": 0.49035775610023485,
+     "gradient": [
+      -0.2362040516417274
+     ],
+     "gradient_conditioning": [
+      0.5597646220431302
+     ]
+    },
+    {
+     "args": [
+      10.0
+     ],
+     "value": 0.10516633568168575,
+     "gradient": [
+      -0.011049834970802067
+     ],
+     "gradient_conditioning": [
+      0.023199013042898686
+     ]
+    },
+    {
+     "args": [
+      100.0
+     ],
+     "value": 0.010050166663333571,
+     "gradient": [
+      -0.00010100499983335
+     ],
+     "gradient_conditioning": [
+      0.0002030199990001333
+     ]
+    },
+    {
+     "args": [
+      100000.0
+     ],
+     "value": 1.0000050000166667e-05,
+     "gradient": [
+      -1.00001000005e-10
+     ],
+     "gradient_conditioning": [
+      2.0000300002e-10
+     ]
+    },
+    {
+     "args": [
+      -0.5
+     ],
+     "value": 8.934802200544679,
+     "gradient": [
+      -0.82879664423432
+     ],
+     "gradient_conditioning": [
+      96.70454551700122
+     ]
+    },
+    {
+     "args": [
+      -1.5
+     ],
+     "value": 9.379246644989124,
+     "gradient": [
+      -0.2362040516417274
+     ],
+     "gradient_conditioning": [
+      291.8914143287814
+     ]
+    },
+    {
+     "args": [
+      -2.3
+     ],
+     "value": 14.725912160961292,
+     "gradient": [
+      68.71379252927031
+     ],
+     "gradient_conditioning": [
+      1768.550648732127
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.799825775391955e-16
+  },
+  "lmgamma": {
+   "real": [
+    1
+   ],
+   "cases": [
+    {
+     "args": [
+      1,
+      2.5
+     ],
+     "value": 0.2846828704729192,
+     "gradient": [
+      0.7031566406452432
+     ],
+     "gradient_conditioning": [
+      1.2258943902505872
+     ]
+    },
+    {
+     "args": [
+      3,
+      4.2
+     ],
+     "value": 6.0791276195549875,
+     "gradient": [
+      3.477331321934711
+     ],
+     "gradient_conditioning": [
+      3.9691007543579278
+     ]
+    },
+    {
+     "args": [
+      5,
+      10.0
+     ],
+     "value": 58.893841851237404,
+     "gradient": [
+      10.685864238960312
+     ],
+     "gradient_conditioning": [
+      5.916507724577737
+     ]
+    },
+    {
+     "args": [
+      10,
+      100.0
+     ],
+     "value": 3513.9572158216292,
+     "gradient": [
+      45.77180330103397
+     ],
+     "gradient_conditioning": [
+      10.284928960759414
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.2941174947690295e-16
+  },
+  "beta": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.5,
+      0.5
+     ],
+     "value": 3.141592653589793,
+     "gradient": [
+      -4.355172180607204,
+      -4.355172180607204
+     ],
+     "gradient_conditioning": [
+      8.62140702570697,
+      8.62140702570697
+     ]
+    },
+    {
+     "args": [
+      2.0,
+      3.0
+     ],
+     "value": 0.08333333333333333,
+     "gradient": [
+      -0.09027777777777778,
+      -0.04861111111111111
+     ],
+     "gradient_conditioning": [
+      0.36885907588053596,
+      0.19690913700677706
+     ]
+    },
+    {
+     "args": [
+      0.001,
+      1000.0
+     ],
+     "value": 992.5442834860535,
+     "gradient": [
+      -999971.3217687675,
+      -0.00099304022428348
+     ],
+     "gradient_conditioning": [
+      2000007.2793284892,
+      0.001001961112511766
+     ]
+    },
+    {
+     "args": [
+      50.0,
+      60.0
+     ],
+     "value": 5.842564390641766e-34,
+     "gradient": [
+      -4.638635936887069e-34,
+      -3.5636133906306347e-34
+     ],
+     "gradient_conditioning": [
+      3.5392908612140826e-32,
+      2.719021967146364e-32
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 6.872449297011954e-13
+  },
+  "lchoose": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      10.0,
+      3.0
+     ],
+     "value": 4.787491742782046,
+     "gradient": [
+      0.33611111111111114,
+      0.7595238095238095
+     ],
+     "gradient_conditioning": [
+      0.779117834205551,
+      2.5822500582337544
+     ]
+    },
+    {
+     "args": [
+      10.0,
+      7.0
+     ],
+     "value": 4.787491742782046,
+     "gradient": [
+      1.0956349206349207,
+      -0.7595238095238095
+     ],
+     "gradient_conditioning": [
+      3.873326890714103,
+      5.75694935038918
+     ]
+    },
+    {
+     "args": [
+      50.5,
+      20.25
+     ],
+     "value": 31.835262509047194,
+     "gradient": [
+      0.5059075995434575,
+      0.39329107155826365
+     ],
+     "gradient_conditioning": [
+      1.310445952411438,
+      3.2763251964512126
+     ]
+    },
+    {
+     "args": [
+      100000.0,
+      3.0
+     ],
+     "value": 32.74698692543263,
+     "gradient": [
+      3.000030000500009e-05,
+      10.25678279623009
+     ],
+     "gradient_conditioning": [
+      6.000135003350081e-05,
+      1.8515238685780462
+     ]
+    },
+    {
+     "args": [
+      1000.0,
+      999.5
+     ],
+     "value": 3.5747848771211053,
+     "gradient": [
+      6.871765221670236,
+      -6.87126534667022
+     ],
+     "gradient_conditioning": [
+      1868.1374998224196,
+      1870.1364999057946
+     ]
+    },
+    {
+     "args": [
+      5.0,
+      0.0
+     ],
+     "value": 0.0,
+     "gradient": [
+      0.0,
+      2.283333333333333
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.9066147786855766
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      0.25
+     ],
+     "value": 0.0757614352083811,
+     "gradient": [
+      0.26394350735484196,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.4305957656079934,
+      1.1973291545071107
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 4.5283637633838216e-13
+  },
+  "falling_factorial": {
+   "real": [
+    0
+   ],
+   "cases": [
+    {
+     "args": [
+      5.0,
+      2
+     ],
+     "value": 20.0,
+     "gradient": [
+      9.0
+     ],
+     "gradient_conditioning": [
+      10.0
+     ]
+    },
+    {
+     "args": [
+      5.5,
+      3
+     ],
+     "value": 86.625,
+     "gradient": [
+      59.75
+     ],
+     "gradient_conditioning": [
+      148.5
+     ]
+    },
+    {
+     "args": [
+      2.5,
+      4
+     ],
+     "value": -0.9375,
+     "gradient": [
+      -1.0
+     ],
+     "gradient_conditioning": [
+      17.5
+     ]
+    },
+    {
+     "args": [
+      10.0,
+      0
+     ],
+     "value": 1.0,
+     "gradient": [
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -2.5,
+      3
+     ],
+     "value": -39.375,
+     "gradient": [
+      35.75
+     ],
+     "gradient_conditioning": [
+      52.5
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "rising_factorial": {
+   "real": [
+    0
+   ],
+   "cases": [
+    {
+     "args": [
+      5.0,
+      2
+     ],
+     "value": 30.0,
+     "gradient": [
+      11.0
+     ],
+     "gradient_conditioning": [
+      10.0
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      4
+     ],
+     "value": 6.5625,
+     "gradient": [
+      22.0
+     ],
+     "gradient_conditioning": [
+      21.5
+     ]
+    },
+    {
+     "args": [
+      -2.5,
+      3
+     ],
+     "value": -1.875,
+     "gradient": [
+      5.75
+     ],
+     "gradient_conditioning": [
+      22.5
+     ]
+    },
+    {
+     "args": [
+      3.7,
+      0
+     ],
+     "value": 1.0,
+     "gradient": [
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "log_falling_factorial": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      5.0,
+      2.0
+     ],
+     "value": 2.995732273553991,
+     "gradient": [
+      0.45,
+      1.2561176684318005
+     ],
+     "gradient_conditioning": [
+      1.0801459114742307,
+      1.9867606901598074
+     ]
+    },
+    {
+     "args": [
+      5.5,
+      3.5
+     ],
+     "value": 4.969414879297196,
+     "gradient": [
+      0.8701269953014658,
+      0.9227843350984671
+     ],
+     "gradient_conditioning": [
+      2.639841655009268,
+      3.554406601634038
+     ]
+    },
+    {
+     "args": [
+      100.0,
+      50.5
+     ],
+     "value": 217.22012006484286,
+     "gradient": [
+      0.6981221818096954,
+      3.912039670928392
+     ],
+     "gradient_conditioning": [
+      2.014883014375535,
+      3.0098996807088927
+     ]
+    }
+   ]
+  },
+  "log_rising_factorial": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      5.0,
+      2.0
+     ],
+     "value": 3.4011973816621555,
+     "gradient": [
+      0.36666666666666664,
+      1.8727843350984672
+     ],
+     "gradient_conditioning": [
+      0.645979244807564,
+      1.074816245715363
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      4.5
+     ],
+     "value": 2.6056888874232453,
+     "gradient": [
+      3.469627694453224,
+      1.5061176684318005
+     ],
+     "gradient_conditioning": [
+      3.352692923220801,
+      1.1066147786855767
+     ]
+    },
+    {
+     "args": [
+      100.0,
+      0.25
+     ],
+     "value": 1.1503542681888361,
+     "gradient": [
+      0.002509390536625159,
+      4.602671243274712
+     ],
+     "gradient_conditioning": [
+      0.0050250411955513625,
+      1.0050041144868676
+     ]
+    }
+   ]
+  },
+  "lambert_w0": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -0.36787944117144
+     ],
+     "value": -0.9999998877164061,
+     "gradient": [
+      24209071.239929892
+     ],
+     "gradient_conditioning": [
+      1.920195815806372e+21
+     ]
+    },
+    {
+     "args": [
+      -0.3
+     ],
+     "value": -0.4894022271802149,
+     "gradient": [
+      3.1949625401972974
+     ],
+     "gradient_conditioning": [
+      9.059885724456208
+     ]
+    },
+    {
+     "args": [
+      -1e-10
+     ],
+     "value": -1.0000000001000001e-10,
+     "gradient": [
+      1.0000000002
+     ],
+     "gradient_conditioning": [
+      2.0000000009e-10
+     ]
+    },
+    {
+     "args": [
+      0.0
+     ],
+     "value": 0.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.35173371124919584,
+     "gradient": [
+      0.5204186421068739
+     ],
+     "gradient_conditioning": [
+      0.2355985940628722
+     ]
+    },
+    {
+     "args": [
+      1.0
+     ],
+     "value": 0.5671432904097838,
+     "gradient": [
+      0.3618962566348892
+     ],
+     "gradient_conditioning": [
+      0.2145406462821437
+     ]
+    },
+    {
+     "args": [
+      10.0
+     ],
+     "value": 1.7455280027406994,
+     "gradient": [
+      0.0635771334693451
+     ],
+     "gradient_conditioning": [
+      0.0551428306888089
+     ]
+    },
+    {
+     "args": [
+      10000000000.0
+     ],
+     "value": 20.028685413304952,
+     "gradient": [
+      9.524459099394157e-11
+     ],
+     "gradient_conditioning": [
+      9.502920568720985e-11
+     ]
+    },
+    {
+     "args": [
+      1e+300
+     ],
+     "value": 684.2472086297608,
+     "gradient": [
+      9.985406726398788e-301
+     ],
+     "gradient_conditioning": [
+      9.985385461113714e-301
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 2.1770188098625715e-10
+  },
+  "lambert_wm1": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      -0.36787944117144
+     ],
+     "value": -1.0000001122836022,
+     "gradient": [
+      -24209074.86430566
+     ],
+     "gradient_conditioning": [
+      1.920195815806372e+21
+     ]
+    },
+    {
+     "args": [
+      -0.3
+     ],
+     "value": -1.7813370234216277,
+     "gradient": [
+      -7.599524789020426
+     ],
+     "gradient_conditioning": [
+      4.848763241753989
+     ]
+    },
+    {
+     "args": [
+      -0.1
+     ],
+     "value": -3.577152063957297,
+     "gradient": [
+      -13.880252213229781
+     ],
+     "gradient_conditioning": [
+      11.790391854432386
+     ]
+    },
+    {
+     "args": [
+      -1e-10
+     ],
+     "value": -26.295238819246926,
+     "gradient": [
+      -10395331313.985899
+     ],
+     "gradient_conditioning": [
+      10379084778.355051
+     ]
+    },
+    {
+     "args": [
+      -1e-300
+     ],
+     "value": -697.3227762954601,
+     "gradient": [
+      -1.001436115597597e+300
+     ],
+     "gradient_conditioning": [
+      1.0014340502077024e+300
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.1228357093449052e-07
+  },
+  "owens_t": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      0.0,
+      0.5
+     ],
+     "value": 0.07379180882521663,
+     "gradient": [
+      0.0,
+      0.12732395447351627
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.05092958178940651
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      0.5
+     ],
+     "value": 0.06448860284750375,
+     "gradient": [
+      -0.034751074805261906,
+      0.10890594951322514
+     ],
+     "gradient_conditioning": [
+      0.05937844974445024,
+      0.08440211087274949
+     ]
+    },
+    {
+     "args": [
+      1.0,
+      0.2
+     ],
+     "value": 0.018930098729719975,
+     "gradient": [
+      -0.019178529318156546,
+      0.09098161921072953
+     ],
+     "gradient_conditioning": [
+      0.019178529318156546,
+      0.10525873484072093
+     ]
+    },
+    {
+     "args": [
+      2.0,
+      0.9
+     ],
+     "value": 0.010928598829162457,
+     "gradient": [
+      -0.02505557060055989,
+      0.0023550250569251223
+     ],
+     "gradient_conditioning": [
+      0.10022228240223956,
+      0.026788475078464068
+     ]
+    },
+    {
+     "args": [
+      5.0,
+      0.99
+     ],
+     "value": 1.4332573223919578e-07,
+     "gradient": [
+      -7.433592056939922e-07,
+      1.4315341495291761e-12
+     ],
+     "gradient_conditioning": [
+      1.8583980142349805e-05,
+      1.0735783197084789e-10
+     ]
+    },
+    {
+     "args": [
+      10.0,
+      0.5
+     ],
+     "value": 3.8099247740170695e-24,
+     "gradient": [
+      -3.8472971076844185e-23,
+      9.151767949097729e-29
+     ],
+     "gradient_conditioning": [
+      3.847297107684418e-21,
+      1.3764258995442984e-26
+     ]
+    },
+    {
+     "args": [
+      0.3,
+      2.0
+     ],
+     "value": 0.1626043059327724,
+     "gradient": [
+      -0.08609711026832359,
+      0.02541756067092082
+     ],
+     "gradient_conditioning": [
+      0.1447566241013758,
+      0.06125632121691917
+     ]
+    },
+    {
+     "args": [
+      1.0,
+      10.0
+     ],
+     "value": 0.07932762696572852,
+     "gradient": [
+      -0.12098536225957167,
+      1.8434332718694632e-25
+     ],
+     "gradient_conditioning": [
+      0.12098536225957167,
+      3.741804505603551e-23
+     ]
+    },
+    {
+     "args": [
+      3.0,
+      1000000.0
+     ],
+     "value": 0.0006749490158150473,
+     "gradient": [
+      -0.0022159242059690038,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.019943317853721033,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -1.0,
+      0.5
+     ],
+     "value": 0.04306469112078536,
+     "gradient": [
+      0.04632831047269138,
+      0.0681516017561812
+     ],
+     "gradient_conditioning": [
+      0.04632831047269138,
+      0.12948804333674427
+     ]
+    },
+    {
+     "args": [
+      1.0,
+      -0.5
+     ],
+     "value": -0.04306469112078536,
+     "gradient": [
+      0.04632831047269138,
+      0.0681516017561812
+     ],
+     "gradient_conditioning": [
+      0.04632831047269138,
+      0.12948804333674427
+     ]
+    },
+    {
+     "args": [
+      0.1,
+      1.0
+     ],
+     "value": 0.12420687168891725,
+     "gradient": [
+      -0.015809761467616548,
+      0.07878566247424464
+     ],
+     "gradient_conditioning": [
+      0.03135616737502169,
+      0.08114923234847198
+     ]
+    },
+    {
+     "args": [
+      20.0,
+      0.5
+     ],
+     "value": 1.3768120593031169e-89,
+     "gradient": [
+      -2.760474181079882e-88,
+      3.398518534847325e-110
+     ],
+     "gradient_conditioning": [
+      1.1041896724319527e-85,
+      2.0404705283223342e-107
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 9.638080629034676e-16
+  },
+  "mean": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 0.8125,
+     "gradient": [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 100000001.0,
+     "gradient": [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.3333333333333333
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 0.19999999999999998,
+     "gradient": [
+      0.5,
+      0.5
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "variance": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 4.807291666666667,
+     "gradient": [
+      0.4583333333333333,
+      -1.875,
+      1.625,
+      -0.20833333333333334
+     ],
+     "gradient_conditioning": [
+      1.7083333333333333,
+      1.875,
+      2.2916666666666665,
+      1.375
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      -1.0,
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      133333334.33333333,
+      133333334.66666667,
+      133333335.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 0.49999999999999994,
+     "gradient": [
+      -1.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      1.0,
+      1.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.1102230246251568e-16
+  },
+  "sd": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 2.1925536861538117,
+     "gradient": [
+      0.10452043574297692,
+      -0.4275836007667238,
+      0.3705724539978273,
+      -0.047509288974080424
+     ],
+     "gradient_conditioning": [
+      0.39761620310615,
+      0.22269142775456288,
+      0.33403714163184434,
+      0.30208289830019847
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      -0.5,
+      0.0,
+      0.5
+     ],
+     "gradient_conditioning": [
+      33333333.666666668,
+      66666667.333333336,
+      33333333.666666668
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 0.7071067811865475,
+     "gradient": [
+      -0.7071067811865476,
+      0.7071067811865476
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 1.5700924586837752e-16
+  },
+  "prod": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": -4.875,
+     "gradient": [
+      -3.25,
+      2.4375,
+      -1.5,
+      -9.75
+     ],
+     "gradient_conditioning": [
+      9.75,
+      7.3125,
+      4.5,
+      29.25
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 1.0000000300000003e+24,
+     "gradient": [
+      1.0000000300000002e+16,
+      1.00000002e+16,
+      1.00000001e+16
+     ],
+     "gradient_conditioning": [
+      2.0000000600000004e+16,
+      2.00000004e+16,
+      2.00000002e+16
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": -0.21,
+     "gradient": [
+      0.7,
+      -0.3
+     ],
+     "gradient_conditioning": [
+      0.7,
+      0.3
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "norm1": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 7.25,
+     "gradient": [
+      1.0,
+      -1.0,
+      1.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 300000003.0,
+     "gradient": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 1.0,
+     "gradient": [
+      -1.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "norm2": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 4.130677910464576,
+     "gradient": [
+      0.36313651960128146,
+      -0.4841820261350419,
+      0.7867957924694432,
+      0.12104550653376048
+     ],
+     "gradient_conditioning": [
+      0.6305007702967305,
+      0.741348303752555,
+      0.5994634609290995,
+      0.23854389199693457
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 173205082.48893854,
+     "gradient": [
+      0.5773502634161232,
+      0.5773502691896257,
+      0.5773502749631284
+     ],
+     "gradient_conditioning": [
+      0.7698003589195009,
+      0.769800358919501,
+      0.7698003589195009
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 0.7615773105863908,
+     "gradient": [
+      -0.3939192985791677,
+      0.9191450300180579
+     ],
+     "gradient_conditioning": [
+      0.665587780357904,
+      0.28525190586767313
+     ]
+    },
+    {
+     "args": [
+      3e+200,
+      4e+200
+     ],
+     "value": 4.9999999999999995e+200,
+     "gradient": [
+      0.6,
+      0.8
+     ],
+     "gradient_conditioning": [
+      0.768,
+      0.576
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "dot_self": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 17.0625,
+     "gradient": [
+      3.0,
+      -4.0,
+      6.5,
+      1.0
+     ],
+     "gradient_conditioning": [
+      3.0,
+      4.0,
+      6.5,
+      1.0
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 3.0000000600000004e+16,
+     "gradient": [
+      200000000.0,
+      200000002.0,
+      200000004.0
+     ],
+     "gradient_conditioning": [
+      200000000.0,
+      200000002.0,
+      200000004.0
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 4.0,
+     "gradient": [
+      4.0
+     ],
+     "gradient_conditioning": [
+      4.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 0.58,
+     "gradient": [
+      -0.6,
+      1.4
+     ],
+     "gradient_conditioning": [
+      0.6,
+      1.4
+     ]
+    }
+   ]
+  },
+  "min": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": -2.0,
+     "gradient": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 100000000.0,
+     "gradient": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": -0.3,
+     "gradient": [
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "max": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.5,
+      -2.0,
+      3.25,
+      0.5
+     ],
+     "value": 3.25,
+     "gradient": [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      100000001.0,
+      100000002.0
+     ],
+     "value": 100000002.0,
+     "gradient": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "args": [
+      2.0
+     ],
+     "value": 2.0,
+     "gradient": [
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      -0.3,
+      0.7
+     ],
+     "value": 0.7,
+     "gradient": [
+      0.0,
+      1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "squared_distance": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      6.0,
+      8.0
+     ],
+     "value": 50.0,
+     "gradient": [
+      -6.0,
+      -8.0,
+      -10.0,
+      6.0,
+      8.0,
+      10.0
+     ],
+     "gradient_conditioning": [
+      10.0,
+      16.0,
+      22.0,
+      10.0,
+      16.0,
+      22.0
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      -100000000.0,
+      100000001.0,
+      -99999997.0
+     ],
+     "value": 10.0,
+     "gradient": [
+      -2.0,
+      -6.0,
+      2.0,
+      6.0
+     ],
+     "gradient_conditioning": [
+      400000002.0,
+      399999994.0,
+      400000002.0,
+      399999994.0
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      -0.25
+     ],
+     "value": 0.5625,
+     "gradient": [
+      1.5,
+      -1.5
+     ],
+     "gradient_conditioning": [
+      1.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  "distance": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      6.0,
+      8.0
+     ],
+     "value": 7.0710678118654755,
+     "gradient": [
+      -0.4242640687119285,
+      -0.565685424949238,
+      -0.7071067811865476,
+      0.4242640687119285,
+      0.565685424949238,
+      0.7071067811865476
+     ],
+     "gradient_conditioning": [
+      1.3180470401317246,
+      1.561291772859897,
+      1.442497833620557,
+      1.3180470401317246,
+      1.561291772859897,
+      1.442497833620557
+     ]
+    },
+    {
+     "args": [
+      100000000.0,
+      -100000000.0,
+      100000001.0,
+      -99999997.0
+     ],
+     "value": 3.1622776601683795,
+     "gradient": [
+      -0.31622776601683794,
+      -0.9486832980505138,
+      0.31622776601683794,
+      0.9486832980505138
+     ],
+     "gradient_conditioning": [
+      75894663.84404111,
+      25298221.281347036,
+      75894663.84404111,
+      25298221.281347036
+     ]
+    },
+    {
+     "args": [
+      0.5,
+      -0.25
+     ],
+     "value": 0.75,
+     "gradient": [
+      1.0,
+      -1.0
+     ],
+     "gradient_conditioning": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "scipy_max_relative_difference": 0.0
+  },
+  "log_softmax": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "value": -6.445635786666282,
+     "gradient": [
+      0.4598165609777172,
+      0.5316291736712141,
+      -0.9914457346489314
+     ],
+     "gradient_conditioning": [
+      1.8340033904387918,
+      5.28069686105727,
+      6.321510648769787
+     ]
+    },
+    {
+     "args": [
+      -1000.0,
+      -1001.0,
+      -999.5,
+      -1000.25
+     ],
+     "value": -14.837902010205156,
+     "gradient": [
+      -1.6347673660676172,
+      1.030723253754292,
+      -1.3439969997822316,
+      1.9480411120955567
+     ],
+     "gradient_conditioning": [
+      3880.953189131419,
+      1751.3685334710221,
+      4913.347425846955,
+      3261.9716530597066
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 0.0,
+     "gradient": [
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      30.0,
+      -30.0
+     ],
+     "value": -120.0,
+     "gradient": [
+      -2.0,
+      2.0
+     ],
+     "gradient_conditioning": [
+      1.5761719372853737e-24,
+      1.5761719372853737e-24
+     ]
+    }
+   ]
+  },
+  "softmax": {
+   "real": null,
+   "cases": [
+    {
+     "args": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "value": 2.5752103826044412,
+     "gradient": [
+      -0.14181709360981215,
+      -0.14077035746963013,
+      0.2825874510794423
+     ],
+     "gradient_conditioning": [
+      0.4177450641979029,
+      0.2645860109004425,
+      0.3980491763566179
+     ]
+    },
+    {
+     "args": [
+      -1000.0,
+      -1001.0,
+      -999.5,
+      -1000.25
+     ],
+     "value": 2.58131474095235,
+     "gradient": [
+      -0.416639647494292,
+      -0.05634548606549605,
+      0.18187675091560376,
+      0.29110838264418426
+     ],
+     "gradient_conditioning": [
+      394.17077016590395,
+      124.20057984853347,
+      327.59137211363947,
+      360.84237996690126
+     ]
+    },
+    {
+     "args": [
+      0.5
+     ],
+     "value": 1.0,
+     "gradient": [
+      0.0
+     ],
+     "gradient_conditioning": [
+      0.0
+     ]
+    },
+    {
+     "args": [
+      30.0,
+      -30.0
+     ],
+     "value": 1.0,
+     "gradient": [
+      -8.75651076269652e-27,
+      8.75651076269652e-27
+     ],
+     "gradient_conditioning": [
+      5.253906457617913e-25,
+      5.253906457617913e-25
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -3543,3 +3543,127 @@ be near, computed in the page.
 
 `sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test` and `docs/mdoc` pass, and so do the
 seven scripts; `check-rethinking-origin.py` still finds no R and none of the package's datasets.
+
+## Mirroring Stan, phase 0 — the hook, the notices, the accounting (D-179, D-180)
+
+The phase prepares the roadmap of D-179 and adds no function a model calls. What it adds is held as
+follows.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| the value of `sin` through `primitive1`, at 0.7, −2.3, 1e-300, 3e5, 0 and −0 | `math.sin` | the same bits, in `Double`, on the tape and in `Dual` |
+| the gradients of `sin`, `atan2` (through `primitive2`) and `a b² + exp(c)` (through `primitiveN`), alone and composed with each other and with the existing primitives | the dual-number oracle | 1e-12 relative |
+| the same gradients where the arguments are the inputs | each partial written out in the suite | exact: the reverse sweep makes `0.0 + 1.0 × partial` of it |
+| the same gradients | central differences at a step of 1e-6 | 1e-7: the truncation error is near 1e-13 and the rounding near 1e-10 on these functions, and a wiring mistake is of order one |
+| the tape's size | one node per call | exact |
+| `Double`'s hook when a partial is `NaN` | the result | the same bits |
+| an input times the cube root of a constant zero, whose partial is infinite | zero, the cube root of zero | exact, on the tape and in `Dual` |
+| `wantsPartials` | `false` for `Double`, `true` for the tape and `Dual` | exact |
+| the published jars | `LICENSE`, `NOTICE` and the three BSD-3 texts, listed in `checkNotices` independently of the mapping | present in the binary and sources jars of the 13 published modules; absent from the unpublished ones |
+| appendix A | the 584 names of the Functions Reference 2.40, from stan-dev/docs `b07b2a9` | every name in exactly one list: 93 here, 383 planned, 108 out of scope |
+
+The index the coverage is held to was compared with the alphabetical index rendered on Stan's site:
+the same names, once that page's operators and deprecated entries are set aside.
+
+### Mutations (6.6)
+
+| Component | Mutation | Test or check that failed |
+|---|---|---|
+| the tape's `primitive1` | the partial dropped | the oracle, the written-out partials, central differences |
+| the tape's `primitive2` | the two partials swapped | the oracle, the written-out partials, central differences |
+| the tape's `primitiveN` | the partials read one index off | the oracle, the written-out partials, central differences |
+| `Double`'s `primitive1` | the partial returned instead of the result | the bit-for-bit values, central differences, the `NaN` partial |
+| `Dual`'s hook | the guard for a zero derivative removed | the constant with an infinite partial |
+| the jar mappings | `NOTICE` left out | `checkNotices`: `bayes4s-plot_3-….jar lacks META-INF/NOTICE` |
+| appendix A | the `gamma_rng` row deleted | `check-stan-coverage.py`: `gamma_rng is in no list` |
+| appendix A | `identity_matrix` mapped to `Linalg.identity` | `check-stan-names.py`, which before this phase would have passed it |
+| appendix A | `normal_lpdf` mapped to `Cdf.normal`, an owner that does not exist | `check-stan-names.py` |
+| appendix A | `sum` listed out of scope as well as mapped | `check-stan-coverage.py`: listed in two lists |
+| appendix A | a planned row misspelling `hmm_hidden_state_prob` | `check-stan-coverage.py`: the name in no list, the row matching nothing |
+| appendix A | the phase-1 rows still planned after phase 1 (`--through-phase 1`) | `check-stan-coverage.py` |
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 659 tests, `sbt slow:test` with 37, and `docs/mdoc` and `doc` compile every example, the hook's
+included. The eight scripts pass; the register of local mutation still counts 31 sites, as the hook
+goes through the tape's existing builders. No existing primitive changed, so no existing value,
+gradient or draw can have moved; the uncommitted harness of D-174 was therefore not rerun for this
+phase, and neither were the benchmarks.
+
+## Mirroring Stan, phase 1 — the scalar functions, with their derivatives (D-181)
+
+Seventy-two names of Stan's go on the tape, and seven that existed off it move there.
+Every function is held to a reference that is not this library.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| every value of the 76 functions of `scalar_functions.json`, at 385 points chosen at the edges of each domain, in the tails and near branch points | mpmath at 50 digits, from each function's definition (`reference/build_scalar_function_fixtures.py`) | `C u (\|f\| + sum \|x_i df/dx_i\|)` plus eight subnormal spacings; `C` 16, 64 for a series, an iteration or a quadrature |
+| every partial derivative at those points | mpmath's `diff` of the same definition, a central difference of step 1e-30 (relative below 1), asserted in the generator to agree to 1e-24 with a step 1e4 times finer | `C_g u (\|g_i\| + scale/max(1, \|x_i\|))`, `C_g` 64 or 256; for `Phi_approx` alone, plus `C_g u sum_j \|x_j dg_i/dx_j\|` from mpmath's second derivatives (D-181) |
+| the tape's value | `Double`'s | the same bits, at every point |
+| the tape's gradient | the dual-number oracle | the value to the bit, partials to 1e-12 |
+| the tape's gradient | central differences of step 1e-6 | 1e-7, wherever the differences of steps `h` and `2h` agree to 1e-7; the thirteen points where they do not, each within a step of an edge, a jump or a branch point, are listed, and the list is asserted |
+| Stan's conventions at kinks, poles and edges of a domain, and on empty and mismatched vectors | Stan Math's `rev/fun` and `prim/fun` files; C's `round`; Owen's closed forms at `a = 0`, `h = 0`, `a = Inf`; exact binomial coefficients | exact, in `ScalarConventionsSuite` |
+| `Special`'s functions and `LogExp`'s | the `Double` interpreter of `Real` | the same bits |
+
+**How close.** In units of roundoff of each function's scale `|f| + sum |x_i df/dx_i|`, the worst
+value of every function is within 3.1 (`digamma` at 2.5), and the four Commons Numbers functions
+used — `Erf`, `Erfc`, `InverseErfc`, `Gamma` — within 1.3. In units of the partials' scale, every
+partial is within 5, except three: `Phi_approx` at -20, 74, for the reason D-181 gives; and
+`softmax` and `log_softmax` at `(-1000, -1001, -999.5, -1000.25)`, 33 and 23 of the 256 the bound
+allows. Those two are compositions through the tape's `logSumExp`, which forms its partials as
+`exp(x - v)` and so carries half an ulp of `v` into `exp`, as `logMix` did before this phase
+shifted it; `logSumExp` is an existing primitive, which this phase does not touch, so it is noted
+here and left for a phase that may move its bits.
+
+**SciPy**, compared at generation time and not trusted, differs from mpmath where it is wrong:
+`ndtr(-38)` is 0, where `Phi(-38)` is 2.9e-316; `ndtri_exp(-1e5)` is 5e-13 off; `lambertw` near
+the branch point is 1e-7 off on the lower branch and 2e-10 on the principal one; `beta(0.001, 1000)`
+is 7e-13 off, and the log binomial coefficient through `betaln` at `(1e5, 3)` 5e-13. At
+`lp = log(0.5)`, whose double lies 2.3e-17 above ln ½, the quantile is 2.9e-17: SciPy gives 0, and
+so does this library, within the bound — the quantile's relative condition number there is 6e16.
+
+### Mutations (6.6)
+
+Each was applied, both suites run, and the change reverted, by a script; every one was caught.
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| `cbrt` | its derivative divided by `2r²` instead of `3r²` | the partials against mpmath, at 27 |
+| `atan2` | its two partials swapped | the partials against mpmath |
+| `erfc` | its derivative's sign flipped | the partials against mpmath |
+| `invPhi` | its derivative divided by `p`, not `min(p, 1 - p)` | the partials against mpmath, at 0.9 |
+| `invErfc` | its derivative divided by `z`, not `min(z, 2 - z)` | the partials against mpmath, at 1.5 |
+| `stdNormalLogQf` | its derivative in the lower-tail form above the median | the partials against mpmath, at -1e-20, **narrowly**: 3.5e5 against a bound of 3.0e5 — the two forms are equal on paper, and the mutation costs accuracy only |
+| `lambertW0` | its derivative dividing by `1 + w` near the branch point | the partials against mpmath, 9e-11 off |
+| Lambert W | `e x + 1` without the low part of `e` | the derivative at the branch point, finite instead of infinite |
+| `lchoose` | its partial in `n` as a difference of two digammas | the partials against mpmath, at `(1e5, 3)` |
+| `beta` | by composition, `exp(lbeta(a, b))` | the partials against mpmath at `(0.001, 1000)`, **narrowly**: 5.9e-14 against 5.7e-14, the partials' scale there being twice the function's over `b`, not the partial's 1e-3 |
+| `logInvLogitDiff` | as Stan writes it | the values against mpmath, at `(30, -30)` |
+| `invSquare` | by composition, `1 / (a a)` | the partials against mpmath, at 1e100 |
+| `logMix` | its value by `log_sum_exp(log(theta) + lp1, log1m(theta) + lp2)` | the values against mpmath, at `(0.5, 0, -1e-10)` |
+| `logMix` of vectors | its weights as `exp(lambda - v)` | the partials against mpmath, at `(0.9, 0.1, -1e4, -10020)` |
+| `abs` | its argument passed at zero, derivative 1 | `ScalarConventionsSuite` |
+| `round` | halves toward zero | `ScalarConventionsSuite`, at 2.5 |
+| `fmin` | the first argument on a tie | `ScalarConventionsSuite` |
+| `Special.choose` | without its `Int` overflow check | `ScalarConventionsSuite`, at `(34, 17)` |
+| `owensT` | 16-point Gauss–Legendre instead of 32 | the values against mpmath, at `(20, 0.5)` |
+| `trigamma` | the reflection formula adding `psi'(1 - x)` | the values against mpmath, at -0.5 |
+| `norm2` | without scaling | the values against mpmath, at `(3e200, 4e200)` |
+| `max` | the last largest element | `ScalarConventionsSuite` |
+| the central-difference check | measuring nowhere | the assertion of the thirteen points it cannot measure |
+
+Three of the points that catch a mutation were added in this phase for the purpose, after the
+fault they catch was fixed: `log_mix` at `(0.5, 0, -1e-10)` and at `-1e4`, and the vector form at
+`-1e4`, where the old weights are up to 8000 units of roundoff off and the bound allows 768; at
+`-700` they were 140, inside it.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 695 tests, 36 of them new, `sbt slow:test` with 37, and `docs/mdoc` and `doc` compile every
+example, `Real`'s four included. The eight scripts pass; `check-stan-coverage.py --through-phase 1`
+finds no name still planned for phase 1, and the register of local mutation still counts 31 sites:
+the new functions mutate nothing. No existing primitive changed — every function enters as a new
+member, through the hook or as a composition — so no existing value, gradient or draw can have
+moved, and the harness of D-174 and the benchmarks were not rerun for this phase.

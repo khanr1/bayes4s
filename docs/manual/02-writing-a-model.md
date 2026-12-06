@@ -167,6 +167,42 @@ Which of the two to fit is a question about the sampler, not about the model, an
 that
 writing the second cost no new density and no new derivative.
 
+## The functions a density can call
+
+A density is arithmetic, and the arithmetic is Stan's: the scalar functions of the Stan Functions
+Reference are functions here too, under the same names in camel case — `logMix`, `phi`, `lchoose`,
+`lambertW0`, `mean`, `fmax` and some seventy more, listed in [appendix A](appendix-a-from-stan.md).
+Each reads whichever scalar the model is read with, so each brings its derivative along, and none
+asks for anything to be written by hand.
+
+Suppose a school's reported error could understate its noise: with probability 0.1, the estimate is
+three times as noisy as it says. That is a mixture of two Gaussian densities for each school, and
+`logMix` is the log of one:
+
+```scala mdoc:silent
+def contaminated[A: Real](p: Schools[A]): A =
+  Real[A].sum(Real[A].vectorOf(schools) { j =>
+    val reported = LogDensity.normal(y(j).lift[A], p.theta(j), sigma(j).lift[A])
+    val noisier = LogDensity.normal(y(j).lift[A], p.theta(j), (3.0 * sigma(j)).lift[A])
+    logMix(0.9.lift[A], reported, noisier)
+  })
+
+val robust: Model[Schools] = new Model[Schools]:
+  def params: ParamSpec[Schools] = parameters
+  def logPrior[A: Real](p: Schools[A]): A = centred.logPrior(p)
+  def logLikelihood[A: Real](p: Schools[A]): A = contaminated(p)
+```
+
+The gradient comes from the same text, as it did for the model above:
+
+```scala mdoc
+Reverse.valueAndGradient(Model.target(robust), at).gradient.toList.take(3)
+```
+
+Where a function is computed more carefully than its textbook formula — `logMix` far in a tail,
+`invCloglog` far to the left, `lchoose` for large counts — it is because the formula loses digits a
+sampler would then follow; `docs/design.md`, D-181, says where and by how much.
+
 ## The prior on its own
 
 ```scala mdoc

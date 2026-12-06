@@ -1,0 +1,65 @@
+bayes4s
+Copyright 2026 bayes4s contributors
+
+bayes4s is licensed under the Apache License, Version 2.0 (LICENSE). Parts of it follow the
+third-party work below, under that work's own licence, whose text is in LICENSES/. Every published
+jar carries this file and those texts under META-INF/.
+
+------------------------------------------------------------------------------------------------
+Stan and Stan Math
+Copyright (c) 2011-2020, Stan Developers and their Assignees
+BSD 3-Clause License: LICENSES/stan-LICENSE.md, LICENSES/stan-math-LICENSE.md
+------------------------------------------------------------------------------------------------
+
+These files are written to follow Stan's own code, and each names what it follows:
+
+  modules/inference/src/main/scala/bayes4s/Hamiltonian.scala
+    the leapfrog integrator, as Stan's expl_leapfrog breaks it up
+  modules/inference/src/main/scala/bayes4s/Nuts.scala
+    build_tree and the transition of base_nuts.hpp
+  modules/inference/src/main/scala/bayes4s/Adaptation.scala
+    the dual averaging of stepsize_adaptation.hpp, the windows of windowed_adaptation.hpp and the
+    regulariser of Stan's metric adaptation
+  modules/diagnostics/src/main/scala/bayes4s/Convergence.scala
+    the effective sample size of ess.hpp, and the rank-normalised split R-hat and Monte Carlo
+    standard errors of Stan's analysis code
+  modules/transforms/src/main/scala/bayes4s/Transform.scala
+    the constraining transforms of Stan Math and their log Jacobians
+  modules/core/src/main/scala/bayes4s/Quantile.scala
+    the type-7 empirical quantile, which stan::math::quantile computes
+  modules/core/src/main/scala/bayes4s/Special.scala
+    lchoose, which follows the branches and the domain of binomial_coefficient_log.hpp, and choose,
+    which is 0 where k > n as choose.hpp has it
+  modules/ad/src/main/scala/bayes4s/Real.scala
+    the derivatives Stan Math gives its scalar functions at a kink or an edge of their domain
+    (fabs.hpp, fdim.hpp, fmod.hpp, hypot.hpp, lmultiply.hpp, log_diff_exp.hpp), Phi_approx as
+    Phi_approx.hpp writes it, and log_inv_logit_diff's value at +Inf (log_inv_logit_diff.hpp)
+
+In the repository and not in the jars:
+
+  reference/stan_analyze_reference.py
+    a line-by-line port of Stan's convergence diagnostics, used to generate reference values
+  modules/testkit/src/main/resources/reference/
+    test values copied from Stan's and Stan Math's tests, and reference posteriors from
+    posteriordb (Copyright (c) 2011-2024, Stan Developers and their Assignees, BSD 3-Clause
+    License: LICENSES/posteriordb-LICENCE.md)
+
+"Stan" is a registered trademark of NumFOCUS. bayes4s uses the name only to say what it follows;
+it is not affiliated with the Stan project and is not endorsed by it.
+
+------------------------------------------------------------------------------------------------
+ArviZ
+Copyright the ArviZ developers
+Apache License, Version 2.0 (the same licence as bayes4s: LICENSE)
+------------------------------------------------------------------------------------------------
+
+These files follow ArviZ's arithmetic, read as their specification:
+
+  modules/diagnostics/src/main/scala/bayes4s/Pareto.scala
+    Pareto-smoothed importance sampling
+  modules/diagnostics/src/main/scala/bayes4s/Loo.scala
+    leave-one-out cross-validation
+  modules/diagnostics/src/main/scala/bayes4s/PowerScaling.scala
+    power-scaling sensitivity (psense)
+  modules/diagnostics/src/main/scala/bayes4s/Graphics.scala
+    the kernel density bandwidth, the cosine transform and the ECDF conventions

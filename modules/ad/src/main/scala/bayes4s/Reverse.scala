@@ -334,6 +334,17 @@ object Rev:
         Special.digamma(vb) - shared
       )
 
+    def primitive1(a: Rev, result: Double, partial: Double): Rev = tape.unary(a, result, partial)
+    def primitive2(a: Rev, b: Rev, result: Double, pa: Double, pb: Double): Rev =
+      tape.binary(a, b, result, pa, pb)
+    def primitiveN(
+        count: Int,
+        parentAt: Int => Rev,
+        result: Double,
+        partialAt: Int => Double
+    ): Rev =
+      tape.nary(result, count, parentAt, partialAt)
+
     // --- one node per vectorised primitive --------------------------------------------------
     //
     // Each sum below runs left to right from its first term, exactly as the fold it replaced, and

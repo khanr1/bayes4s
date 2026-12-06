@@ -1,0 +1,506 @@
+"""References for the scalar functions of docs/design.md, D-181: values and partial derivatives.
+
+Usage: python -I reference/build_scalar_function_fixtures.py <out dir>
+
+Writes `scalar_functions.json`. Every value is computed by mpmath at 50 significant digits from
+the function's mathematical definition, and every partial derivative by mpmath's `diff`, which
+differentiates that definition numerically at the same precision. So no derivative here is typed
+twice: the library's derivatives are written by hand, these are not (D-180 says why that matters).
+The arguments are doubles, and each is converted to mpmath exactly.
+
+Next to each gradient, `gradient_conditioning` holds, for each partial `g_i`, the sum
+`sum_j |x_j dg_i/dx_j|` from mpmath's second derivatives: what one rounding of each argument does
+to that partial. It scales the tolerance on a partial as the gradient scales the one on a value.
+
+SciPy is the second check. Where it has the function, its value at every point is compared with
+mpmath's and the largest relative difference is written next to the cases; the suites hold the
+library to mpmath only (CLAUDE.md: mpmath wins over SciPy).
+
+Three functions are not written from a closed form, because mpmath has none:
+
+- Owen's T is its defining integral, by mpmath's quadrature, split where the integrand bends;
+- the log-scale normal quantile solves log Phi(x) = lp by root finding on mpmath's own Phi;
+- the inverse of erfc solves erfc(w) = z the same way: erfinv(1 - z) would lose z below 1e-50,
+  even at 50 digits.
+
+The functions on vectors are written as scalars a suite can differentiate: `log_softmax` and
+`softmax` as the weighted sum of their components with the weights 1, 2, 3, ... ; `distance` and
+`squared_distance` take their two vectors one after the other.
+"""
+
+import json
+import math
+import pathlib
+import sys
+
+import mpmath as mp
+import numpy as np
+import scipy
+from scipy import special as sp
+
+mp.mp.dps = 50
+OUT = pathlib.Path(sys.argv[1])
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def f(x):
+    """An mpmath number as the double nearest to it, the infinities included."""
+    if mp.isnan(x):
+        return math.nan
+    if mp.isinf(x):
+        return math.inf if x > 0 else -math.inf
+    return float(x)
+
+
+def M(x):
+    return mp.mpf(x)
+
+
+STEP = mp.mpf("1e-30")
+
+
+def step(x, size=STEP):
+    """The step of a central difference at `x`: `size` times it below 1, `size` above.
+
+    mpmath's default step is absolute, and at 1e-300 it would step across zero; a step relative to
+    a large argument would be wider than the period of sin at 1e22. mpmath's `diff` evaluates at
+    twice the working precision plus 20 bits, which resolves `x + h` once the working precision
+    holds the digits of `x` above 1 (`digits`).
+
+    A central difference is off by h² times the third derivative over 6, so near a singularity the
+    step must be small against the distance to it. Lambert W at -0.36787944117144 is 2.3e-15 from
+    its branch point, and a step of 1e-20 left an error of 1e-13 there; 1e-30 leaves 1e-31.
+    `checked_partial` holds the step to one ten thousand times smaller.
+    """
+    x = M(x)
+    return abs(x) * size if 0 < abs(x) < 1 else size
+
+
+def digits(args, base):
+    """`base` significant digits, plus as many as the largest finite argument has above 1."""
+    finite = [abs(M(a)) for a in args if mp.isfinite(M(a))]
+    return base + max(0, int(mp.ceil(mp.log10(max(finite + [mp.mpf(1)])))))
+
+
+def partial(fn, args, i, size=STEP):
+    """The partial derivative in argument `i`, at mpmath's working precision, unrounded."""
+    def along(t):
+        moved = [M(a) for a in args]
+        moved[i] = t
+        return fn(*moved)
+    return mp.diff(along, M(args[i]), h=step(args[i], size))
+
+
+def checked_partial(fn, args, i):
+    """`partial`, asserted to agree to 1e-24 with the same difference at a step 1e4 times smaller:
+    the truncation error falls by 1e8 between the two, so their agreement bounds it."""
+    g = partial(fn, args, i)
+    finer = partial(fn, args, i, STEP * mp.mpf("1e-4"))
+    if mp.isfinite(g) and mp.isfinite(finer):
+        assert abs(g - finer) <= mp.mpf("1e-24") * abs(g), (args, i, g, finer)
+    return g
+
+
+def partials(fn, args, real):
+    """The partial derivative in each real argument, by mpmath's numerical differentiation: a
+    central difference of step 1e-30 (relative below 1), evaluated by mpmath at more than 100
+    digits, is good to more than 24 digits, far beyond the double it is rounded to."""
+    with mp.workdps(digits(args, 50)):
+        return [f(checked_partial(fn, args, i)) for i in real]
+
+
+def partial_conditioning(fn, args, real):
+    """For each partial derivative `g_i`, `sum_j |x_j dg_i/dx_j|`: what one rounding of each
+    argument does to it, as `sum_j |x_j df/dx_j|` is for the value.
+
+    It is the scale of the tolerance on a partial derivative, as the gradient is of the tolerance
+    on a value, so two or three digits of it are plenty; the second derivatives are differences of
+    the first, nested, and symmetric, so each pair is formed once.
+    """
+    with mp.workdps(digits(args, 30)):
+        second = {}
+        for a, i in enumerate(real):
+            for j in real[a:]:
+                if M(args[j]) == 0 and M(args[i]) == 0:
+                    second[(i, j)] = mp.mpf(0)
+                    continue
+                def first_along(t, i=i, j=j):
+                    moved = [M(x) for x in args]
+                    moved[j] = t
+                    return partial(fn, moved, i)
+                second[(i, j)] = mp.diff(first_along, M(args[j]), h=step(args[j]))
+        def h(i, j):
+            return second[(i, j)] if (i, j) in second else second[(j, i)]
+        return [f(mp.fsum(abs(M(args[j]) * h(i, j)) for j in real)) for i in real]
+
+
+FUNCTIONS = {}
+
+
+def entry(name, fn, points, real=None, scipy_fn=None, gradient=True):
+    """One function: its cases, and SciPy's largest relative difference from them."""
+    cases = []
+    differences = []
+    for args in points:
+        args = list(args)
+        positions = list(range(len(args))) if real is None else real
+        value = fn(*[M(a) for a in args])
+        case = {"args": args, "value": f(value)}
+        if gradient:
+            case["gradient"] = partials(fn, args, positions)
+            case["gradient_conditioning"] = partial_conditioning(fn, args, positions)
+        cases.append(case)
+        if scipy_fn is not None:
+            theirs = float(scipy_fn(*args))
+            ours = f(value)
+            if ours != 0.0 and math.isfinite(ours) and math.isfinite(theirs):
+                differences.append(abs(theirs - ours) / abs(ours))
+    # `real` lists the positions of the real arguments; null when every argument is real, which a
+    # function of a vector needs, its cases having different lengths.
+    record = {"real": real, "cases": cases}
+    if scipy_fn is not None:
+        record["scipy_max_relative_difference"] = max(differences) if differences else None
+    FUNCTIONS[name] = record
+
+
+def ncdf(x):
+    return mp.ncdf(x)
+
+
+# ---- branching on the value: the derivative is 0 or 1 away from the kinks ------------------------
+entry("abs", lambda x: abs(x), [(0.5,), (-3.0,), (1e-300,), (-1e300,)])
+entry("fmin", lambda a, b: mp.mpf(min(a, b)), [(1.0, 2.0), (2.0, 1.0), (-3.0, 5.0), (5.0, -3.0)])
+entry("fmax", lambda a, b: mp.mpf(max(a, b)), [(1.0, 2.0), (2.0, 1.0), (-3.0, 5.0), (5.0, -3.0)])
+entry("fdim", lambda a, b: mp.mpf(max(a - b, 0)), [(3.0, 1.0), (1.0, 3.0), (-2.5, -7.0)])
+
+
+def fmod(a, b):
+    q = a / b
+    return a - (mp.floor(q) if q >= 0 else mp.ceil(q)) * b
+
+
+entry("fmod", fmod, [(7.5, 2.0), (-7.5, 2.0), (7.5, -2.0), (1e10 + 0.5, 3.0), (0.3, 0.1)],
+      scipy_fn=math.fmod)
+
+
+def half_away(x):
+    return mp.sign(x) * mp.floor(abs(x) + mp.mpf(1) / 2)
+
+
+rounding = [(2.5,), (-2.5,), (0.5,), (-0.5,), (0.49999999999999994,), (1.7,), (-1.7,), (1e300,)]
+# No derivative: the functions are constant between jumps, Stan gives them the derivative 0 (which
+# ScalarConventionsSuite checks), and mpmath's differentiation would measure a jump at a half
+# integer, or at 1e300, where every double is an integer, the identity.
+entry("floor", mp.floor, rounding, scipy_fn=np.floor, gradient=False)
+entry("ceil", mp.ceil, rounding, scipy_fn=np.ceil, gradient=False)
+entry("round", half_away, rounding, gradient=False)
+entry("trunc", lambda x: mp.floor(x) if x >= 0 else mp.ceil(x), rounding, scipy_fn=np.trunc,
+      gradient=False)
+
+# ---- powers, logarithms and the rest of the elementary functions ---------------------------------
+entry("square", lambda x: x * x, [(1.5,), (-3e100,), (1e-160,)])
+entry("inv", lambda x: 1 / x, [(4.0,), (-0.125,), (1e-300,)])
+entry("inv_sqrt", lambda x: 1 / mp.sqrt(x), [(4.0,), (1e-300,), (7.3e10,)])
+entry("inv_square", lambda x: 1 / (x * x), [(4.0,), (-0.3,), (1e100,)])
+# The real cube root: mpmath's cbrt is the principal complex root, not the real one, below zero.
+entry("cbrt", lambda x: mp.sign(x) * mp.cbrt(abs(x)), [(27.0,), (-8.0,), (1e-300,), (2.0,), (-5e200,)], scipy_fn=np.cbrt)
+entry("hypot", lambda x, y: mp.sqrt(x * x + y * y),
+      [(3.0, 4.0), (1e-300, 1e-300), (1e300, 1e300), (-2.0, 0.5)], scipy_fn=np.hypot)
+entry("exp2", lambda x: mp.mpf(2) ** x, [(10.0,), (-0.5,), (1000.5,), (-1070.0,), (0.1,)],
+      scipy_fn=np.exp2)
+entry("log2", lambda x: mp.log(x, 2), [(8.0,), (0.1,), (1e-300,), (3.0,)], scipy_fn=np.log2)
+entry("log10", mp.log10, [(1000.0,), (0.2,), (1e-300,), (7.0,)], scipy_fn=np.log10)
+entry("log1m", lambda x: mp.log(1 - x), [(0.5,), (1e-20,), (-3.0,), (0.999999,)],
+      scipy_fn=lambda x: np.log1p(-x))
+entry("lmultiply", lambda a, b: a * mp.log(b), [(2.0, 3.0), (-1.5, 0.25), (1e-3, 1e10)])
+entry("fma", lambda a, b, c: a * b + c,
+      [(2.0, 3.0, 4.0), (0.1, 10.0, -1.0), (1e16, 1.0000000000000002, -1e16)])
+entry("ldexp", lambda x, n: x * mp.mpf(2) ** n,
+      [(1.5, 10), (3.0, -1074), (1.0, 1023), (0.75, -3)], real=[0], scipy_fn=np.ldexp)
+
+# ---- trigonometric and hyperbolic ------------------------------------------------------------------
+angles = [(0.5,), (-1.2,), (1e-8,), (3.0,), (100.0,), (1e5,), (1e22,)]
+entry("sin", mp.sin, angles, scipy_fn=np.sin)
+entry("cos", mp.cos, angles, scipy_fn=np.cos)
+entry("tan", mp.tan, angles, scipy_fn=np.tan)
+entry("asin", mp.asin, [(0.5,), (-0.9,), (1e-10,), (0.999999,)], scipy_fn=np.arcsin)
+entry("acos", mp.acos, [(0.5,), (-0.9,), (1e-10,), (0.999999,)], scipy_fn=np.arccos)
+entry("atan", mp.atan, [(0.5,), (-3.0,), (1e-10,), (1e10,)], scipy_fn=np.arctan)
+entry("atan2", mp.atan2, [(1.0, 1.0), (-1.0, -1.0), (1e-300, 1.0), (3.0, -4.0), (0.5, 1e10)],
+      scipy_fn=np.arctan2)
+entry("sinh", mp.sinh, [(0.5,), (-2.0,), (1e-10,), (20.0,), (700.0,)], scipy_fn=np.sinh)
+entry("cosh", mp.cosh, [(0.5,), (-2.0,), (1e-10,), (20.0,), (700.0,)], scipy_fn=np.cosh)
+entry("tanh", mp.tanh, [(0.5,), (-2.0,), (1e-10,), (20.0,), (-15.0,)], scipy_fn=np.tanh)
+entry("asinh", mp.asinh, [(1e-10,), (0.5,), (-3.0,), (1e10,), (1e300,), (-1e-300,)],
+      scipy_fn=np.arcsinh)
+entry("acosh", mp.acosh, [(1.0000000001,), (1.5,), (10.0,), (1e300,)], scipy_fn=np.arccosh)
+entry("atanh", mp.atanh, [(1e-10,), (0.5,), (-0.99,), (0.999999999,)], scipy_fn=np.arctanh)
+
+# ---- the normal distribution, erf and its relatives -----------------------------------------------
+entry("erf", mp.erf, [(-6.0,), (-2.0,), (-0.5,), (1e-10,), (0.3,), (1.0,), (3.0,)], scipy_fn=sp.erf)
+entry("erfc", mp.erfc, [(-3.0,), (-0.5,), (1e-10,), (0.3,), (1.0,), (6.0,), (26.0,)],
+      scipy_fn=sp.erfc)
+
+
+def inv_erfc(z):
+    z = M(z)
+    if z == 1:
+        return mp.mpf(0)
+    lower = z < 1
+    t = z if lower else 2 - z
+    guess = mp.sqrt(-mp.log(t)) if t < mp.mpf("0.1") else mp.mpf("0.5")
+    w = mp.findroot(lambda u: mp.log(mp.erfc(u)) - mp.log(t), guess)
+    return w if lower else -w
+
+
+entry("inv_erfc", inv_erfc,
+      [(1e-300,), (1e-20,), (1e-5,), (0.3,), (1.0,), (1.5,), (1.999,), (1.9999999999,)],
+      scipy_fn=sp.erfcinv)
+entry("Phi", ncdf, [(-38.0,), (-20.0,), (-5.0,), (-1.0,), (0.0,), (0.5,), (3.0,), (8.5,)],
+      scipy_fn=sp.ndtr)
+entry("Phi_approx", lambda x: 1 / (1 + mp.exp(-(mp.mpf("0.07056") * x ** 3 + mp.mpf("1.5976") * x))),
+      [(-20.0,), (-3.0,), (0.0,), (1.0,), (5.0,)])
+
+
+def inv_phi(p):
+    p = M(p)
+    if p == mp.mpf(1) / 2:
+        return mp.mpf(0)  # exactly; root finding would stop at a residual of 1e-58
+    lower = p < mp.mpf(1) / 2
+    q = p if lower else 1 - p
+    guess = -mp.sqrt(-2 * mp.log(q)) if q < mp.mpf("0.1") else mp.mpf("-0.5")
+    x = mp.findroot(lambda t: mp.log(ncdf(t)) - mp.log(q), guess)
+    return x if lower else -x
+
+
+entry("inv_Phi", inv_phi, [(1e-300,), (1e-10,), (0.025,), (0.5,), (0.9,), (1 - 1e-10,)],
+      scipy_fn=sp.ndtri)
+
+
+def log_qf(lp):
+    lp = M(lp)
+    if lp > mp.log(mp.mpf(1) / 2):
+        return -inv_phi(-mp.expm1(lp))
+    guess = -mp.sqrt(-2 * lp) if lp < -3 else mp.mpf("-0.5")
+    return mp.findroot(lambda t: mp.log(ncdf(t)) - lp, guess)
+
+
+entry("std_normal_log_qf", log_qf,
+      [(-1e5,), (-800.0,), (-50.0,), (-10.0,), (math.log(0.025),), (math.log(0.5),), (-1e-5,),
+       (-1e-20,)],
+      scipy_fn=lambda lp: sp.ndtri_exp(lp))
+entry("inv_cloglog", lambda x: 1 - mp.exp(-mp.exp(x)), [(-40.0,), (-5.0,), (0.0,), (1.0,), (3.0,)])
+
+
+def sigmoid(x):
+    return 1 / (1 + mp.exp(-x))
+
+
+entry("log_inv_logit_diff", lambda x, y: mp.log(sigmoid(x) - sigmoid(y)),
+      [(2.0, 1.0), (0.5, -0.5), (30.0, -30.0), (-20.0, -25.0)])
+entry("log_mix", lambda t, a, b: mp.log(t * mp.exp(a) + (1 - t) * mp.exp(b)),
+      [(0.3, -1.0, -2.0), (0.999, -1000.0, -1.0), (1e-10, 5.0, -5.0), (0.5, 0.0, -1e-10),
+       (0.5, -700.0, -700.5), (0.5, -10000.0, -10000.5)])
+
+
+def log_mix_vector(*args):
+    k = len(args) // 2
+    return mp.log(mp.fsum(args[i] * mp.exp(args[k + i]) for i in range(k)))
+
+
+entry("log_mix_vector", log_mix_vector,
+      [(0.2, 0.3, 0.5, -1.0, -2.0, -0.5), (0.9, 0.1, -700.0, -720.0),
+       (1e-10, 0.9999999999, 5.0, -5.0), (0.9, 0.1, -10000.0, -10020.0)])
+entry("binary_log_loss", lambda y, p: -mp.log(p) if y else -mp.log(1 - p),
+      [(1, 0.3), (0, 0.3), (1, 1e-10), (0, 1 - 1e-10)], real=[1])
+entry("logit", lambda p: mp.log(p / (1 - p)), [(1e-300,), (0.25,), (0.5,), (0.999,)],
+      scipy_fn=sp.logit)
+entry("log1m_exp", lambda x: mp.log(-mp.expm1(x)),
+      [(-800.0,), (-1.0,), (-0.6931471805599453,), (-1e-10,)])
+entry("log_diff_exp", lambda a, b: mp.log(mp.exp(a) - mp.exp(b)),
+      [(1.0, 0.0), (0.0, -1e-10), (1000.0, 999.0), (-1.0, -700.0)])
+
+# ---- gamma and its relatives ---------------------------------------------------------------------
+entry("tgamma", mp.gamma,
+      [(0.001,), (0.5,), (1.0,), (1.5,), (5.0,), (10.5,), (170.5,), (-0.5,), (-1.5,), (-10.3,)],
+      scipy_fn=sp.gamma)
+entry("digamma", mp.digamma, [(1e-3,), (0.5,), (1.0,), (2.5,), (10.0,), (1e5,), (-0.5,), (-2.3,)],
+      scipy_fn=sp.digamma)
+entry("trigamma", lambda x: mp.psi(1, x),
+      [(1e-3,), (0.5,), (1.0,), (2.5,), (10.0,), (100.0,), (1e5,), (-0.5,), (-1.5,), (-2.3,)],
+      scipy_fn=lambda x: sp.polygamma(1, x))
+
+
+def lmgamma(k, x):
+    k = int(k)
+    return k * (k - 1) * mp.log(mp.pi) / 4 + mp.fsum(mp.loggamma(x + mp.mpf(1 - j) / 2)
+                                                    for j in range(1, k + 1))
+
+
+entry("lmgamma", lmgamma, [(1, 2.5), (3, 4.2), (5, 10.0), (10, 100.0)], real=[1],
+      scipy_fn=lambda k, x: sp.multigammaln(x, int(k)))
+entry("beta", mp.beta, [(0.5, 0.5), (2.0, 3.0), (1e-3, 1e3), (50.0, 60.0)], scipy_fn=sp.beta)
+
+
+def lchoose(n, k):
+    return mp.loggamma(n + 1) - mp.loggamma(k + 1) - mp.loggamma(n - k + 1)
+
+
+entry("lchoose", lchoose,
+      [(10.0, 3.0), (10.0, 7.0), (50.5, 20.25), (1e5, 3.0), (1000.0, 999.5), (5.0, 0.0),
+       (0.5, 0.25)],
+      scipy_fn=lambda n, k: -math.log(n + 1) - sp.betaln(n - k + 1, k + 1))
+
+
+def falling(x, n):
+    return mp.fprod(x - i for i in range(int(n))) if int(n) > 0 else mp.mpf(1)
+
+
+def rising(x, n):
+    return mp.fprod(x + i for i in range(int(n))) if int(n) > 0 else mp.mpf(1)
+
+
+entry("falling_factorial", falling, [(5.0, 2), (5.5, 3), (2.5, 4), (10.0, 0), (-2.5, 3)], real=[0],
+      scipy_fn=lambda x, n: sp.poch(x - n + 1, n))
+entry("rising_factorial", rising, [(5.0, 2), (0.5, 4), (-2.5, 3), (3.7, 0)], real=[0],
+      scipy_fn=lambda x, n: sp.poch(x, n))
+entry("log_falling_factorial", lambda x, n: mp.loggamma(x + 1) - mp.loggamma(x - n + 1),
+      [(5.0, 2.0), (5.5, 3.5), (100.0, 50.5)])
+entry("log_rising_factorial", lambda x, n: mp.loggamma(x + n) - mp.loggamma(x),
+      [(5.0, 2.0), (0.5, 4.5), (100.0, 0.25)])
+
+# ---- Lambert W and Owen's T ------------------------------------------------------------------------
+entry("lambert_w0", lambda x: mp.lambertw(x, 0).real,
+      [(-0.36787944117144,), (-0.3,), (-1e-10,), (0.0,), (0.5,), (1.0,), (10.0,), (1e10,), (1e300,)],
+      scipy_fn=lambda x: sp.lambertw(x, 0).real)
+entry("lambert_wm1", lambda x: mp.lambertw(x, -1).real,
+      [(-0.36787944117144,), (-0.3,), (-0.1,), (-1e-10,), (-1e-300,)],
+      scipy_fn=lambda x: sp.lambertw(x, -1).real)
+
+
+def owens_t(h, a):
+    """T(h, a) = exp(-h²/2) / (2 pi) * integral over [0, a] of exp(-h² x² / 2) / (1 + x²).
+
+    The factor exp(-h²/2) is taken out of the integral: left in, at h = 20, it fooled the
+    quadrature's error estimate by 5e-10 relative, which `series` below caught.
+    """
+    h, a = M(h), M(a)
+    if a == 0:
+        return mp.mpf(0)
+    sign = 1 if a > 0 else -1
+    a = abs(a)
+    integrand = lambda x: mp.exp(-h * h * x * x / 2) / (1 + x * x)
+    knots = [mp.mpf(0)]
+    if h != 0:
+        knots += [k / abs(h) for k in (mp.mpf("0.5"), 1, 2, 4, 8, 16) if k / abs(h) < a]
+    decade = mp.mpf(1)
+    while decade < a:
+        if decade > knots[-1]:
+            knots.append(decade)
+        decade *= 10
+    knots.append(a)
+    return sign * mp.exp(-h * h / 2) * mp.quad(integrand, knots, maxdegree=10) / (2 * mp.pi)
+
+
+def owens_t_series(h, a):
+    """Owen (1956), a second method: for |a| <= 1, the alternating series
+    T(h, a) = 1/(2 pi) sum_j (-1)^j a^(2j+1)/(2j+1) Q(j+1, h²/2), Q the regularised upper
+    incomplete gamma, summed at 150 digits so that its cancellation costs nothing; at a = 1,
+    Phi(h) (1 - Phi(h)) / 2; for |a| > 1,
+    Owen's reduction T(h, a) = Phi(h)/2 + Phi(ah)/2 - Phi(h) Phi(ah) - T(ah, 1/a) - [h < 0]/2.
+    """
+    with mp.workdps(150):
+        h, a = M(h), M(a)
+        if a < 0:
+            return -owens_t_series(h, -a)
+        if a == 1:
+            return ncdf(h) * (1 - ncdf(h)) / 2  # exactly; the series barely converges at a = 1
+        if a > 1:
+            reduced = (ncdf(h) + ncdf(a * h)) / 2 - ncdf(h) * ncdf(a * h) - owens_t_series(a * h, 1 / a)
+            return reduced - (mp.mpf(1) / 2 if h < 0 else 0)
+        q = h * h / 2
+        total, partial, term = mp.mpf(0), mp.mpf(0), mp.exp(-q)
+        for j in range(6000):
+            partial += term
+            step = (-1) ** j * a ** (2 * j + 1) / (2 * j + 1) * partial
+            total += step
+            term *= q / (j + 1)
+            if j > q and abs(step) < mp.mpf(10) ** -140 * abs(total):
+                break
+        return total / (2 * mp.pi)
+
+
+OWENS_POINTS = [(0.0, 0.5), (0.5, 0.5), (1.0, 0.2), (2.0, 0.9), (5.0, 0.99), (10.0, 0.5),
+                (0.3, 2.0), (1.0, 10.0), (3.0, 1e6), (-1.0, 0.5), (1.0, -0.5), (0.1, 1.0),
+                (20.0, 0.5)]
+for h, a in OWENS_POINTS:
+    one, other = owens_t(h, a), owens_t_series(h, a)
+    assert abs(one - other) <= mp.mpf(10) ** -30 * abs(other), (h, a, one, other)
+
+entry("owens_t", owens_t, OWENS_POINTS, scipy_fn=sp.owens_t)
+
+# ---- functions of a vector, as scalars ----------------------------------------------------------
+vectors = [(1.5, -2.0, 3.25, 0.5), (1e8, 1e8 + 1, 1e8 + 2), (2.0,), (-0.3, 0.7)]
+entry("mean", lambda *x: mp.fsum(x) / len(x), vectors, scipy_fn=lambda *x: np.mean(x))
+
+
+def variance(*x):
+    if len(x) == 1:
+        return mp.mpf(0)
+    m = mp.fsum(x) / len(x)
+    return mp.fsum((t - m) ** 2 for t in x) / (len(x) - 1)
+
+
+entry("variance", variance, [v for v in vectors if len(v) > 1],
+      scipy_fn=lambda *x: np.var(x, ddof=1))
+entry("sd", lambda *x: mp.sqrt(variance(*x)), [v for v in vectors if len(v) > 1],
+      scipy_fn=lambda *x: np.std(x, ddof=1))
+entry("prod", lambda *x: mp.fprod(x), vectors, scipy_fn=lambda *x: np.prod(x))
+entry("norm1", lambda *x: mp.fsum(abs(t) for t in x), vectors)
+entry("norm2", lambda *x: mp.sqrt(mp.fsum(t * t for t in x)), vectors + [(3e200, 4e200)],
+      scipy_fn=lambda *x: np.linalg.norm(x))
+entry("dot_self", lambda *x: mp.fsum(t * t for t in x), vectors)
+entry("min", lambda *x: mp.mpf(min(x)), vectors, scipy_fn=lambda *x: np.min(x))
+entry("max", lambda *x: mp.mpf(max(x)), vectors, scipy_fn=lambda *x: np.max(x))
+
+
+def halves(fn):
+    def apply(*x):
+        k = len(x) // 2
+        return fn(x[:k], x[k:])
+    return apply
+
+
+pairs = [(1.0, 2.0, 3.0, 4.0, 6.0, 8.0), (1e8, -1e8, 1e8 + 1, -1e8 + 3), (0.5, -0.25)]
+entry("squared_distance", halves(lambda x, y: mp.fsum((a - b) ** 2 for a, b in zip(x, y))), pairs)
+entry("distance", halves(lambda x, y: mp.sqrt(mp.fsum((a - b) ** 2 for a, b in zip(x, y)))), pairs,
+      scipy_fn=halves(lambda x, y: float(np.linalg.norm(np.subtract(x, y)))))
+
+
+def weighted(component):
+    def apply(*x):
+        return mp.fsum((i + 1) * component(x, i) for i in range(len(x)))
+    return apply
+
+
+def lse(x):
+    """log sum exp, shifted by the first element: the same function, and for one element exactly
+    that element, so that the derivative of a constant is exactly 0 rather than mpmath's noise."""
+    return x[0] + mp.log(mp.fsum(mp.exp(t - x[0]) for t in x))
+
+
+soft = [(1.0, 2.0, 3.0), (-1000.0, -1001.0, -999.5, -1000.25), (0.5,), (30.0, -30.0)]
+entry("log_softmax", weighted(lambda x, i: x[i] - lse(x)), soft)
+entry("softmax", weighted(lambda x, i: mp.exp(x[i] - lse(x))), soft)
+
+(OUT / "scalar_functions.json").write_text(json.dumps({
+    "provenance": f"mpmath {mp.__version__} at 50 significant digits, rounded to double; "
+                  f"derivatives, and the second derivatives of gradient_conditioning, by "
+                  f"mpmath.diff; SciPy {scipy.__version__} compared, not trusted",
+    "functions": FUNCTIONS,
+}, indent=1) + "\n")
+
+for name, record in FUNCTIONS.items():
+    gap = record.get("scipy_max_relative_difference")
+    if gap is not None:
+        print(f"{name:22s} SciPy differs from mpmath by at most {gap:.2e} relative")
