@@ -14,6 +14,10 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
 - Docs: `sbt docs/mdoc` (every code block must compile)
 - Private-term check: `python3 scripts/check-private-terms.py`
 - Local-mutation register check: `python3 scripts/check-mutation-register.py`
+- The other checks: `scripts/check-manual.py`, `check-scaladoc.py`, `check-terminology.py`,
+  `check-stan-names.py` and `check-rethinking-origin.py`, each run with `python3`
+- Benchmarks (JMH; figures in `docs/validation.md`):
+  `sbt "benchmarks/Jmh/run -i 5 -wi 3 -w 2s -r 2s -f1 -t1 -prof gc"`
 - The build needs a JDK 23 or newer (scalafmt does); the artefacts target Java 17. Homebrew's
   `openjdk@25` is keg-only, so sbt needs
   `export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`
@@ -38,6 +42,24 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
 - The only allowed exception is local mutation that never escapes a pure function (AD tape,
   leapfrog, FFT, batch sampling). Mark each site with `// scalafix:ok` plus one sentence of
   justification, and list it in `docs/design.md`.
+
+## Naming
+
+- Functions with a Stan equivalent use the Stan name in camelCase, without `_lpdf`/`_lpmf`/`_rng`
+  (`normal_lpdf` -> `LogDensity.normal`, `inv_logit` -> `invLogit`). Exceptions are listed in
+  `docs/design.md`; add none without asking.
+- Array indices start at 0; category values (ordered logistic, categorical) run from 1 to K.
+- Every Stan name used must appear in the table of the manual's appendix A (checked by
+  `scripts/check-stan-names.py`, D-88).
+- The optional `rethinking` module mirrors the R package's function names from its documentation
+  only. Never read, copy or translate that package's source code (GPL).
+
+## Plots
+
+- A plot is a pure value (`Plot`) compiled to a Vega-Lite specification; writing files happens only
+  in the `effect` module.
+- Test the statistics and the content of the specification, and validate it against the committed
+  Vega-Lite schema. Never compare images.
 
 ## Testing rules
 
