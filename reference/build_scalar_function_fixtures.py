@@ -23,6 +23,10 @@ Three functions are not written from a closed form, because mpmath has none:
 - the inverse of erfc solves erfc(w) = z the same way: erfinv(1 - z) would lose z below 1e-50,
   even at 50 digits.
 
+The Bessel functions of D-184 are mpmath's own for `J` and `Y`. `I` is its ascending series and
+`K` the recurrence in the order from mpmath's `K_0` and `K_1`, each asserted to agree with mpmath's
+function at a few points: mpmath's own are too slow, or fail, at the largest orders.
+
 The functions on vectors are written as scalars a suite can differentiate: `log_softmax` and
 `softmax` as the weighted sum of their components with the weights 1, 2, 3, ... ; `distance` and
 `squared_distance` take their two vectors one after the other.
@@ -679,6 +683,179 @@ for a, b, p in INVERSE_POINTS:
         x = inv_inc_beta(M(a), M(b), M(p))
         agrees("inv_inc_beta", inc_beta(M(a), M(b), x), M(p), (a, b, p))
 entry("inv_inc_beta", inv_inc_beta, INVERSE_POINTS, scipy_fn=sp.betaincinv)
+
+# ---- Bessel functions (D-184) -------------------------------------------------------------------
+# J and Y of integer order are mpmath's own, which is given the precision and the terms that a
+# large order or argument needs: J_100(3000) is a sum of terms of the size of exp(3000). The
+# modified function of the first kind and real order is its ascending series, whose terms are
+# positive for an order above -1, where it takes fewer than 500000 terms, and mpmath's function
+# beyond. The one of the second kind is mpmath's K_0 and K_1 and the recurrence in the order, whose
+# terms are positive: mpmath's own K_1000(600) takes four seconds a value and its K_5000(6000)
+# fails after three minutes. Each is asserted to agree with mpmath's function where both answer.
+
+BESSEL = dict(maxprec=10 ** 6, maxterms=10 ** 7)
+
+
+def bessel_j(n, x):
+    return mp.besselj(int(n), x, **BESSEL)
+
+
+def bessel_y(n, x):
+    return mp.bessely(int(n), x, **BESSEL)
+
+
+def bessel_i_terms(v, z, most=500000):
+    """The ascending series of I_v(z) for v >= -1 and z > 0 (DLMF 10.25.2), as `(first, rest)` with
+    I_v(z) = (z/2)^v (first + rest): the first term 1/Gamma(v + 1), which is 0 at v = -1, and the sum
+    of the others, each positive. None where that takes more than `most` terms."""
+    q = z * z / 4
+    eps = mp.mpf(2) ** (-mp.mp.prec - 10)
+    first = mp.rgamma(v + 1)
+    t = q * mp.rgamma(v + 2)
+    rest, k = t, 1
+    while k < most:
+        k += 1
+        t *= q / (k * (v + k))
+        rest += t
+        if t < eps * rest and k * (v + k) > 2 * q:
+            return first, rest
+    return None
+
+
+def bessel_i(v, z):
+    if z == 0:
+        return mp.mpf(1) if v == 0 else (mp.mpf(0) if v > 0 or v == -1 else mp.inf)
+    with mp.workdps(mp.mp.dps + 10):
+        terms = bessel_i_terms(v, z)
+        if terms is None:
+            return mp.besseli(v, z, **BESSEL)
+        return mp.exp(v * mp.log(z / 2)) * (terms[0] + terms[1])
+
+
+def modified_first(n, z):
+    """I_n of integer order, for every real z: I_-n = I_n and I_n(-z) = (-1)^n I_n(z)."""
+    n = abs(int(n))
+    return bessel_i(mp.mpf(n), z) if z >= 0 else (-1) ** n * bessel_i(mp.mpf(n), -z)
+
+
+def modified_second(n, z):
+    """K_n from K_0 and K_1 by K_{k+1} = K_{k-1} + (2k/z) K_k (DLMF 10.29.1); K_-n = K_n."""
+    below, at = mp.besselk(0, z), mp.besselk(1, z)
+    if int(n) == 0:
+        return below
+    for k in range(1, abs(int(n))):
+        below, at = at, below + 2 * k / z * at
+    return at
+
+
+def log_modified_first(v, z):
+    """log I_v(z). Where the series answers, the logarithm of its first term and log1p of the rest
+    over it: at (0, 1e-300) the sum is 1 + 2.5e-601, which is 1 at any working precision, and the
+    derivative in z of the logarithm of that would be 0, where it is z/2."""
+    with mp.workdps(mp.mp.dps + 10):
+        terms = bessel_i_terms(v, z)
+        if terms is None:
+            return mp.log(mp.besseli(v, z, **BESSEL))
+        first, rest = terms
+        # Below -1 the first term is negative, and the sum is still positive.
+        scaled = mp.log(first) + mp.log1p(rest / first) if first > rest else mp.log(first + rest)
+        return v * mp.log(z / 2) + scaled
+
+
+for v, z in [(0, 0.5), (0, 30.0), (1, 2.0), (2.7, 1.9), (10, 50.0), (-0.3, 2.0), (-1, 3.0),
+             (20, 200.0), (50, 60.0), (123.4, 98.7)]:
+    with mp.workdps(60):
+        agrees("bessel_i", bessel_i(M(v), M(z)), mp.besseli(M(v), M(z), **BESSEL), (v, z))
+        agrees("log_bessel_i", log_modified_first(M(v), M(z)),
+               mp.log(mp.besseli(M(v), M(z), **BESSEL)), (v, z))
+for n, z in [(0, 0.5), (1, 3.0), (2, 2.0), (-3, 1.7), (10, 0.1), (20, 20.0), (50, 60.0),
+             (100, 30.0)]:
+    with mp.workdps(60):
+        agrees("bessel_k", modified_second(n, M(z)), mp.besselk(n, M(z)), (n, z))
+
+# The doubles nearest a zero and an extremum of each oscillating function, where the value is what
+# is left of two terms that cancel, and the derivative is too.
+J0_ZERO, J0_EXTREMUM = float(mp.besseljzero(0, 1)), float(mp.besseljzero(1, 1))
+J1_EXTREMUM = float(mp.besseljzero(1, 1, derivative=1))
+J0_FAR_ZERO, J0_FAR_EXTREMUM = float(mp.besseljzero(0, 318)), float(mp.besseljzero(1, 318))
+J5_FAR_EXTREMUM = float(mp.besseljzero(5, 95, derivative=1))
+Y0_ZERO, Y0_EXTREMUM = float(mp.besselyzero(0, 1)), float(mp.besselyzero(1, 1))
+Y0_FAR_ZERO, Y0_FAR_EXTREMUM = float(mp.besselyzero(0, 318)), float(mp.besselyzero(1, 318))
+Y5_FAR_EXTREMUM = float(mp.besselyzero(5, 95, derivative=1))
+
+# Orders 0 to 2000 and arguments from 1e-300 to 1e5, on either side of where an implementation is
+# likely to change method: a small argument (1e-5), the large-argument expansion (25, and an order
+# whose square is four times the argument), an order near the argument, and an order far above it,
+# where J underflows and Y overflows: at 1 they are 5e-284 and -4e280 at order 140, and 0 and -Inf
+# at 300.
+OSCILLATING = [
+    (0, 1e-300), (0, 1e-8), (0, 9e-6), (0, 1.1e-5), (0, 0.5), (0, 7.5), (0, 24.9), (0, 25.1),
+    (0, 100.0), (0, 1000.0), (0, 1e5),
+    (1, 1e-8), (1, 0.3), (1, 12.0), (1, 30.0), (1, 1e4),
+    (2, 1e-6), (2, 1.0), (2, 20.0), (2, 50.0), (-3, 4.2), (-2, 4.2),
+    (5, 0.01), (5, 6.0), (5, 24.0), (5, 26.0), (5, 300.0),
+    (10, 1e-3), (10, 9.0), (10, 20.0), (10, 25.0), (10, 26.0), (10, 100.0),
+    (11, 30.0), (30, 28.0), (30, 40.0), (30, 220.0), (30, 230.0),
+    (100, 1.0), (100, 90.0), (100, 110.0), (100, 3000.0), (140, 1.0), (300, 1.0),
+    (1000, 1000.0), (2000, 1500.0),
+]
+entry("bessel_first_kind", bessel_j, OSCILLATING + [
+    (0, J0_ZERO), (0, J0_EXTREMUM), (1, J0_EXTREMUM), (1, J1_EXTREMUM), (0, J0_FAR_ZERO),
+    (0, J0_FAR_EXTREMUM), (5, J5_FAR_EXTREMUM), (0, -3.7), (1, -2.5), (3, -4.2), (4, -30.0),
+], real=[1], scipy_fn=lambda n, x: sp.jv(int(n), x))
+entry("bessel_second_kind", bessel_y, OSCILLATING + [
+    (0, Y0_ZERO), (0, Y0_EXTREMUM), (1, Y0_EXTREMUM), (0, Y0_FAR_ZERO), (0, Y0_FAR_EXTREMUM),
+    (5, Y5_FAR_EXTREMUM),
+], real=[1], scipy_fn=lambda n, x: sp.yn(int(n), x))
+
+# Orders 0 to 5000 and arguments from 1e-320 to 6000: on either side of the large-argument
+# expansion (30, and an order whose square is twice the argument) and of the large-order one (20,
+# and an argument a quarter of the order); at order 10 and argument 8, where a large-order
+# expansion begun too early is furthest off; where I_n or K_n is subnormal, 0 or infinite and its
+# derivative is not; and at the last arguments before I overflows and K underflows.
+MODIFIED = [
+    (0, 1e-300), (0, 1e-8), (0, 0.5), (0, 0.99), (0, 1.01), (0, 3.0), (0, 19.9), (0, 20.1),
+    (0, 29.9), (0, 30.1), (0, 100.0), (0, 700.0),
+    (1, 1e-8), (1, 0.7), (1, 1.0), (1, 15.0), (1, 31.0), (1, 500.0),
+    (2, 1e-160), (2, 2.0), (2, 40.0), (-3, 1.7),
+    (5, 1e-3), (5, 5.0), (5, 12.4), (5, 12.6), (5, 100.0), (10, 0.1), (10, 49.9), (10, 50.1),
+    (10, 8.0), (10, 600.0), (8, 29.9), (8, 30.5), (15, 60.0), (19, 30.5), (19, 100.0), (19, 180.4),
+    (19, 180.6),
+    (20, 4.9), (20, 5.1), (20, 20.0), (20, 200.0), (20, 700.0),
+    (50, 1.0), (50, 12.0), (50, 13.0), (50, 60.0), (50, 500.0),
+    (100, 1e-3), (100, 30.0), (100, 700.0), (300, 100.0), (1000, 600.0), (5000, 6000.0),
+]
+entry("modified_bessel_first_kind", modified_first, MODIFIED + [
+    (1, 1e-320), (0, 713.0), (3, 720.0), (0, -2.5), (1, -2.5), (4, -40.0),
+], real=[1], scipy_fn=lambda n, z: sp.iv(int(n), z))
+entry("modified_bessel_second_kind", modified_second, MODIFIED + [
+    (0, 740.0), (0, 760.0), (3, 0.05),
+], real=[1], scipy_fn=lambda n, z: sp.kn(int(n), z))
+
+# Real orders from -1 to 1e6, with the same changes of method; order 1/2, where the function is
+# sinh; and order 0 at 12.48, where the derivative in the order, -K_0/I_0, is 1e-11.
+LOG_MODIFIED = [
+    (0.0, 1e-300), (0.0, 1e-8), (0.0, 0.5), (0.0, 3.0), (0.0, 12.48), (0.0, 29.9), (0.0, 30.1),
+    (0.0, 1e3), (0.0, 1e5), (0.0, 1e10),
+    (0.5, 0.1), (0.5, 10.0), (0.5, 100.0), (1.0, 1e-8), (1.0, 2.0), (1.0, 40.0), (1.5, 0.3),
+    (2.7, 1.9), (3.3, 12.0), (5.0, 5.0), (5.0, 12.4), (5.0, 12.6), (10.0, 0.1), (10.0, 49.9),
+    (10.0, 8.0), (10.0, 50.1), (10.0, 1e4), (8.0, 30.5), (12.5, 45.0),
+    (19.9, 1.0), (19.9, 150.0), (19.9, 199.0), (19.9, 250.0), (20.0, 1e-6), (20.0, 1.0),
+    (20.0, 20.0), (20.0, 200.0), (20.0, 5000.0), (20.1, 0.5),
+    (50.0, 1e-300), (50.0, 12.0), (50.0, 60.0), (50.0, 500.0), (123.4, 98.7), (1000.0, 1e-3),
+    (1000.0, 600.0), (1000.0, 1e6), (1e5, 3e4), (1e6, 1e6),
+    (-0.5, 0.1), (-0.5, 10.0), (-0.5, 100.0), (-0.3, 1e-8), (-0.3, 2.0), (-0.9, 0.7),
+    (-0.999999, 0.5), (-1.0, 0.5), (-1.0, 3.0), (-1.0, 40.0), (-0.99, 45.0),
+]
+
+
+def scipy_log_modified_first(v, z):
+    scaled = sp.ive(v, z)
+    return float(np.log(scaled) + z) if scaled > 0 else math.nan
+
+
+entry("log_modified_bessel_first_kind", log_modified_first, LOG_MODIFIED,
+      scipy_fn=scipy_log_modified_first)
 
 # ---- functions of a vector, as scalars ----------------------------------------------------------
 vectors = [(1.5, -2.0, 3.25, 0.5), (1e8, 1e8 + 1, 1e8 + 2), (2.0,), (-0.3, 0.7)]

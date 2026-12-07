@@ -416,6 +416,39 @@ object Special:
     */
   def invIncBeta(a: Double, b: Double, p: Double): Double = Incomplete.invIncBeta(a, b, p)
 
+  // --- the Bessel functions (D-184) ------------------------------------------------------------
+
+  /** The Bessel function of the first kind `J_v(x)` of integer order, Stan's
+    * `bessel_first_kind`, for every real `x`: `J_-v(x) = J_v(-x) = (-1)^v J_v(x)`. Written from
+    * DLMF chapter 10 ([[Bessel]] says by which method where).
+    */
+  def besselFirstKind(v: Int, x: Double): Double = Bessel.firstKind(v, x)._1
+
+  /** The Bessel function of the second kind `Y_v(x)` of integer order, Stan's
+    * `bessel_second_kind`. `NaN` below 0 and `-Inf` at 0 (`+Inf` for an odd negative order), where
+    * Stan throws; `-Inf` too where an order far above the argument overflows.
+    */
+  def besselSecondKind(v: Int, x: Double): Double = Bessel.secondKind(v, x)._1
+
+  /** The modified Bessel function of the first kind `I_v(z)` of integer order, Stan's
+    * `modified_bessel_first_kind`, for every real `z`: `I_-v = I_v` and
+    * `I_v(-z) = (-1)^v I_v(z)`. It overflows beyond `z = 713`; [[logModifiedBesselFirstKind]] does
+    * not.
+    */
+  def modifiedBesselFirstKind(v: Int, z: Double): Double = Bessel.modifiedFirstKind(v, z)._1
+
+  /** The modified Bessel function of the second kind `K_v(z)` of integer order, Stan's
+    * `modified_bessel_second_kind`. `NaN` below 0 and `+Inf` at 0, where Stan throws.
+    */
+  def modifiedBesselSecondKind(v: Int, z: Double): Double = Bessel.modifiedSecondKind(v, z)._1
+
+  /** `log I_v(z)` for a real order `v >= -1` and `z >= 0`, Stan's
+    * `log_modified_bessel_first_kind`; `NaN` outside, where Stan throws, and at an infinite order.
+    * At `z = 0` it is 0 for `v = 0`, `-Inf` above it and at -1, and `+Inf` between.
+    */
+  def logModifiedBesselFirstKind(v: Double, z: Double): Double =
+    Bessel.logModifiedFirstKind(v, z)._1
+
   // --- internals ----------------------------------------------------------------------------
 
   private val LogPi: Double = math.log(math.Pi)

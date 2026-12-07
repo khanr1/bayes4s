@@ -3341,3 +3341,124 @@ to a public interface.
   gained, 5 %. The form that would be free of boxes — a tape whose arithmetic the generic
   interface does not stand between — is a redesign of `Real` and `Rev`, and nothing measured
   here says what it would give.
+
+## Mirroring the rest of Stan, continued
+
+### D-184. The Bessel functions, each with its derivative (phase 2, part 2)
+
+Part 2 of phase 2 puts on the tape Stan's `bessel_first_kind`, `bessel_second_kind`,
+`modified_bessel_first_kind`, `modified_bessel_second_kind` and `log_modified_bessel_first_kind`:
+members of `Real[A]` through D-180's hook, free functions in `syntax`, and `Double` forms in
+`Special`. The four of integer order take the order as an `Int`, as Stan's take an `int`, and are
+differentiated in the argument. The logarithm of `I_v` takes a real order on the tape and is
+differentiated in both. The numerics are one object, `Bessel`, private to the library.
+
+**Written from DLMF chapter 10; nothing ported.** Stan's four functions of integer order call
+Boost, and its `log_modified_bessel_first_kind.hpp` says of itself that it is derived from Boost
+and distributed under Boost's licence, so none of it may be ported (D-179). Only the domain checks
+of those files were read. NOTICE is unchanged. This is the decision of D-182 carried on: written
+from DLMF and held to phase 1's bounds.
+
+**`J_n` and `Y_n`.** Each changes method where the one before stops being the accurate one.
+
+- Below 1e-5, the first two terms of the ascending series, and for `Y_0` and `Y_1` the first terms
+  of DLMF 10.8.1.
+- Below 25, Miller's backward recurrence for `J`, from `9 cbrt(b) + 12` above the larger `b` of
+  the order and the argument, normalised by `J_0² + 2 sum J_k² = 1` (DLMF 10.23.3), whose terms are
+  positive. `Y_0` and `Y_1` are Neumann's series in the same `J_k` (DLMF 10.8.3), and `Y_n` the
+  forward recurrence, in which `Y` is the solution that grows.
+- From 25, Hankel's expansion (DLMF 10.17.3 and 10.17.4) for an order whose square is at most four
+  times the argument. Its angle `x - pi/4` is formed in two doubles. In one it loses `x / 2^53` of
+  a radian, which near a zero of the function is all there is of it: the derivative of `J_0` at
+  1000 is then 2.9 times its bound off.
+- From 25 and for a larger order, the forward recurrence from Hankel's orders 0 and 1, carried in
+  two doubles: below the argument both solutions oscillate, so the recurrence neither damps nor
+  grows a rounding error, and the errors of `n` steps add up. `Y` takes it at every order, and `J`
+  up to an order near the argument, beyond which it is Miller's again.
+- An order far above the argument is decided before any recurrence. Kapteyn's inequality
+  (DLMF 10.14.5) bounds `J` from above, and through the Wronskian `Y` from below: where the bound
+  on `J` is below the least double it is 0, and where the one on `Y` is beyond the largest, `-Inf`.
+
+**`I_n`, `K_n` and `log I_v`.**
+
+- `I`: the ascending series (DLMF 10.25.2), whose terms are positive, summed in units of its
+  second term so that nothing underflows before the sum does. From the argument 30, Hankel's
+  expansion (DLMF 10.40.1) for an order whose square is at most twice the argument. And the
+  uniform expansion in the order (DLMF 10.41.3), which holds at every argument: from order 20, and
+  from the argument 30 for the orders below 20 that Hankel's does not reach. That last stretch was
+  the series' at first; hundreds of terms long there, it was 42 units of roundoff off at
+  `I_19(150)`.
+- The uniform expansion is summed to 14 terms. Its polynomials are generated exactly by
+  `reference/build_debye_polynomials.py` from the recurrence DLMF 10.41.9, and rounded once. At
+  order 20 what is left is at most 0.22 units of roundoff of the sum, for `I` and for `K`, over
+  arguments from 1e-4 to 1e4 times the order; with 10 terms it is 57, and with 12, 5. Its exponent
+  `sqrt(v² + z²) - v asinh(v/z)` is carried in two doubles: in one, half a unit in the last place
+  of an exponent near 650 is 512 units of roundoff of `I_43(650)`, and of its derivative.
+- For an integer order from 20 and an argument below a quarter of it, that exponent is several
+  times the order. `I_n` is then the series, with its power as a product, and `K_n` the
+  recurrence.
+- `K_0` and `K_1`: their series (DLMF 10.31.1 and 10.31.2) up to 1, where nothing cancels in them,
+  and beyond it the trapezoidal rule on `K_v(z) = int exp(-z cosh t) cosh(v t) dt` (DLMF 10.32.9),
+  with a step of 0.2, or of `0.5/sqrt z` once the integrand is narrower. `K_n` is the forward
+  recurrence, whose terms are positive, and from order 20 the uniform expansion (DLMF 10.41.4).
+- `log I_v` for an order between -1 and 0 is the series normalised by `Gamma(v + 2)`, whose first
+  term does not vanish as the order nears -1. At -1, `I_-1 = I_1`, and the derivative in the order
+  is `2 K_1 / I_1` less that of `I_1`, from DLMF 10.27.2.
+
+**Derivatives.** In the argument, each is the difference or the sum of the two neighbouring orders
+(DLMF 10.6.1 and 10.29.1), or the function times the derivative of its logarithm where the same
+sums give that. `J_0' = -J_1`, `Y_0' = -Y_1`, `I_0' = I_1` and `K_0' = -K_1` hold to the bit: each
+is computed as the other. The derivative of `log I_v` in the order is each expansion
+differentiated term by term (DLMF 10.38.1 for the series).
+
+**Domains and edges.** `J` and `I` take every real argument, and `Y` and `K` a positive one, as in
+Stan. Where Stan throws, these return `NaN`, with a `NaN` derivative. The edges are the limits:
+
+- at 0, `Y_n` is `-Inf` with a derivative of `+Inf`, and `K_n` is `+Inf` with one of `-Inf`, where
+  Stan throws at 0 as below it;
+- at `+Inf`, `J`, `Y` and `K` are 0 and `I` is `+Inf`;
+- a value that has overflowed carries an infinite derivative of the sign of its growth;
+- `log I_v(0)` is 0 at order 0, `-Inf` above it and `+Inf` between -1 and 0, as in Stan. At the
+  order -1 it is `-Inf`, because `I_-1 = I_1`, where Stan returns `+Inf`.
+
+An order beyond a million that no expansion reaches gives `NaN`: a recurrence is given a million
+steps.
+
+**What Stan's derivatives do not do.** The file `log_modified_bessel_first_kind.hpp` warns that
+its orders 0 and 1 do not differentiate in the order. Here the derivative in the order is
+computed at every order from -1 up.
+
+**A limit: the derivative at an extremum of `J_n` or `Y_n` of order above about 13.** D-181's bound
+on a partial is `256 u` of the partial, plus `256 u` of the function's scale divided by the
+argument. At an extremum the first is nothing, and the second falls as `1/x`. What an evaluation
+in doubles leaves there is about `n²/(2x)` units of roundoff of the amplitude: at a zero of
+`P sin w + Q cos w` the two products cancel, and `Q` is `(4n² - 1)/(8x)`. The ratio of the two
+does not depend on `x`. The development grid holds the doubles nearest zeros and extrema of orders
+up to 34. Two of its 600 points of `Y` are beyond the bound, both at an extremum of `Y_21`: by 1.44
+times at 556.45 and by 1.10 at 889.61. In a prototype of the same methods, the doubles nearest the
+extrema of orders 20 to 300 were beyond it by 2 to 8 times. Stan's own derivative, `v f / x - f_(v+1)`, cancels the same way. The fixture's
+extrema are those of orders 0, 1 and 5, which hold; the tolerance was not widened, and no
+function was added to the suite's list of those that round their definition. The values meet
+their bound everywhere, since it counts what a rounding of the argument does.
+
+**References and tolerance.** `reference/build_scalar_function_fixtures.py` writes each value at
+50 digits:
+
+- `J` and `Y` are mpmath's, given the precision and the terms that a large order or argument
+  needs;
+- `I` is its ascending series, whose terms are positive, and mpmath's function where that takes
+  more than 500000 terms; `log I` is the logarithm of the series' first term and `log1p` of the
+  rest over it, since at `(0, 1e-300)` the sum is 1 at any precision a difference can afford;
+- `K` is mpmath's `K_0` and `K_1` and the recurrence in the order. mpmath's own `K_1000(600)` takes
+  four seconds a value and its `K_5000(6000)` fails after three minutes.
+
+The series of `I` and the recurrence of `K` are asserted in the generator to agree with mpmath's
+own functions to 1e-40, at ten points and at eight. The fixture holds 288 points of the five,
+under D-181's bounds with the constants of a series.
+`BesselConventionsSuite` holds what the fixture does not reach: the domains, the edges, the
+symmetries, the half-integer orders, the Wronskians across every change of method, and two
+identities that tie two methods together more tightly than the Wronskians' bound.
+
+**Two helpers of `Incomplete` are shared.** `expTimes` and `logTwo`, private to `Incomplete` in
+D-182, are now private to the library: the uniform expansion's exponent uses both. The new code
+mutates nothing, so the register of D-13 still counts 31 sites.

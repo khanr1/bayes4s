@@ -4073,3 +4073,137 @@ fresh arrays wrapped on the way out, as `Quantile.sortedCopy`'s is.
 
 No public signature changed and nothing was added to one: the five helpers in `LogExp` are
 `private[bayes4s]`, the rest private to `LogDensity`. The harness is not committed.
+
+## Mirroring Stan, phase 2 part 2 — the Bessel functions, each with its derivative (D-184)
+
+Five names of Stan's go on the tape: `bessel_first_kind`, `bessel_second_kind`,
+`modified_bessel_first_kind` and `modified_bessel_second_kind`, each with its derivative in the
+argument, and `log_modified_bessel_first_kind` with its derivatives in the order and the argument.
+Every one is held to a reference that is not this library.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| every value of the five, at 288 points: orders to 5000, and to 1e6 for the real one; arguments from 1e-320 to 1e10; either side of every change of method; zeros and extrema, the first and the 318th; values that are subnormal, 0 or infinite | mpmath at 50 digits (`reference/build_scalar_function_fixtures.py`). `J` and `Y` are mpmath's own. `I` is its ascending series and `K` the recurrence in the order from mpmath's `K_0` and `K_1`, asserted in the generator to agree with mpmath's functions to 1e-40 at ten points and at eight | D-181's bound, `C` = 64 |
+| every partial derivative at those points | mpmath's `diff` of the same definition | D-181's bound, `C_g` = 256 |
+| the tape's value and gradient | `Double`'s, the dual-number oracle, central differences | as in D-181; four more points that central differences cannot measure are listed, and the list is asserted: `bessel_second_kind(300, 1)`, which is `-Inf`, and `log_modified_bessel_first_kind` at the orders -1 and -0.999999, at the edge of its domain |
+| the domains and edges; the symmetries in the order and the argument; `I_1/2` and `I_-1/2` as `sinh` and `cosh`; `log I_n` against `I_n`, and its derivative in the order against a central difference | closed forms and DLMF's identities | `BesselConventionsSuite`: exact at the edges and for the symmetries, 1e-13 for the half-integer orders, 1e-7 for the difference |
+| the Wronskians `J_(n+1) Y_n - J_n Y_(n+1) = 2/(pi x)` and `I_n K_(n+1) + I_(n+1) K_n = 1/z`, at 13 arguments and across every change of method | DLMF 10.5.2 and 10.28.2 | `8 (n + 4) u` of the right-hand side |
+| the Wronskian of `J` and `Y` at an order of nine tenths of the argument, to 180000 steps of the forward recurrence | DLMF 10.5.2 | `32 u` |
+| `K_20`, `I_19` and `I_7` against the three-term recurrence with the orders next to them, which another method computes | DLMF 10.29.1 | `16 u` |
+| a development grid, not committed: 2700 points, 500 each of `I`, `K` and `log I` and 600 each of `J` and `Y`; a quarter of the points of `J` and `Y` are the doubles nearest a zero or an extremum, the first to the 400th, of an order up to 34 | mpmath at 45 digits | the same bounds |
+
+**How close.** As shares of their bounds:
+
+- At the fixture's points, the values are within 0.027 for `J`, 0.020 for `Y`, 0.007 for `I` and
+  0.014 for `log I`. `K` is within 0.016, and 0.125 at `K_0(740)`, a subnormal, where the bound is
+  the floor of eight subnormal spacings.
+- The partials there are within 0.048 for `J`, 0.051 for `Y`, 0.021 for `I`, 0.015 for `log I`,
+  and 0.023 for `K` away from that point.
+- On the grid, the values are within 0.065 for `J` and `Y`, 0.028 for `I`, 0.046 for `K` and 0.32
+  for `log I`, whose worst is at an order of 6e-4 and an argument of 2.7e-7.
+- The partials on the grid are within 0.58 for `J`, 0.031 for `I`, 0.056 for `K` and 0.027 for
+  `log I`. For `Y` they are within 0.65 at 598 points and beyond the bound at two, below.
+
+Where a function does not oscillate, its error is a few units of roundoff of itself: on the grid,
+`I` within 8.4, `K` within 14.2, and the two uniform expansions within 6.8.
+
+**Two points beyond the bound.** Both are on the grid, at the double nearest an extremum of
+`Y_21`: the derivative is 1.44 times its bound off at 556.45, and 1.10 at 889.61. D-184 gives the
+reason: at an extremum the bound is `256 u` of the amplitude divided by the argument, and what an
+evaluation in doubles leaves there is about `n²/(2x)` units of roundoff of the amplitude. The
+ratio of the two, `n²/512`, does not depend on the argument. The grid's extrema of orders up to 13
+hold. A prototype of the same methods, at the doubles nearest the extrema of orders 20 to 300,
+was beyond the bound by 2 to 8 times. The fixture's own extrema are of orders 0, 1 and 5. No
+tolerance was widened.
+
+**What the identities found.** `I_19` against `I_21 + (40/z) I_20` was 42 units of roundoff off
+at 150, where every bound of the fixture held: the series ran to hundreds of terms there. The
+uniform expansion now takes the orders below 20 from the argument 30 where Hankel's expansion
+does not reach, its remainder there measured at 0.31 units at most, and the identity holds to 10.
+
+**SciPy**, compared at generation time and not trusted, differs from mpmath in three ways. At a
+zero it keeps an absolute accuracy: `jv(0, x)` at the first zero is 0 where the double nearest
+the zero gives -6.1e-17, and at the 318th zero, near 998, it is 3e-7 off in relative terms, and
+`yn` 8e-4. It does not reach small results: `iv(2, 1e-160)` is 0 and `kn(0, 700)` is 0, where
+mpmath gives 1.25e-321 and 4.7e-306. And at large orders it is 1e-13 off: 7.9e-13 at
+`J_100(3000)`, 1.9e-13 at `K_1000(600)`.
+
+### Mutations (6.6)
+
+Each was applied, both suites run, and the change reverted, by a script. Thirty-two of the 33 were
+caught.
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| Hankel's angle | `x - pi/4` in one double | the partials against mpmath, `J_0'` at 1000, by 2.9 times |
+| the quarter turns | the sign of the first exchanged | both Wronskians of `J` and `Y`; the values, at `J_1(30)` |
+| Miller's normalisation | `J_0² + sum J_k²`, without the 2 | the Wronskian at `(0, 1.1e-5)`; the values and the partials; central differences |
+| Miller's start | two orders above, not `9 cbrt(b) + 12` | the Wronskian at `(0, 0.5)`; the values, 1.4e-9 off at `J_0(0.5)` |
+| Neumann's series | the sign of its sum flipped | the Wronskian; the values, at `Y_0(1.1e-5)`; the partials |
+| the forward recurrence | its low parts dropped between steps | the Wronskian far up the recurrence, at `(180000, 2e5)` |
+| `J_n'` | the sum of the neighbours, not their difference | `J_0' = -J_1`; the partials; central differences |
+| `Y_-n'` | not turned with an odd order | the edge at 0; the symmetry in the order; the partials, at `(-3, 4.2)` |
+| the series' weights | without the harmonic sums | `d/dv log I` against the difference and against mpmath |
+| a coefficient of the uniform expansion | `U_2`'s last, changed in its seventh digit | the Wronskian of `I` and `K`; `K_20` against the recurrence; `log I_20` against `I_20`; the values and the partials of `log I` at `(20, 1e-6)` |
+| the uniform expansion | to 10 terms, not 14 | `K_20` against the recurrence, at 5.9 |
+| its exponent | in one double | `K_20` against the recurrence, at 5.1; the partials, `I_1000'(600)` |
+| Hankel's `d/dv` for `I` | the sign of its second term flipped | `d/dv log I` against the difference, at `(6, 40)`, and against mpmath |
+| `log I_-1` | without its `2 K_1 / I_1` | `d/dv log I` against the difference and against mpmath, at `(-1, 0.5)` |
+| the trapezoidal rule | a step of 0.2 at every argument | the Wronskian of `I` and `K` at `(0, 19)`; `K_20`; the values and the partials at `K_0(19.9)` |
+| `K_1`'s series | without `1/(k + 1)` in its weights | the Wronskian; the values at `K_1(0.7)`; `log I` at the order -1 |
+| `K_n'` | `-K_(n-1) + (n/z) K_n` | the partials, at `K_1(1e-8)`; central differences |
+| `log I`'s partials | in the order and the argument, exchanged | seven tests, the edges at 0 and `+Inf` among them |
+| the series' `I_n'` | `S` for `S/2` | `I_1'/I_1` against `log I`; the partials; central differences |
+| `Y`'s overflow | declared from `exp(600)` | the values and the partials at `Y_140(1)`, -4.3e280 |
+| `J`'s underflow | declared from `exp(-600)` | the values and the partials at `J_140(1)`, 5.3e-284 |
+| Hankel's sums | stopped at 1e-12 | the Wronskian at `(7, 25.1)` |
+| Hankel's reach for `J` and `Y` | orders to `sqrt(40 x)` | the Wronskian at `(20, 25.1)`; the values and the partials at `J_30(28)` |
+| the series between -1 and 0 | without the 1 of its `d/dv` | `d/dv log I` against the difference, at `(-0.4, 1.5)`, and against mpmath |
+| Hankel's `d/dz` of `log I` | without `-1/(2z)` | the half-integer orders; `I_0'/I_0`; the partials at `(0, 30.1)` |
+| the uniform `d/dv` | without `-p/(2h)` | `d/dv log I` against the difference, at `(20.5, 3)`, and against mpmath |
+| `I_0'` | `(z/2) I_0`, not `I_1` | `I_0' = I_1` to the bit; the partials; central differences |
+| `K`'s series | up to 8, not 1 | the Wronskian at `(0, 4.9)`; `K_20`; the values and the partials at `K_5(5)` |
+| Hankel's reach for `I` | orders to `sqrt(20 z)` | the Wronskian at `(19, 30.1)`; `I_19` against the recurrence; the partials at `I_19'(30.5)` |
+| the uniform expansion's reach | from order 20 only | the same three: the series is back between 30 and 180 |
+| the uniform expansion's start | from order 10 | the values and the partials of `log I` at `(10, 8)` |
+| `modifiedBesselFirstKind` | wired to `K` | eleven tests |
+| `K`'s series | up to 3, not 1 | none (below) |
+
+Points and tests added in this part, with what each found or catches:
+
+- `log_modified_bessel_first_kind(0, 1e-300)`. The suite failed on it at first, and the fault was
+  in the reference: the logarithm of a sum that is 1 at any precision a difference can afford has
+  a derivative of 0, where it is `z/2`. The reference is now the logarithm of the first term and
+  `log1p` of the rest over it.
+- `bessel_first_kind(140, 1)` and `bessel_second_kind(140, 1)`, 5.3e-284 and -4.3e280: the last
+  orders before `J` underflows and `Y` overflows at 1. Added after the two mutations of the
+  early exits survived the first run.
+- `(10, 8)` for `I`, `K` and `log I`, where a uniform expansion begun at order 10 is furthest
+  off. Added after that mutation survived.
+- `(8, 29.9)`, `(8, 30.5)`, `(15, 60)` and `(19, 100)`, and `(8, 30.5)` and `(12.5, 45)` for
+  `log I`: the stretch the uniform expansion took over from the series.
+- The Wronskian far up the forward recurrence, and the recurrence where the uniform expansion
+  begins. Each was added after its mutation survived the first run: the forward recurrence in
+  one double, 135 units off at `(180000, 2e5)`, and the uniform expansion to 10 terms, 153 units
+  off at `K_20(10.8)`, are both inside the fixture's bounds, which count what a rounding of the
+  argument does.
+
+The mutation of `K`'s series to 3 survives because it is not a fault there: between 1 and 3 the
+series of `K_0` cancels by a factor of at most 140, and every fixture point and identity still
+holds. The series stops at 1 because nothing cancels below it; at 8, where it cancels by 1e4, the
+mutation is caught.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 732 tests, 18 of them new: the conventions suite. `sbt slow:test` passes with 37, and
+`docs/mdoc` and `doc` compile every example, the von Mises density in `Real`'s doc included. The
+eight scripts pass. `check-stan-coverage.py` counts the five names as mapped; phase 2 stays open,
+its hypergeometric functions still planned. The register of local mutation still counts 31 sites:
+the new code mutates nothing.
+
+The five functions are new members, on `Real` through the hook and in `Special`, and no existing
+code calls them. Two helpers of `Incomplete` are now visible inside the library and are otherwise
+as they were. NOTICE is unchanged, since nothing was ported. No existing value, gradient or draw
+can have moved, so the harness of D-174 and the benchmarks were not rerun for this part. The grid
+and its harness are not committed.

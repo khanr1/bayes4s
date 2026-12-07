@@ -23,7 +23,7 @@ import bayes4s.testkit.ScalarFunction
 import weaver.Expectations
 import weaver.SimpleIOSuite
 
-/** Every scalar function of D-181 and D-182 against mpmath, on every interpreter.
+/** Every scalar function of D-181, D-182 and D-184 against mpmath, on every interpreter.
   *
   * The references are `scalar_functions.json`: values by mpmath at 50 significant digits, partial
   * derivatives by mpmath's numerical differentiation of the same definition — so a derivative typed
@@ -88,7 +88,12 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "gamma_p",
     "gamma_q",
     "inc_beta",
-    "inv_inc_beta"
+    "inv_inc_beta",
+    "bessel_first_kind",
+    "bessel_second_kind",
+    "modified_bessel_first_kind",
+    "modified_bessel_second_kind",
+    "log_modified_bessel_first_kind"
   )
 
   /** Stan's definition rounds on the way, in any evaluation in doubles: `Phi_approx` is
@@ -205,6 +210,21 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "gamma_q" -> first([A] => (r: Real[A], x: IArray[A]) => r.gammaQ(x(0), x(1))),
     "inc_beta" -> first([A] => (r: Real[A], x: IArray[A]) => r.incBeta(x(0), x(1), x(2))),
     "inv_inc_beta" -> first([A] => (r: Real[A], x: IArray[A]) => r.invIncBeta(x(0), x(1), x(2))),
+    "bessel_first_kind" -> (args =>
+      fn([A] => (r: Real[A], x: IArray[A]) => r.besselFirstKind(args(0).toInt, x(0)))
+    ),
+    "bessel_second_kind" -> (args =>
+      fn([A] => (r: Real[A], x: IArray[A]) => r.besselSecondKind(args(0).toInt, x(0)))
+    ),
+    "modified_bessel_first_kind" -> (args =>
+      fn([A] => (r: Real[A], x: IArray[A]) => r.modifiedBesselFirstKind(args(0).toInt, x(0)))
+    ),
+    "modified_bessel_second_kind" -> (args =>
+      fn([A] => (r: Real[A], x: IArray[A]) => r.modifiedBesselSecondKind(args(0).toInt, x(0)))
+    ),
+    "log_modified_bessel_first_kind" -> first([A] =>
+      (r: Real[A], x: IArray[A]) => r.logModifiedBesselFirstKind(x(0), x(1))
+    ),
     "mean" -> first([A] => (r: Real[A], x: IArray[A]) => r.mean(x)),
     "variance" -> first([A] => (r: Real[A], x: IArray[A]) => r.variance(x)),
     "sd" -> first([A] => (r: Real[A], x: IArray[A]) => r.sd(x)),
@@ -353,7 +373,11 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "lambert_w0(-0.36787944117144)", // 2.3e-15 from the branch point
     "lambert_wm1(-0.36787944117144)",
     "inc_beta(0.5, 0.5, 0.999)", // the density grows as (1 - x)^-1/2, and bends on the step's scale
-    "inv_inc_beta(2.0, 3.0, 0.999999)" // 1e-6 from the edge: the step of 2e-6 crosses p = 1
+    "inv_inc_beta(2.0, 3.0, 0.999999)", // 1e-6 from the edge: the step of 2e-6 crosses p = 1
+    "bessel_second_kind(300.0, 1.0)", // has overflowed: -Inf, and a difference of infinities
+    "log_modified_bessel_first_kind(-0.999999, 0.5)", // the step of 2e-6 crosses the order -1
+    "log_modified_bessel_first_kind(-1.0, 0.5)", // at the edge of the domain in the order
+    "log_modified_bessel_first_kind(-1.0, 3.0)"
   )
 
   private def moderate(name: String, x: IArray[Double]): Boolean =

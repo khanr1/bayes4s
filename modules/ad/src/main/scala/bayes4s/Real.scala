@@ -136,6 +136,16 @@ import scala.reflect.ClassTag
   *
   * // The chance that a Poisson count of mean z is below n: Q(n, z), differentiable in z.
   * def poissonBelow[A: Real](n: Int, z: A): A = Real[A].gammaQ(Real[A].const(n.toDouble), z)
+  *
+  * // The von Mises log density of an angle: its normaliser is log I_0 of the concentration, and
+  * // the gradient in the concentration comes with it.
+  * def vonMises[A: Real](angle: Double, mean: A, concentration: A): A =
+  *   val r = Real[A]
+  *   val normaliser = r.logModifiedBesselFirstKind(r.const(0.0), concentration)
+  *   r.minus(
+  *     r.times(concentration, r.cos(r.minus(r.const(angle), mean))),
+  *     r.plus(r.const(math.log(2.0 * math.Pi)), normaliser)
+  *   )
   * ```
   */
 trait Real[A]:
@@ -841,6 +851,44 @@ trait Real[A]:
       // 1 only the solve knows it.
       val (result, da, db, dp) = Incomplete.invIncBetaWithGradient(s, t, u)
       primitiveN(3, i => Real.third(a, b, p, i), result, i => Real.third(da, db, dp, i))
+
+  // --- the Bessel functions (docs/design.md, D-184) -----------------------------------------
+
+  /** Stan's `bessel_first_kind`: `J_v(x)` of integer order, with its derivative in `x`,
+    * `(J_{v-1} - J_{v+1}) / 2` ([[Special.besselFirstKind]] for the value).
+    */
+  def besselFirstKind(v: Int, x: A): A =
+    val (result, slope) = Bessel.firstKind(v, value(x))
+    primitive1(x, result, slope)
+
+  /** Stan's `bessel_second_kind`: `Y_v(x)` of integer order for `x > 0`, with its derivative in
+    * `x`, `(Y_{v-1} - Y_{v+1}) / 2` ([[Special.besselSecondKind]] for the value and the domain).
+    */
+  def besselSecondKind(v: Int, x: A): A =
+    val (result, slope) = Bessel.secondKind(v, value(x))
+    primitive1(x, result, slope)
+
+  /** Stan's `modified_bessel_first_kind`: `I_v(z)` of integer order, with its derivative in `z`
+    * ([[Special.modifiedBesselFirstKind]] for the value).
+    */
+  def modifiedBesselFirstKind(v: Int, z: A): A =
+    val (result, slope) = Bessel.modifiedFirstKind(v, value(z))
+    primitive1(z, result, slope)
+
+  /** Stan's `modified_bessel_second_kind`: `K_v(z)` of integer order for `z > 0`, with its
+    * derivative in `z` ([[Special.modifiedBesselSecondKind]] for the value and the domain).
+    */
+  def modifiedBesselSecondKind(v: Int, z: A): A =
+    val (result, slope) = Bessel.modifiedSecondKind(v, value(z))
+    primitive1(z, result, slope)
+
+  /** Stan's `log_modified_bessel_first_kind`: `log I_v(z)` for a real order `v >= -1` and
+    * `z >= 0`, with its partial derivatives in both, the order included
+    * ([[Special.logModifiedBesselFirstKind]] for the value and the domain).
+    */
+  def logModifiedBesselFirstKind(v: A, z: A): A =
+    val (result, dv, dz) = Bessel.logModifiedFirstKind(value(v), value(z))
+    primitive2(v, z, result, dv, dz)
 
   // --- vectorised primitives, with the defaults that define them ----------------------------
 

@@ -8,6 +8,41 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Mirroring the rest of Stan, phase 2 part 2: the Bessel functions, each with its derivative (6 December 2026)
+
+Added
+
+- **`besselFirstKind`, `besselSecondKind`, `modifiedBesselFirstKind`, `modifiedBesselSecondKind`
+  and `logModifiedBesselFirstKind` on `Real[A]`**, Stan's `bessel_first_kind`,
+  `bessel_second_kind`, `modified_bessel_first_kind`, `modified_bessel_second_kind` and
+  `log_modified_bessel_first_kind`. The four of integer order carry their derivative in the
+  argument, and the logarithm of `I_v` its derivatives in the order and the argument. They are
+  also free functions in `syntax`, and their `Double` values are in `Special` (D-184).
+- **Written from DLMF chapter 10; nothing is ported.** Stan takes the four of integer order from
+  Boost, and its `log_modified_bessel_first_kind` is derived from Boost. Each function changes
+  method where the one before stops being the accurate one: Miller's recurrence, Neumann's
+  series, Hankel's expansion with its angle in two doubles, a forward recurrence in two doubles,
+  the ascending series, the uniform expansion in the order with its exponent in two doubles, and
+  the trapezoidal rule for `K_0` and `K_1`.
+- **`scalar_functions.json`** gains the five functions at 288 points, and
+  **`BesselConventionsSuite`** holds their domains, edges, symmetries, half-integer orders and
+  the Wronskians across every change of method.
+- `reference/build_debye_polynomials.py` generates the uniform expansion's polynomials exactly.
+
+Differs from Stan
+
+- At 0, `Y_n` is `-Inf` and `K_n` is `+Inf`, with the derivatives of those limits, where Stan
+  throws; below 0 they are `NaN`. `log I_-1(0)` is `-Inf`, since `I_-1 = I_1`, where Stan returns
+  `+Inf`.
+- The derivative of `log I_v` in the order is computed at every order, 0 and 1 included.
+
+Found
+
+- **The derivative at an extremum of `J_n` or `Y_n` of order above about 13 is beyond D-181's
+  bound**, by up to 1.44 times on the development grid and up to 8 in a prototype at orders to
+  300: there the bound is a fraction of one unit of roundoff of the amplitude. The values hold
+  everywhere. The tolerance was not widened (D-184).
+
 ### The gradient again: each exponential once, with no number moved (6 December 2026)
 
 Every value, gradient, draw and node count is the same to the last bit (D-174, D-183). The work

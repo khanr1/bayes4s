@@ -833,7 +833,7 @@ private[bayes4s] object Incomplete:
     * `f` multiplies. At `(10, 1e-31)` the incomplete gamma's `D` is subnormal and `dP/da` is 74
     * times it, which would cost 37 units in the last place of `dP/da`.
     */
-  private def expTimes(hi: Double, lo: Double, f: Double): Double =
+  private[bayes4s] def expTimes(hi: Double, lo: Double, f: Double): Double =
     val m = math.abs(f)
     if hi >= NearSubnormal || !(m > 0.0 && m < Double.PositiveInfinity) then
       math.exp(hi) * (1.0 + lo) * f
@@ -968,7 +968,7 @@ private[bayes4s] object Incomplete:
     * hundredths of a unit of roundoff of 1, where `math.log`'s is half an ulp of the logarithm: 345
     * such units at 1e-300.
     */
-  private def logTwo(hi0: Double, lo0: Double): (Double, Double) =
+  private[bayes4s] def logTwo(hi0: Double, lo0: Double): (Double, Double) =
     val (hi, lo) = twoSum(hi0, lo0)
     val subnormal = hi < java.lang.Double.MIN_NORMAL
     val (h, l, shift) = if subnormal then (hi * Two54, lo * Two54, -54) else (hi, lo, 0)

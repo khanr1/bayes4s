@@ -137,6 +137,11 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `gamma_q` | `Real.gammaQ` |
 | `inc_beta` | `Real.incBeta` |
 | `inv_inc_beta` | `Real.invIncBeta` |
+| `bessel_first_kind` | `Real.besselFirstKind` |
+| `bessel_second_kind` | `Real.besselSecondKind` |
+| `modified_bessel_first_kind` | `Real.modifiedBesselFirstKind` |
+| `modified_bessel_second_kind` | `Real.modifiedBesselSecondKind` |
+| `log_modified_bessel_first_kind` | `Real.logModifiedBesselFirstKind` |
 | `softmax` | `Real.softmax` |
 | `log_softmax` | `Real.logSoftmax` |
 | `mean` | `Real.mean` |
@@ -201,8 +206,8 @@ its constraint gives: `Transform.of(Constraint.Ordered).constrain(u)` returns th
 Every function of the table on `Real` reads the model's scalar, so a model calls it and its gradient
 comes with it; `Phi`, `inv_Phi`, `digamma`, `logit`, `log1m_exp` and `log_diff_exp` also keep their
 `Double` forms in `Special` and `LogExp`, for the code around a model, and `gamma_p`, `gamma_q`,
-`inc_beta` and `inv_inc_beta` have theirs in `Special`. `cholesky_decompose` takes a
-`Double` today; on the tape it is planned with the rest, below.
+`inc_beta`, `inv_inc_beta` and the five Bessel functions have theirs in `Special`.
+`cholesky_decompose` takes a `Double` today; on the tape it is planned with the rest, below.
 
 ## Structure
 
@@ -381,7 +386,6 @@ distribution functions, 5 linear algebra on the tape and the multivariate famili
 
 | Stan | Planned |
 |---|---|
-| `bessel_first_kind`, `bessel_second_kind`, `modified_bessel_first_kind`, `modified_bessel_second_kind`, `log_modified_bessel_first_kind` | phase 2 |
 | `hypergeometric_1F0`, `hypergeometric_2F1`, `hypergeometric_3F2`, `hypergeometric_pFq` | phase 2 |
 | `uniform_*`, `double_exponential_*`, `skew_double_exponential_*`, `gumbel_*`, `exp_mod_normal_*`, `skew_normal_*` | phase 3 |
 | `inv_gamma_*`, `chi_square_*`, `inv_chi_square_*`, `scaled_inv_chi_square_*`, `weibull_*`, `frechet_*`, `rayleigh_*`, `loglogistic_*` | phase 3 |
