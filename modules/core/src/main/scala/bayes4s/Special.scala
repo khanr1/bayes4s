@@ -449,6 +449,40 @@ object Special:
   def logModifiedBesselFirstKind(v: Double, z: Double): Double =
     Bessel.logModifiedFirstKind(v, z)._1
 
+  // --- the hypergeometric functions (D-185) -----------------------------------------------------
+
+  /** `1F0(a; ; z) = (1 - z)^-a`, Stan's `hypergeometric_1F0`, for every `z < 1` where Stan stops
+    * at `|z| < 1`. At 1 it is the limit, and beyond 1 it is real only for `a` at 0 or a negative
+    * integer, where it is a polynomial; `NaN` elsewhere.
+    */
+  def hypergeometric1F0(a: Double, z: Double): Double = Hypergeometric.oneF0(a, z).value
+
+  /** Gauss's hypergeometric function `2F1(a1, a2; b; z)`, Stan's `hypergeometric_2F1`, for
+    * `z <= 1`, and at every `z` where `a1` or `a2` is 0 or a negative integer and the series
+    * ends. Written from DLMF chapter 15 ([[Hypergeometric]] says by which method where). `NaN`
+    * beyond 1 otherwise, where `b` is 0 or a negative integer that the series reaches, and where
+    * the arithmetic cannot vouch for a double; at 1 with `b <= a1 + a2`, the infinite limit.
+    */
+  def hypergeometric2F1(a1: Double, a2: Double, b: Double, z: Double): Double =
+    Hypergeometric.twoF1(a1, a2, b, z, partials = false).value
+
+  /** `3F2(a; b; z)`, Stan's `hypergeometric_3F2`, for three upper parameters and two lower ones:
+    * inside the unit circle, and at every `z` where the series ends. `NaN` for any other number
+    * of parameters, and wherever [[hypergeometricPFq]] is.
+    */
+  def hypergeometric3F2(a: IArray[Double], b: IArray[Double], z: Double): Double =
+    if a.length != 3 || b.length != 2 then Double.NaN
+    else Hypergeometric.pFq(a, b, z, partials = false).value
+
+  /** The generalized hypergeometric function `pFq(a; b; z)`, Stan's `hypergeometric_pFq`: for
+    * `p <= q` at every `z`, for `p = q + 1` inside the unit circle, and at every `z` where an
+    * upper parameter is 0 or a negative integer and the series ends, which Stan refuses beyond
+    * the unit circle and for `p > q + 1`. `NaN` elsewhere, and where the terms cancel beyond what
+    * two doubles hold.
+    */
+  def hypergeometricPFq(a: IArray[Double], b: IArray[Double], z: Double): Double =
+    Hypergeometric.pFq(a, b, z, partials = false).value
+
   // --- internals ----------------------------------------------------------------------------
 
   private val LogPi: Double = math.log(math.Pi)

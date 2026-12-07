@@ -3436,10 +3436,11 @@ in doubles leaves there is about `n²/(2x)` units of roundoff of the amplitude: 
 does not depend on `x`. The development grid holds the doubles nearest zeros and extrema of orders
 up to 34. Two of its 600 points of `Y` are beyond the bound, both at an extremum of `Y_21`: by 1.44
 times at 556.45 and by 1.10 at 889.61. In a prototype of the same methods, the doubles nearest the
-extrema of orders 20 to 300 were beyond it by 2 to 8 times. Stan's own derivative, `v f / x - f_(v+1)`, cancels the same way. The fixture's
-extrema are those of orders 0, 1 and 5, which hold; the tolerance was not widened, and no
-function was added to the suite's list of those that round their definition. The values meet
-their bound everywhere, since it counts what a rounding of the argument does.
+extrema of orders 20 to 300 were beyond it by 2 to 8 times. Stan's own derivative,
+`v f / x - f_(v+1)`, cancels the same way. The fixture's extrema are those of orders 0, 1 and 5,
+which hold; the tolerance was not widened, and no function was added to the suite's list of those
+that round their definition. The values meet their bound everywhere, since it counts what a
+rounding of the argument does.
 
 **References and tolerance.** `reference/build_scalar_function_fixtures.py` writes each value at
 50 digits:
@@ -3462,3 +3463,135 @@ identities that tie two methods together more tightly than the Wronskians' bound
 **Two helpers of `Incomplete` are shared.** `expTimes` and `logTwo`, private to `Incomplete` in
 D-182, are now private to the library: the uniform expansion's exponent uses both. The new code
 mutates nothing, so the register of D-13 still counts 31 sites.
+
+### D-185. The hypergeometric functions, each with its derivatives (phase 2, part 3)
+
+Part 3 of phase 2 puts on the tape Stan's `hypergeometric_1F0`, `hypergeometric_2F1`,
+`hypergeometric_3F2` and `hypergeometric_pFq`: members of `Real[A]` through D-180's hook, free
+functions in `syntax`, and `Double` forms in `Special`. `2F1` takes its four arguments one by one,
+as Stan's does; `3F2` and `pFq` take the upper parameters and the lower ones as two `IArray`s, as
+Stan's take two vectors. Each is differentiated in every argument, the parameters included. The
+numerics are one object, `Hypergeometric`, private to the library. With this part, phase 2 is
+complete.
+
+**Written from DLMF chapters 13, 15 and 16; nothing ported.** Stan's four functions take their
+values from Boost, which may not be ported (D-179), and Stan Math's own series for the
+derivatives (`grad_2F1.hpp`, `grad_F32.hpp`, `grad_pFq.hpp`) were not followed either: they sum
+logarithms of terms to a fixed precision of 1e-14, which is not the bound of D-181. Only the domain
+checks of Stan's files were read. NOTICE is unchanged.
+
+**One series, in two doubles.** `pFq(a; b; z)` is `sum_k t_k` with `t_0 = 1` and
+`t_(k+1) = t_k z prod (a_i + k) / ((k + 1) prod (b_j + k))` (DLMF 16.2.1). Each pass of it is
+carried in two doubles (106 bits): the terms, their products and the sum.
+
+- The derivative in `z` is `sum_k k t_k / z`, formed in the same pass from the terms before their
+  multiplication by `z`.
+- The derivative in a parameter obeys the same recurrence with one more term:
+  `d_(k+1) = r_k d_k + t_k dr_k`, where `r_k` is the ratio of two terms and `dr_k` is
+  `r_k / (a_m + k)` or `-r_k / (b_m + k)`. It takes one more pass a parameter. For an upper
+  parameter it is formed from the ratio without its factor `a_m + k`, so it stays finite where
+  that factor is 0.
+- A series stops when what is left of it is below an eighth of a unit of roundoff of its sum. The
+  bound on what is left is the geometric series of a bound on every later ratio: the ratio is
+  `|z|` times quotients `(a_i + k)/(b_j + k)`, each of which moves towards 1 from one side, so
+  the larger of each quotient and 1 bounds it from there on. It is applied once every factor is
+  positive. The suite holds that bound against the ratios themselves.
+
+**Nothing is returned that the arithmetic cannot vouch for.** Each pass keeps a bound on what
+rounding left in its sum: the `k`-th term is a product of `k` rounded ratios, so the terms are
+summed weighted by their index, and the partial sums with them. For a derivative in a parameter,
+whose two parts may cancel, the same recurrence is run on magnitudes. The bound is carried
+through the sums and products a transformation makes of the series. An output is given only where
+it is at most a quarter of a unit of roundoff of the output's own scale:
+
+- for the value, its size and what one rounding of `z` does to it;
+- for a partial, its size and the function's scale over the argument's, which is D-181's bound.
+
+Elsewhere the output is `NaN`. In practice two doubles hold a series whose terms cancel by up to
+about ten digits. Stan throws where Boost reports that it did not converge; these return `NaN`,
+as every function of `Real` does. The value is settled from the passes for the value alone, and
+before any partial is summed, so it is the same double whether or not the partials are asked for.
+
+**Where the series is summed.**
+
+- One that ends, because an upper parameter is 0 or a negative integer: at every `z` and for every
+  `p` and `q`. Stan's `hypergeometric_pFq` refuses `p > q + 1` away from 0, and `p = q + 1`
+  beyond the unit circle, a series that ends included.
+- One that does not end: for `p <= q` at every `z`, and for `p = q + 1` inside the unit circle.
+- A lower parameter at 0 or a negative integer gives `NaN`, unless the series ends before reaching
+  it, as in Stan.
+
+**`1F0(a; ; z)` is `(1 - z)^-a`** (DLMF 15.4.6), with the exponent `-a log(1 - z)` in two doubles.
+It is given for every `z < 1`, where Stan stops at `|z| < 1`. At 1 it is the limit. Beyond 1 it is
+real only for `a` at 0 or a negative integer, where it is a polynomial with no derivative in `a`.
+
+**`2F1` beyond its series.**
+
+- Below 0, Pfaff's transformation (DLMF 15.8.1) moves `z` to `w = z/(z - 1)`, between 0 and 1:
+  `(1 - z)^-a F(a, c - b; c; w)` or `(1 - z)^-b F(c - a, b; c; w)`. `c - b`, `1 - z` and `w` are
+  carried in two doubles, and so is the exponent of the power. The partial derivatives are those
+  of the transformed series by the chain rule, each with its bound.
+- Where the parameters say that one way has only positive terms, it is taken unmeasured: the
+  series for positive parameters above 0, one of Pfaff's two below 0. Elsewhere each open way is
+  summed once for its value, and the one whose terms cancel least is kept.
+- A way that cannot vouch for a value hands it to the next: a transformed series can overflow
+  before its factor brings it back, as at `(287.5, 0.5; 206.25; -155.5)`. A partial it cannot
+  vouch for is taken from the next as well, and the value stays the first way's: at
+  `(120.5, 3.5; 244.5; -375)` one of Pfaff's two gives the value and two of the partials, and the
+  other the two that overflowed in the first.
+- A polynomial is summed as it stands, or by Pfaff's transformation in the parameter that ends
+  it, which holds at every `z` but 1. At 0.9 the terms of `2F1(-10, 20; 3; z)` cancel by a factor
+  of 4e5 as they stand and of 43 once transformed.
+- At 1, Gauss's sum `Gamma(c) Gamma(c - a - b) / (Gamma(c - a) Gamma(c - b))` (DLMF 15.4.20) for
+  `c > a + b`. Its four log-gammas are formed in two doubles: with `c` at 12 and the function
+  near 1, one double left it 2.2 times its bound off. The derivatives are differences of
+  digammas, each formed as a difference where the arguments are positive. Where `c - a` or `c - b`
+  is 0 or a negative integer the sum is exactly 0, and its derivatives are those of `1/Gamma` at
+  its zero.
+- At 1 with `c <= a + b` the function diverges, and the result is the limit from below: infinite,
+  with the sign of `Gamma(c) / (Gamma(a) Gamma(b))`. Stan throws there.
+- Beyond 1 it is `NaN` unless the series ends: the function is not real there.
+
+**`1F1` has Kummer's transformation** (DLMF 13.2.39), `e^z 1F1(b - a; b; -z)`, chosen as Pfaff's
+is: `1F1(1; 2; -60)` is `1/60` to the last bit or so, where the series as it stands cancels by a
+factor of 1e26.
+
+**The derivative in a parameter that ends the series** is itself a series that does not end. It is
+given where that series converges: everywhere for `p <= q`, and inside the unit circle for
+`p = q + 1`. For `2F1` Pfaff's transformation gives it at every `z` below 0 as well, and Gauss's
+sum at 1. Beyond 1 the function of that parameter is not real, and the derivative is `NaN`; the
+other partials are given.
+
+**Limits, each a `NaN` and none a wrong number.**
+
+- A series that does not end, on the unit circle: `3F2` and `pFq` with `p = q + 1` at 1 and -1.
+  Stan's `hypergeometric_3F2` gives a value at 1 where `b1 + b2 > a1 + a2 + a3`. The series
+  converges there as a power of `k`, and reaches a double within a million terms only where that
+  excess is above about 3. `beta_neg_binomial`'s distribution function, in phase 4, is such a
+  sum, with one of the distribution's shapes as its excess: it needs a method of its own, which
+  this part does not provide. The sums a `beta_binomial` distribution function is made of end,
+  and are given.
+- `2F1` within about 4e-5 of 1 and below about -27000, where the series takes more than a million
+  terms. No transformation to `1 - z` or `1/z` is used.
+- `2F1` between 0 and 1 with parameters of both signs whose terms cancel beyond ten digits, and
+  `3F2` near -1 with large parameters. On the development grid this is 5 of 900 points of `2F1`
+  and 25 of 500 of `3F2`; each has terms that cancel by a factor above 4e10, but for one, whose
+  transformed series overflows.
+- `0F1`, `2F2` and the other shapes with `p <= q` at a negative argument where the terms cancel
+  beyond ten digits: below about -150 for `0F1`, and about -20 for `2F2`. Only `1F1` has a
+  transformation.
+
+**References and tolerance.** `reference/build_scalar_function_fixtures.py` writes each value at
+50 digits from mpmath's `hyper`, and each partial by mpmath's `diff`. Three things are asserted of
+mpmath in the generator: that it agrees to 1e-40 with the series summed term by term at 160
+digits, at every point inside the unit circle; that `2F1` below 0 agrees with Pfaff's
+transformation of it; and that Gauss's sum is its product of gamma functions. The fixture holds
+169 points in ten entries, under D-181's bounds with the constants of a series. A polynomial has
+entries of its own, where its degree is an argument that is not differentiated: the derivative in
+it does not exist beyond 1. `HypergeometricConventionsSuite` holds what the fixture does not
+reach: the domains and edges, the closed forms, the identities between two ways of computing, and
+that a series beyond two doubles is `NaN`.
+
+**One more helper of `Incomplete` is shared.** `stirlingRemainder` joins `expTimes` and `logTwo`
+as private to the library: Gauss's sum uses all three. The new code mutates nothing, so the
+register of D-13 still counts 31 sites.

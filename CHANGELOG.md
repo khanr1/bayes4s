@@ -8,6 +8,53 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Mirroring the rest of Stan, phase 2 part 3: the hypergeometric functions, each with its derivatives (7 December 2026)
+
+Phase 2 is complete with this part.
+
+Added
+
+- **`hypergeometric1F0`, `hypergeometric2F1`, `hypergeometric3F2` and `hypergeometricPFq` on
+  `Real[A]`**, Stan's `hypergeometric_1F0`, `hypergeometric_2F1`, `hypergeometric_3F2` and
+  `hypergeometric_pFq`, each with its partial derivatives in every parameter and in `z`. They are
+  also free functions in `syntax`, and their `Double` values are in `Special` (D-185).
+- **Written from DLMF chapters 13, 15 and 16; nothing is ported.** Stan takes the values from
+  Boost. Here one series is carried in two doubles, with the derivative in each parameter by one
+  more pass of the same recurrence. `2F1` is continued below 0 by Pfaff's transformation and
+  summed at 1 by Gauss's formula, with its log-gammas in two doubles; `1F1` has Kummer's
+  transformation. Where more than one way is open, the one whose terms cancel least is kept.
+- **Each pass carries a bound on what rounding left in it, and an output the bound cannot vouch
+  for is `NaN`**, never the digits that are left: in practice, a series whose terms cancel by
+  more than about ten digits.
+- **`scalar_functions.json`** gains ten entries at 169 points, and
+  **`HypergeometricConventionsSuite`** holds the domains, the edges, the closed forms and the
+  identities between two ways of computing.
+
+Differs from Stan
+
+- A series that ends is summed at every `z` and for every `p` and `q`. Stan's
+  `hypergeometric_pFq` refuses `p > q + 1` away from 0 and `p = q + 1` beyond the unit circle.
+- `1F0` is given for every `z < 1`, where Stan stops at `|z| < 1`.
+- Outside the domain the result is `NaN`, and at 1 the limit: `2F1` with `c <= a + b` is infinite
+  there, with the sign of its growth. Stan throws.
+- **`3F2` and `pFq` with `p = q + 1` are `NaN` on the unit circle unless the series ends.** Stan
+  gives `3F2` a value at 1 where `b1 + b2 > a1 + a2 + a3`. The sums a beta-binomial distribution
+  function needs end, and are given; the beta-negative-binomial's does not end, and phase 4 will
+  need a method for it.
+
+Found
+
+- **Gauss's sum from four log-gammas in one double is 2.2 times its bound off** where the function
+  is near 1 and a lower parameter is 12: the log-gammas are formed in two doubles.
+- **The digamma next to a pole needs the distance to the pole from both doubles of `c - a`**: from
+  one, a derivative at 1 was 2.1 times its bound off on the development grid.
+- **A transformation known to have only positive terms can still fail**: its series overflows
+  before its factor brings it back. The other ways are then tried.
+- **A mutation showed that the value could depend on whether the partials were asked for**: where
+  the preferred way could not vouch for a partial, the value was taken again from the best of all
+  the ways. No point was found where the two differ, and the rule now keeps the first value by
+  construction.
+
 ### Mirroring the rest of Stan, phase 2 part 2: the Bessel functions, each with its derivative (6 December 2026)
 
 Added

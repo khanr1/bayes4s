@@ -23,7 +23,7 @@ import bayes4s.testkit.ScalarFunction
 import weaver.Expectations
 import weaver.SimpleIOSuite
 
-/** Every scalar function of D-181, D-182 and D-184 against mpmath, on every interpreter.
+/** Every scalar function of D-181, D-182, D-184 and D-185 against mpmath, on every interpreter.
   *
   * The references are `scalar_functions.json`: values by mpmath at 50 significant digits, partial
   * derivatives by mpmath's numerical differentiation of the same definition — so a derivative typed
@@ -93,7 +93,17 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "bessel_second_kind",
     "modified_bessel_first_kind",
     "modified_bessel_second_kind",
-    "log_modified_bessel_first_kind"
+    "log_modified_bessel_first_kind",
+    "hypergeometric_1F0",
+    "hypergeometric_2F1",
+    "hypergeometric_2F1_at_one",
+    "hypergeometric_2F1_polynomial",
+    "hypergeometric_3F2",
+    "hypergeometric_3F2_polynomial",
+    "hypergeometric_pFq",
+    "hypergeometric_2F0_polynomial",
+    "hypergeometric_3F1_polynomial",
+    "hypergeometric_4F3_polynomial"
   )
 
   /** Stan's definition rounds on the way, in any evaluation in doubles: `Phi_approx` is
@@ -122,6 +132,22 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
           val ys = out[A](r, x)
           r.sum(r.vectorOf(ys.length)(i => r.times(r.const(i + 1.0), ys(i))))
       )
+
+  /** The shapes of the cases of `hypergeometric_pFq`, by their number of arguments: the upper
+    * parameters, the lower ones, then `z` (the generator has the same table).
+    */
+  private val PFqShapes: Map[Int, (Int, Int)] =
+    Map(2 -> (0, 1), 3 -> (1, 1), 4 -> (1, 2), 5 -> (2, 2), 7 -> (3, 3), 8 -> (4, 3))
+
+  /** `pFq(-n, a_2, ..., a_p; b; z)`, a series that ends: the degree `n` is read from the case, and
+    * the other parameters and `z` are the real arguments.
+    */
+  private def polynomial(p: Int, q: Int): IArray[Double] => DiffFn = args =>
+    fn([A] =>
+      (r: Real[A], x: IArray[A]) =>
+        val upper = r.vectorOf(p)(i => if i == 0 then r.const(-args(0)) else x(i - 1))
+        r.hypergeometricPFq(upper, x.slice(p - 1, p - 1 + q), x(p - 1 + q))
+    )
 
   /** Each Stan name of the fixture, as the library computes it from the case's arguments. The
     * integer arguments are read from the case; the `DiffFn` takes the real ones.
@@ -225,6 +251,38 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "log_modified_bessel_first_kind" -> first([A] =>
       (r: Real[A], x: IArray[A]) => r.logModifiedBesselFirstKind(x(0), x(1))
     ),
+    "hypergeometric_1F0" -> first([A] =>
+      (r: Real[A], x: IArray[A]) => r.hypergeometric1F0(x(0), x(1))
+    ),
+    "hypergeometric_2F1" -> first([A] =>
+      (r: Real[A], x: IArray[A]) => r.hypergeometric2F1(x(0), x(1), x(2), x(3))
+    ),
+    "hypergeometric_2F1_at_one" -> first([A] =>
+      (r: Real[A], x: IArray[A]) => r.hypergeometric2F1(x(0), x(1), x(2), r.const(1.0))
+    ),
+    "hypergeometric_2F1_polynomial" -> (args =>
+      fn([A] =>
+        (r: Real[A], x: IArray[A]) => r.hypergeometric2F1(r.const(-args(0)), x(0), x(1), x(2))
+      )
+    ),
+    "hypergeometric_3F2" -> first([A] =>
+      (r: Real[A], x: IArray[A]) => r.hypergeometric3F2(x.take(3), x.slice(3, 5), x(5))
+    ),
+    "hypergeometric_3F2_polynomial" -> (args =>
+      fn([A] =>
+        (r: Real[A], x: IArray[A]) =>
+          val upper = r.vectorOf(3)(i => if i == 0 then r.const(-args(0)) else x(i - 1))
+          r.hypergeometric3F2(upper, x.slice(2, 4), x(4))
+      )
+    ),
+    "hypergeometric_pFq" -> first([A] =>
+      (r: Real[A], x: IArray[A]) =>
+        val (p, q) = PFqShapes(x.length)
+        r.hypergeometricPFq(x.take(p), x.slice(p, p + q), x(p + q))
+    ),
+    "hypergeometric_2F0_polynomial" -> polynomial(2, 0),
+    "hypergeometric_3F1_polynomial" -> polynomial(3, 1),
+    "hypergeometric_4F3_polynomial" -> polynomial(4, 3),
     "mean" -> first([A] => (r: Real[A], x: IArray[A]) => r.mean(x)),
     "variance" -> first([A] => (r: Real[A], x: IArray[A]) => r.variance(x)),
     "sd" -> first([A] => (r: Real[A], x: IArray[A]) => r.sd(x)),
@@ -377,7 +435,12 @@ object ScalarFunctionsSuite extends SimpleIOSuite with Approx:
     "bessel_second_kind(300.0, 1.0)", // has overflowed: -Inf, and a difference of infinities
     "log_modified_bessel_first_kind(-0.999999, 0.5)", // the step of 2e-6 crosses the order -1
     "log_modified_bessel_first_kind(-1.0, 0.5)", // at the edge of the domain in the order
-    "log_modified_bessel_first_kind(-1.0, 3.0)"
+    "log_modified_bessel_first_kind(-1.0, 3.0)",
+    "hypergeometric_1F0(2.0, 0.999999999999)", // 1e-12 from the edge at 1: the step crosses it
+    "hypergeometric_2F1(2.5, 1.5, 4.0, 0.999)", // grows as log(1 - z), and bends on the step's scale
+    "hypergeometric_2F1_at_one(2.0, 3.0, 5.000001)", // c - a - b is 1e-6: the step crosses 0
+    // c - a is 1.1e-3 from -2, a pole of the derivatives, which bend on the step's scale
+    "hypergeometric_2F1_at_one(1.2757376764813353, -2.005630123542339, -0.7253226287016907)"
   )
 
   private def moderate(name: String, x: IArray[Double]): Boolean =

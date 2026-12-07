@@ -4207,3 +4207,176 @@ code calls them. Two helpers of `Incomplete` are now visible inside the library 
 as they were. NOTICE is unchanged, since nothing was ported. No existing value, gradient or draw
 can have moved, so the harness of D-174 and the benchmarks were not rerun for this part. The grid
 and its harness are not committed.
+
+## Mirroring Stan, phase 2 part 3 — the hypergeometric functions, each with its derivatives (D-185)
+
+Four names of Stan's go on the tape: `hypergeometric_1F0`, `hypergeometric_2F1`,
+`hypergeometric_3F2` and `hypergeometric_pFq`, each with its partial derivatives in every parameter
+and in `z`. Every one is held to a reference that is not this library.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| every value, at 169 points in ten entries: `1F0` from -1e10 to within 1e-12 of 1; `2F1` below 1, with parameters of both signs and up to 1000, down to -2e4, either side of -1 and up to 0.999; Gauss's sum at 1, next to a pole and with a lower parameter of 2000; `3F2` inside the unit circle; `0F1`, `1F1`, `1F2`, `2F2`, `3F3` and `4F3`; polynomials of `2F1`, `3F2`, `2F0`, `3F1` and `4F3` at every `z`, 1 and beyond it included | mpmath's `hyper` at 50 digits (`reference/build_scalar_function_fixtures.py`). Asserted there to 1e-40: that it agrees with the series summed term by term at 160 digits inside the unit circle, with Pfaff's transformation of `2F1` below 0, and with Gauss's product of gamma functions at 1 | D-181's bound with the constants of a series: `64 u` of the function and of what a rounding of each argument does to it |
+| every partial derivative at those points; for a polynomial, in every argument but the degree | mpmath's `diff` of the same definition | D-181's bound, `C_g` = 256 |
+| the tape's value and gradient | `Double`'s, the dual-number oracle, central differences | as in D-181; four more points that central differences cannot measure are listed, and the list is asserted: `1F0(2; 1 - 1e-12)`, `2F1(2.5, 1.5; 4; 0.999)`, and Gauss's sum at `(2, 3; 5.000001)` and next to a pole of its derivatives |
+| the domains and edges: non-finite arguments, `1F0` at 1 and beyond it, `2F1` beyond 1 and its infinite limits at 1, a lower parameter at 0 or a negative integer, the sizes `3F2` takes, a series that does not end on the unit circle and beyond it, every function at 0 | the limits themselves, and Stan's files for where it throws | `HypergeometricConventionsSuite`: exact |
+| closed forms: `-log(1 - z)/z` from -5000 to 0.99, `asin`, `atan`, `(1 - z)^-a` with exponents to 666, Gauss's sums 2, `pi/2` and `4/pi`, Chu and Vandermonde's, `(e^z - 1)/z` from -600 to 600, `e^z`, `cos`, `sinh`, a polynomial of `2F0` with its slopes, Saalschütz's sum | `java.lang.Math`, and DLMF 15.4 and 16.4.3 | 4 to 32 `u`, stated with each |
+| two ways of computing against each other: Euler's transformation; the two upper parameters exchanged, below 0 as above; the slope in `z` against the function of the parameters raised by 1; a `3F2` that shares a parameter against the `2F1` without it | DLMF 15.8.1 and 16.3.1 | 8 to 32 `u`; 64 for the exchanged slopes |
+| the slope in the parameter that ends a series, for `2F1` from -40 to 0.9 and for `3F2` inside the unit circle | a central difference of the function in that parameter | 1e-7 |
+| at 1, the slope in `a` where `b` is 1e-9, a difference of two digammas that agree to nine digits | the trigamma and tetragamma functions at 3 | `32 u` |
+| the stop rule's bound on every later ratio of two terms, at nine shapes, five starts each and 600 terms from each | the ratios themselves | `16 u` |
+| what is declined: `0F1(; 1/2; -2500)`, which is `cos(100)` of terms that reach 1e42, and a `3F2` of degree 40 that is 2e-5 of terms that reach 1e22; three slopes in the parameter that ends a series, one of them 0.045 of terms that reach 2e21 | the terms themselves, summed by mpmath | `NaN` |
+| a development grid, not committed: 4850 points, 300 of `1F0`, 900 of `2F1` below 1, 300 at 1, 400 polynomials of `2F1`, 500 of `3F2` and 400 of its polynomials, and 1450 of six other shapes | mpmath at 75 digits, and its central differences with a step of 1e-30 | the same bounds |
+
+**How close.** As shares of their bounds:
+
+- At the fixture's points, the values are within 0.0074 for `1F0`, 0.016 for `2F1` below 1 and for
+  Gauss's sum, 0.0058 for the shapes of `pFq`, and below 0.005 for `3F2` and every polynomial.
+- The partials there are within 0.0089 for `1F0`, 0.0056 for `2F1`, 0.0060 for Gauss's sum, and
+  below 0.005 for `3F2` and every polynomial. For the shapes of `pFq` they are within 0.057, at
+  the derivative in `z` of `1F1(0.013; 500; -600)`.
+- On the grid, no value and no partial is beyond its bound. The values are within 0.031 for `2F1`
+  and for `1F1`, 0.014 for `1F0`, 0.013 for the polynomials of `2F1`, 0.0097 for Gauss's sum, and
+  below 0.005 for every other shape.
+- The partials on the grid are within 0.027 for `1F1`, 0.021 for `2F1` and for Gauss's sum,
+  0.0057 for `1F0`, and 0.004 for every other shape.
+
+**What the grid declined.** 42 values of the 4850 are `NaN` by design:
+
+- 5 of 900 for `2F1`: four between 0.6 and 0.8 with an upper parameter above 30 and the other
+  below -15, and one at -318;
+- 25 of 500 for `3F2`, between -1 and -0.5 with parameters up to 22;
+- 4 of 400 for the polynomials of `3F2`, of degree 16 to 24 at 1 or beyond it;
+- 6 of 250 for `2F2` and 2 of 150 for `3F3`, at arguments from -20 to -37.
+
+At every one the terms cancel by a factor of at least 4.4e10, and up to 1e73, but for one: at
+`2F1(280.77, 2.72; 64.78; -318.16)` the series of one transformation overflows before its factor
+brings it back, and the other cancels. 42 partials of about 19000 are declined where the value is
+given. 15 of them are the slope in the parameter that ends a `2F1` of degree 14 to 30: ten between
+0.7 and 1, where Pfaff's argument is below -1 and the series as it stands cancels, and five below
+-100.
+
+**How much the bound declines that was right.** With every summed partial accepted, 27 of those
+42 are given, and 25 of them are within their bounds. The other two are wrong, both slopes in the
+parameter that ends a `3F2`: one by 252 times its bound, the other by 3.8e11 times. The test of
+the declined slopes holds a point of each kind. At `3F2(0, 1, 8; 5, -29.5; -0.8)` the slope left
+unvouched is 0.04539163316, and the slope is 0.04539163313.
+
+**The slowest.** `2F1(2, 0.5; 5; -20000)` takes 230 ms for the value and its four partials, at
+several hundred thousand terms a pass. A series is given a million terms: within about 4e-5 of 1
+and below about -27000, `2F1` is `NaN`.
+
+**SciPy**, compared at generation time and not trusted, agrees with mpmath to 2.4e-15 at the points
+of `2F1` where it answers. Its `hyp2f1` is `NaN` at five of the fixture's points:
+`(1e-3, 1.5; 2000)` and `(300, 200; 600)` at 1, and `(10, 0.013; 1000; -1000)`,
+`(120.5, 3.5; 244.5; -375)` and `(287.5, 0.5; 206.25; -155.5)`. At Gauss's sum next to a pole it
+is 2.6e-13 off, and its `hyp1f1(0.013, 500, -600)` is 1.9e-14 off.
+
+### Mutations (6.6)
+
+Each was applied, both suites run, and the change reverted, by a script. Forty of the 44 were
+caught.
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| the arithmetic in two doubles | a product without its low parts | nine tests: `-log(1 - z)/z` at -5000, Gauss's sums, `cos(10)`, Saalschütz's sum, the values at `2F1(12.5, -6.5; 2.25; 0.7)` |
+| the stop | at a tail of 1e-10 of the sum | fourteen tests |
+| the stop rule's bound | `\|z\|` alone, without the quotients above 1 | the bound against the ratios: at `1F0(5; 0.5)` a ratio is 1.57 times it |
+| the slope in `z` | terms weighted by `k`, not `k + 1` | `2F0`'s slope; the slope against the raised function; the partials; central differences |
+| the slope in an upper parameter | without the term's own part | seven tests: `2F0`'s slope, the slope in the parameter that ends a series, the partials |
+| the slope in a lower parameter | its second part added | the partials, at `2F1(1, 1; 2; 0.5)`; central differences |
+| the rounding bound | set to 0 | `0F1(; 1/2; -2500)` is 3.6e10, not `NaN` |
+| the acceptance | of any error | the same |
+| the acceptance of a partial | of any error | the declined slope at `3F2(0, 1, 8; 5, -29.5; -0.8)` is a number |
+| a way that cannot vouch for its value | not handed to the others | `(1 - z)^-a` at `(-55.5, -1e5)`; the values and the partials at `2F1(287.5, 0.5; 206.25; -155.5)` |
+| a partial the first way cannot vouch for | not taken from the others | the partials at `2F1(120.5, 3.5; 244.5; -375)` |
+| a lower parameter at a pole, at 0 | refused only where the series ends before it | the lower parameter at 0 or a negative integer |
+| Pfaff's argument | `z/(z - 1)` in one double | `-log(1 - z)/z` at -5000; the values and the partials at `2F1(2, 0.5; 5; -2e4)` |
+| Pfaff's exponent | in one double | `(1 - z)^-a` at `(-0.5, -7)`; the values at `2F1(10, 0.013; 1000; -1000)` |
+| Pfaff's sign beyond 1 | always positive | `(1 - z)^3` at 2.5; the polynomials' values and partials |
+| Pfaff's `c - b` | in one double | the values and the partials at `2F1(10, 0.013; 1000; -1000)` |
+| Pfaff's slope in `z` | its second part added | the slope against the raised function; the partials; central differences |
+| Pfaff's slope in its power | without `log(1 - z)` times the function | the exchanged parameters; the slope in the parameter that ends a series; the partials |
+| the same slope beyond 1 | given, not `NaN` | the slope in the parameter that ends a series, beyond 1 |
+| Pfaff's slope in `c` | without the transformed parameter's part | the partials; central differences |
+| Pfaff's slope in the other parameter | its sign | the exchanged parameters; the partials; central differences |
+| Kummer's slope in `z` | its second part added | the slope against the raised function; the partials; central differences |
+| Kummer's slope in `b` | without the transformed parameter's part | the partials; central differences |
+| Kummer's `b - a` | in one double | the values at `1F1(0.013; 500; -600)` |
+| Kummer's transformation | not used | `(e^z - 1)/z` at -600 is `NaN`; the values and the partials at `1F1(1; 2; -60)` |
+| Gauss's log-gammas | in one double | Chu and Vandermonde's sum; the values at `(1e-3, 1.5; 2000)`; the partials at `(300, 200; 600)` |
+| Gauss's digammas | subtracted as they stand | the slope in `a` where `b` is 1e-9: seven digits of it |
+| Gauss's slope in `c` | its two steps added | the partials, at `(1, 1; 3)`; central differences |
+| Gauss's slope in `z` | `a b / (c - a - b)` | the slope against the raised function; the partials; central differences |
+| the polynomial's slope in `z` at 1 | one factor more | the slope in `z` at 1, at `2F1(-2, 3; 3/2; 1)` |
+| Gauss's sum at its zero | the parity of the pole exchanged | the partials at `(-2.5, 1.5; 0.5)`; central differences |
+| the infinite limit at 1 | `+Inf` in `c` too | `2F1` at 1 where it diverges |
+| the digamma next to a pole | the distance from one double | the partials next to the pole, at `(1.2757, -2.0056; -0.7253)` |
+| `1F0`'s exponent | in one double | `(1 - z)^-a` at `(7.5, -300)` |
+| `1F0`'s slope in `a` | its sign | the partials; central differences |
+| `1F0`'s slope at 1 | 0 for `a = -1` | `1F0` at 1 |
+| `hypergeometric2F1` | the first two parents exchanged | seven tests |
+| `hypergeometricPFq` | the lower parents in reverse | the partials of `3F2`; central differences |
+| `hypergeometric1F0` | its two partials exchanged | five tests |
+| `hypergeometric3F2` | any number of parameters | the sizes `3F2` takes |
+| the unit circle | summed, not refused | none (below) |
+| the ways, measured | not sorted by how far they cancel | none (below) |
+| the best way, where it cannot vouch | the next not tried | none (below) |
+| the first way's value, where a partial is taken elsewhere | taken again from the best of all | none (below) |
+
+Points and tests added in this part, with what each found or catches:
+
+- **The first run of the grid** found two partials beyond their bound, by 2.1 and 1.8 times, at
+  Gauss's sum next to a pole of its derivatives: the digamma was given `c - a` rounded to one
+  double. It now takes the distance to the pole from both. The point is in the fixture. The same
+  run found 14 values declined where the transformation chosen unmeasured overflowed, and the
+  others are now tried: `2F1(287.5, 0.5; 206.25; -155.5)` is in the fixture.
+- **The first run of the mutations**, of 42, had seven survivors and one that did not compile.
+  Five of the seven have a test now:
+  - `c - b` and `b - a` in one double: `2F1(10, 0.013; 1000; -1000)`, `(-0.013, 10; 1000; -1000)`
+    and `1F1(0.013; 500; -600)`, where the rounded difference moves the value by 714 and 165
+    units of roundoff, ten and two and a half times the bound.
+  - the stop rule's bound: it is now held against the ratios themselves. A sum stopped by `|z|`
+    alone would still be within every bound of the fixture, since the stop is at an eighth of a
+    unit and the bound is at 64.
+  - the digammas subtracted: the test written for it was vacuous, its tolerance absolute. It is
+    now `32 u` of the slope.
+  - the acceptance of a partial: the first test written for it held a slope that is declined for
+    another reason, its series not converging. The grid, run with every partial accepted, gave
+    the two points where the bound is what declines a wrong number.
+- **One mutation showed a fault that no test had.** With the slope in an upper parameter broken,
+  the tape's value at `2F1(2, 3; 4; -3)` was no longer `Double`'s to the bit: where the way chosen
+  unmeasured could not vouch for a partial, the value was taken again from the best of all the
+  ways. The value now stays the first way's, and the same mutation no longer moves it. No point
+  was found where the two rules differ as the code stands: none among 70000 of `2F1` and 20000 of
+  `1F1` drawn at random, and not at `2F1(120.5, 3.5; 244.5; -375)`, where one way gives the value
+  and the other two of the partials. Two mutations were added for the rule, 44 in all.
+
+The four mutations that survive change no result that a test could hold:
+
+- **The unit circle, summed.** The stop rule never settles there, and the answer is the same
+  `NaN` after a million terms. The condition saves them.
+- **The choice among the ways that vouch**, in its three forms. Every way that vouches for its
+  value is within a quarter of a unit of roundoff of it by the bound, so the order chooses among
+  right answers. The grid was run under two of them: with the ways unsorted, and with only the
+  best one tried, no value or partial is declined that was not, and none moves beyond 0.031 of
+  its bound. The order is kept for its margin: the way that cancels least has the most digits to
+  spare.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 761 tests, 29 of them new: the conventions suite. `sbt slow:test` passes with 37, and
+`docs/mdoc` and `doc` compile every example, the arcsine and the moment generating function in
+`Real`'s doc included. The eight scripts pass. `check-stan-coverage.py` counts the four names as
+mapped, and with `--through-phase 2` finds no row still planned for the phase: phase 2 is
+complete. The register of local mutation still counts 31 sites: the new code mutates nothing.
+
+The generator, run whole, reproduces the committed `scalar_functions.json` byte for byte: 95
+functions and 1045 cases.
+
+The four functions are new members, on `Real` through the hook and in `Special`, and no existing
+code calls them. One more helper of `Incomplete` is visible inside the library and is otherwise as
+it was. NOTICE is unchanged, since nothing was ported. No existing value, gradient or draw can have
+moved, so the harness of D-174 and the benchmarks were not rerun for this part. The grid and its
+harness are not committed.

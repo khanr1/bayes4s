@@ -879,7 +879,7 @@ private[bayes4s] object Incomplete:
   /** `mu(a) = lgamma(a) - (a - 1/2) log a + a - log(2 pi)/2`, for `a >= 10`, by Stirling's series
     * (DLMF 5.11.1) to the term in `a^-13`, the next being below 3e-17 at `a = 10`.
     */
-  private def stirlingRemainder(a: Double): Double =
+  private[bayes4s] def stirlingRemainder(a: Double): Double =
     val inv = 1.0 / a
     val inv2 = inv * inv
     inv * (1.0 / 12.0 + inv2 * (-1.0 / 360.0 + inv2 * (1.0 / 1260.0 + inv2 * (-1.0 / 1680.0 +

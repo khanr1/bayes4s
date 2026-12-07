@@ -144,6 +144,17 @@ object syntax:
   def modifiedBesselFirstKind[A: Real](v: Int, z: A): A = Real[A].modifiedBesselFirstKind(v, z)
   def modifiedBesselSecondKind[A: Real](v: Int, z: A): A = Real[A].modifiedBesselSecondKind(v, z)
   def logModifiedBesselFirstKind[A: Real](v: A, z: A): A = Real[A].logModifiedBesselFirstKind(v, z)
+  def hypergeometric1F0[A: Real](a: A, z: A): A = Real[A].hypergeometric1F0(a, z)
+
+  def hypergeometric2F1[A: Real](a1: A, a2: A, b: A, z: A): A =
+    Real[A].hypergeometric2F1(a1, a2, b, z)
+
+  def hypergeometric3F2[A: Real](a: IArray[A], b: IArray[A], z: A): A =
+    Real[A].hypergeometric3F2(a, b, z)
+
+  def hypergeometricPFq[A: Real](a: IArray[A], b: IArray[A], z: A): A =
+    Real[A].hypergeometricPFq(a, b, z)
+
   def mean[A: Real](xs: IArray[A]): A = Real[A].mean(xs)
   def variance[A: Real](xs: IArray[A]): A = Real[A].variance(xs)
   def sd[A: Real](xs: IArray[A]): A = Real[A].sd(xs)

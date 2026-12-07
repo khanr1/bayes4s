@@ -27,6 +27,10 @@ The Bessel functions of D-184 are mpmath's own for `J` and `Y`. `I` is its ascen
 `K` the recurrence in the order from mpmath's `K_0` and `K_1`, each asserted to agree with mpmath's
 function at a few points: mpmath's own are too slow, or fail, at the largest orders.
 
+The hypergeometric functions of D-185 are mpmath's `hyper`, asserted to agree with the series
+summed term by term and, for 2F1 below 0, with Pfaff's transformation of it. A polynomial is given
+its degree `n` as an argument that is not differentiated, the upper parameter being `-n`.
+
 The functions on vectors are written as scalars a suite can differentiate: `log_softmax` and
 `softmax` as the weighted sum of their components with the weights 1, 2, 3, ... ; `distance` and
 `squared_distance` take their two vectors one after the other.
@@ -856,6 +860,213 @@ def scipy_log_modified_first(v, z):
 
 entry("log_modified_bessel_first_kind", log_modified_first, LOG_MODIFIED,
       scipy_fn=scipy_log_modified_first)
+
+# ---- hypergeometric functions (D-185) -----------------------------------------------------------
+# pFq(a; b; z) is mpmath's `hyper`, which sums the series where it converges, raises its working
+# precision until the terms that cancel are resolved, and continues 2F1 beyond the unit circle.
+# Three things are asserted of it here, since the suites hold the library to nothing else: that it
+# agrees with the series summed term by term at 160 digits, at the points inside the unit circle;
+# that 2F1 at a negative argument agrees with Pfaff's transformation of it (DLMF 15.8.1), which
+# mpmath evaluates by another route; and that it is real.
+
+HYPER = dict(maxprec=10 ** 5, maxterms=10 ** 7)
+
+
+def real_part(x, args):
+    assert mp.im(x) == 0, ("not real", args, x)
+    return mp.re(x)
+
+
+def hyper(a, b, z):
+    return real_part(mp.hyper(list(a), list(b), z, **HYPER), (a, b, z))
+
+
+def summed(a, b, z, most=10 ** 6):
+    """The series itself (DLMF 16.2.1) at 160 digits, to a term below 1e-70 of the sum: enough
+    where the terms cancel by 40 digits, as they do at -0.999."""
+    with mp.workdps(160):
+        term, total = mp.mpf(1), mp.mpf(1)
+        for k in range(most):
+            below = (k + 1) * mp.fprod(M(x) + k for x in b)
+            ratio = mp.fprod(M(x) + k for x in a) * M(z) / below
+            term = term * ratio
+            total += term
+            if term == 0 or (abs(term) < mp.mpf("1e-70") * abs(total) and abs(ratio) < 1):
+                return total
+        raise ValueError(("the series did not settle", a, b, z))
+
+
+def one_f0(a, z):
+    """1F0(a; ; z) = (1 - z)^-a (DLMF 15.4.6)."""
+    return (1 - z) ** (-a)
+
+
+def two_f1(a, b, c, z):
+    return hyper((a, b), (c,), z)
+
+
+def two_f1_at_one(a, b, c):
+    return two_f1(a, b, c, mp.mpf(1))
+
+
+def three_f2(a1, a2, a3, b1, b2, z):
+    return hyper((a1, a2, a3), (b1, b2), z)
+
+
+# The shapes of the cases of `hypergeometric_pFq`, by their number of arguments: the upper
+# parameters, the lower ones, then z.
+PFQ_SHAPES = {2: (0, 1), 3: (1, 1), 4: (1, 2), 5: (2, 2), 7: (3, 3), 8: (4, 3)}
+def p_f_q(*args):
+    p, q = PFQ_SHAPES[len(args)]
+    return hyper(args[:p], args[p:p + q], args[-1])
+
+
+def polynomial(p, q):
+    """pFq(-n, a_2, ..., a_p; b; z) as a function of the degree n, the other parameters and z."""
+    def fn(n, *rest):
+        return hyper((-int(n),) + rest[:p - 1], rest[p - 1:p - 1 + q], rest[-1])
+    return fn
+
+
+# 1F0: exponents of both signs and of every size, and arguments from -1e10 to within 1e-12 of 1,
+# where Stan stops at -1; the power overflowing, and underflowing.
+ONE_F0 = [
+    (1.0, 0.5), (2.5, 0.3), (0.5, -0.5), (-0.5, 0.75), (-3.0, 0.9), (-1.0, -2.5), (10.0, 0.9),
+    (50.0, 0.999999), (0.0, 0.3), (2.0, 0.0), (1.5, 1e-8), (1.5, -1e-8), (3.0, -1.0),
+    (0.25, -1000.0), (7.5, -1e10), (-7.5, -1e10), (1e-10, 0.5), (300.0, 0.999999),
+    (-300.0, 0.999999), (2.0, 0.999999999999), (1e5, 1e-3), (-1e5, -1e-3), (100.0, -1e5),
+]
+entry("hypergeometric_1F0", one_f0, ONE_F0)
+for a, z in [(1.0, 0.5), (2.5, 0.3), (-0.5, 0.75), (3.0, -0.9)]:
+    agrees("1F0", one_f0(M(a), M(z)), summed((a,), (), z), (a, z))
+
+# 2F1 below 1. Positive parameters, where every term is positive; parameters of both signs, where
+# the terms cancel; a lower parameter below 0; either side of -1, and far below it, where the
+# function is continued, and with an upper parameter of 287, where one transformation overflows
+# and the other does not, with one of 120, where the first gives the value and the second two of
+# the derivatives, and with parameters of 1000 and 0.013, whose difference no double holds;
+# near 1, where the series is slow; and polynomials inside the unit circle and below it, where the
+# derivative in the parameter that ends the series is a series that does not end.
+TWO_F1 = [
+    (1.0, 1.0, 2.0, 0.5), (0.5, 0.5, 1.5, 0.25), (1.0, 2.0, 3.0, 0.9), (2.5, 1.5, 4.0, 0.99),
+    (2.5, 1.5, 4.0, 0.999), (0.1, 0.2, 0.3, 0.7), (10.0, 20.0, 30.0, 0.5), (30.0, 40.0, 50.5, 0.95),
+    (1e-8, 1.0, 1.0, 0.5), (1.0, 1.0, 1000.0, 0.999), (100.0, 1.0, 101.0, 0.5),
+    (2.0, 3.0, 4.0, 0.0), (1.0, 2.0, 3.0, 1e-10), (3.0, 4.0, 5.0, -1e-12),
+    (-0.5, 0.5, 1.0, 0.8), (-2.5, 3.0, 1.5, 0.6), (-10.5, 2.0, 3.0, 0.4), (3.0, -7.3, -2.5, 0.3),
+    (-0.1, -0.2, -0.3, 0.5), (12.5, -6.5, 2.25, 0.7),
+    (1.0, 1.0, 2.0, -1.0), (1.0, 1.0, 2.0, -0.5), (0.5, 1.0, 1.5, -1.0), (2.0, 3.0, 4.0, -3.0),
+    (2.5, 1.5, 4.0, -50.0), (7.5, 1.32, 1.397, -204.0), (1.0, 2.0, 3.0, -5.0),
+    (0.1, 0.2, 0.3, -1000.0), (2.0, 0.5, 5.0, -2e4), (-2.5, 3.0, 1.5, -0.7),
+    (-0.5, -1.5, 2.5, -8.0), (3.0, -7.3, -2.5, -0.4), (20.0, 0.5, 30.0, -15.0),
+    (4.0, 9.5, 2.5, -0.999), (4.0, 9.5, 2.5, -1.001), (287.5, 0.5, 206.25, -155.5),
+    (10.0, 0.013, 1000.0, -1000.0), (-0.013, 10.0, 1000.0, -1000.0),
+    (120.5, 3.5, 244.5, -375.0),
+    (-2.0, 3.0, 4.0, 0.5), (-5.0, 2.5, 1.5, -0.9), (1.5, -3.0, 2.0, 0.3), (-10.0, 20.0, 3.0, 0.2),
+    (-3.0, 2.5, 1.5, -4.0), (2.0, -4.0, 3.5, -1.0), (-6.0, 1.5, 2.5, -300.0),
+]
+entry("hypergeometric_2F1", two_f1, TWO_F1,
+      scipy_fn=lambda a, b, c, z: sp.hyp2f1(a, b, c, z))
+for a, b, c, z in TWO_F1:
+    with mp.workdps(60):
+        if 0 < abs(z) < 1:
+            agrees("2F1", two_f1(M(a), M(b), M(c), M(z)), summed((a, b), (c,), z), (a, b, c, z))
+        if z < 0:
+            w = M(z) / (M(z) - 1)
+            agrees("2F1 by Pfaff", two_f1(M(a), M(b), M(c), M(z)),
+                   (1 - M(z)) ** (-M(a)) * two_f1(M(a), M(c) - M(b), M(c), w), (a, b, c, z))
+
+# 2F1 at 1 (Gauss's sum, for c > a + b): near 1 with a lower parameter of 2000; large; of either
+# sign; with c - a - b small, where it is large; 0, where c - b is a negative integer; and with
+# c - a within 1e-3 of one, where the derivatives are the reciprocal of that distance.
+AT_ONE = [
+    (1.0, 1.0, 3.0), (0.5, 0.5, 1.5), (0.1, 0.2, 5.0), (1e-3, 1.5, 2000.0),
+    (-0.0835, -1.752, 12.42), (2.5, 3.5, 6.5), (2.0, 3.0, 5.000001), (-0.5, -0.5, 1.0),
+    (-2.5, 1.5, 0.5), (-1.5, -2.5, -0.75), (-3.3, 0.7, -1.2), (10.5, 20.25, 31.0),
+    (300.0, 200.0, 600.0), (1.0, 2.0, 4.5), (0.25, 0.75, 3.0),
+    (1.2757376764813353, -2.005630123542339, -0.7253226287016907), (1.5, 1e-9, 4.5),
+]
+entry("hypergeometric_2F1_at_one", two_f1_at_one, AT_ONE,
+      scipy_fn=lambda a, b, c: sp.hyp2f1(a, b, c, 1.0))
+for a, b, c in AT_ONE:
+    with mp.workdps(60):
+        gauss = mp.gammaprod([M(c), M(c) - M(a) - M(b)], [M(c) - M(a), M(c) - M(b)])
+        assert abs(two_f1_at_one(M(a), M(b), M(c)) - gauss) <= mp.mpf("1e-40") * max(abs(gauss), 1)
+
+# Polynomials, 2F1(-n, b; c; z), at every z: beyond 1, at 1, far below -1; with terms that cancel
+# by ten digits; with a lower parameter that is a negative integer beyond the degree; and of
+# degree 25 at 0.75, where the library declines the derivative in the parameter that ends it.
+TWO_F1_POLYNOMIAL = [
+    (2, 3.0, 4.0, 0.5), (3, 2.5, 1.5, 2.0), (5, 1.5, 2.5, 10.0), (4, 2.0, -7.0, 0.6),
+    (4, 2.0, -7.0, 3.0), (10, 20.0, 3.0, 0.9), (20, 4.5, 2.5, 0.99), (30, 12.5, 7.5, -40.0),
+    (3, 2.0, 5.0, 1.0), (50, 10.0, 12.0, 1.0), (6, 8.5, 2.0, 1.0), (2, 3.0, 4.0, -1.0),
+    (1, 5.0, 3.0, 1e6), (0, 5.0, 3.0, 0.7), (8, -3.5, 2.5, 1.5), (40, 1.0, 1.0, 0.5),
+    (25, 9.5, 4.0, 0.75),
+]
+entry("hypergeometric_2F1_polynomial", polynomial(2, 1), TWO_F1_POLYNOMIAL, real=[1, 2, 3])
+
+# 3F2 inside the unit circle, where its series converges: the same kinds of points.
+THREE_F2 = [
+    (1.0, 1.0, 1.0, 2.0, 2.0, 0.5), (1.0, 2.0, 3.0, 4.0, 5.0, 0.9),
+    (0.5, 1.5, 2.5, 3.5, 4.5, -0.8), (1.0, 1.0, 1.0, 2.0, 2.0, 0.99),
+    (0.1, 0.2, 0.3, 0.4, 0.5, 0.7), (10.0, 20.0, 30.0, 40.5, 25.5, 0.6),
+    (-0.5, 0.5, 1.5, 2.0, 3.0, -0.95), (-2.5, 3.0, 1.2, 1.5, -0.7, 0.4),
+    (1.0, 2.0, 3.0, 4.0, 5.0, 1e-9), (1.0, 2.0, 3.0, 4.0, 5.0, 0.0),
+    (2.0, 3.0, 4.0, 50.0, 60.0, -0.999), (-3.0, 2.0, 1.5, 2.5, 3.5, 0.8),
+    (1.5, -2.0, 4.0, 0.5, 3.0, -0.6), (1.0, 1.0, 1.0, 2.0, 2.0, 0.999),
+]
+entry("hypergeometric_3F2", three_f2, THREE_F2)
+for args in THREE_F2:
+    with mp.workdps(60):
+        if 0 < abs(args[5]) < 1:
+            agrees("3F2", three_f2(*[M(x) for x in args]), summed(args[:3], args[3:5], args[5]),
+                   args)
+
+# Polynomials, 3F2(-n, a2, a3; b1, b2; z), at every z; those at 1 with a negative lower parameter
+# are the ones a beta-binomial distribution function is made of. The last is one where the library
+# declines the derivative in the parameter that ends it.
+THREE_F2_POLYNOMIAL = [
+    (3, 2.0, 1.5, 2.5, 3.5, 2.0), (5, 1.0, 4.5, 3.0, -7.5, 1.0), (10, 1.0, 6.5, 4.0, -15.25, 1.0),
+    (4, 2.5, 3.5, 1.5, 2.5, -30.0), (8, 1.5, 2.5, 3.5, 4.5, 0.9), (2, 0.5, 0.25, 1.5, 2.5, 1e4),
+    (0, 1.0, 2.0, 3.0, 4.0, 0.5), (20, 1.0, 30.5, 22.0, -40.5, 1.0), (6, 1.0, 2.0, 3.0, 4.0, -1.0),
+    (21, 1.0, 5.5, 1.75, -37.5, -0.98),
+]
+entry("hypergeometric_3F2_polynomial", polynomial(3, 2), THREE_F2_POLYNOMIAL,
+      real=[1, 2, 3, 4, 5])
+
+# The other shapes: 0F1, 1F1, 1F2, 2F2 and 3F3, whose series converge everywhere, at arguments of
+# both signs, the negative ones as far as the terms cancel by ten digits, and 1F1 with parameters
+# of 500 and 0.013, whose difference no double holds; and 4F3 inside the unit circle.
+P_F_Q = [
+    (1.5, 2.0), (1.0, -30.0), (2.5, 400.0), (0.5, -100.0), (3.0, 0.0), (-1.5, 2.0),
+    (1.0, 2.0, 0.5), (0.5, 1.5, -4.0), (2.5, 1.5, 30.0), (1.0, 2.0, -60.0), (-0.5, 0.5, 10.0),
+    (10.0, 20.5, -100.0), (3.0, 7.0, 600.0), (-3.0, 2.5, 5.0), (0.3, -1.5, 2.0), (1e-5, 1.0, 1.0),
+    (2.0, 9.0, -700.0), (0.013, 500.0, -600.0),
+    (1.0, 1.5, 2.5, -20.0), (0.5, 1.5, 1.5, 3.0), (2.0, 3.0, 4.0, 100.0), (1.0, 2.0, 3.0, 0.0),
+    (1.0, 1.0, 2.0, 2.0, -3.0), (0.5, 1.5, 2.5, 3.5, 10.0), (1.0, 2.0, 3.0, 4.0, -15.0),
+    (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.5), (0.5, 0.5, 0.5, 1.5, 1.5, 1.5, -5.0),
+    (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 0.5), (0.5, 1.5, 2.5, 3.5, 2.0, 3.0, 4.0, -0.9),
+    (-2.0, 1.5, 2.5, 3.5, 2.0, 3.0, 4.0, 0.7),
+]
+entry("hypergeometric_pFq", p_f_q, P_F_Q)
+for args in P_F_Q:
+    p, q = PFQ_SHAPES[len(args)]
+    with mp.workdps(60):
+        if args[-1] != 0 and abs(args[-1]) <= 100:
+            agrees("pFq", p_f_q(*[M(x) for x in args]), summed(args[:p], args[p:p + q], args[-1]),
+                   args)
+
+# Polynomials of the shapes whose series converges nowhere else, 2F0 and 3F1, and 4F3 on and
+# beyond the unit circle. The first argument is the degree n, the first upper parameter being -n.
+entry("hypergeometric_2F0_polynomial", polynomial(2, 0),
+      [(3, 1.5, 0.2), (5, 2.0, -0.5), (4, 0.5, 3.0), (10, 1.0, -0.01), (0, 2.0, 5.0)],
+      real=[1, 2])
+entry("hypergeometric_3F1_polynomial", polynomial(3, 1),
+      [(3, 1.5, 2.5, 2.0, 0.4), (6, 1.0, 2.0, 3.0, -2.0), (2, 0.5, 4.0, -3.5, 1.0)],
+      real=[1, 2, 3, 4])
+entry("hypergeometric_4F3_polynomial", polynomial(4, 3), [
+    (4, 1.5, 2.5, 3.5, 2.0, 3.0, 4.0, 3.0), (6, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, -10.0),
+    (3, 0.5, 1.5, 2.5, 1.0, 2.0, 3.0, 1.0), (12, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, -1.0),
+], real=[1, 2, 3, 4, 5, 6, 7])
 
 # ---- functions of a vector, as scalars ----------------------------------------------------------
 vectors = [(1.5, -2.0, 3.25, 0.5), (1e8, 1e8 + 1, 1e8 + 2), (2.0,), (-0.3, 0.7)]

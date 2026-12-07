@@ -146,6 +146,17 @@ import scala.reflect.ClassTag
   *     r.times(concentration, r.cos(r.minus(r.const(angle), mean))),
   *     r.plus(r.const(math.log(2.0 * math.Pi)), normaliser)
   *   )
+  *
+  * // asin(x) = x 2F1(1/2, 1/2; 3/2; x²): Gauss's function, differentiable in its parameters too.
+  * def arcsine[A: Real](x: A): A =
+  *   val r = Real[A]
+  *   r.times(x, r.hypergeometric2F1(r.const(0.5), r.const(0.5), r.const(1.5), r.square(x)))
+  *
+  * // The moment generating function of a Beta(a, b) proportion at t is Kummer's 1F1(a; a + b; t),
+  * // with its derivatives in both shapes.
+  * def betaMgf[A: Real](a: A, b: A, t: Double): A =
+  *   val r = Real[A]
+  *   r.hypergeometricPFq(r.vectorOf(1)(_ => a), r.vectorOf(1)(_ => r.plus(a, b)), r.const(t))
   * ```
   */
 trait Real[A]:
@@ -890,6 +901,49 @@ trait Real[A]:
     val (result, dv, dz) = Bessel.logModifiedFirstKind(value(v), value(z))
     primitive2(v, z, result, dv, dz)
 
+  // --- the hypergeometric functions (docs/design.md, D-185) -----------------------------------
+
+  /** Stan's `hypergeometric_1F0`: `(1 - z)^-a`, with its partial derivatives in `a` and `z`
+    * ([[Special.hypergeometric1F0]] for the value and the domain).
+    */
+  def hypergeometric1F0(a: A, z: A): A =
+    val result = Hypergeometric.oneF0(value(a), value(z))
+    primitive2(a, z, result.value, result.partial(0), result.partial(1))
+
+  /** Stan's `hypergeometric_2F1`: Gauss's `2F1(a1, a2; b; z)`, with its partial derivatives in
+    * all four arguments ([[Special.hypergeometric2F1]] for the value and the domain). The one in
+    * a parameter that ends the series is `NaN` beyond 1, where the function of that parameter is
+    * not real.
+    */
+  def hypergeometric2F1(a1: A, a2: A, b: A, z: A): A =
+    val result =
+      Hypergeometric.twoF1(value(a1), value(a2), value(b), value(z), wantsPartials)
+    primitiveN(4, i => Real.fourth(a1, a2, b, z, i), result.value, result.partial)
+
+  /** Stan's `hypergeometric_3F2`: `3F2(a; b; z)` for three upper parameters and two lower ones,
+    * with its partial derivatives in all six arguments ([[Special.hypergeometric3F2]] for the
+    * value and the domain); `NaN` for any other number of parameters.
+    */
+  def hypergeometric3F2(a: IArray[A], b: IArray[A], z: A): A =
+    if a.length != 3 || b.length != 2 then const(Double.NaN) else hypergeometricPFq(a, b, z)
+
+  /** Stan's `hypergeometric_pFq`: the generalized hypergeometric function `pFq(a; b; z)`, with
+    * its partial derivatives in every upper parameter, every lower one and `z`
+    * ([[Special.hypergeometricPFq]] for the value and the domain). The one in a parameter that
+    * ends the series is itself a series that does not end: it is given inside the unit circle
+    * for `p = q + 1`, everywhere for `p <= q`, and is `NaN` elsewhere.
+    */
+  def hypergeometricPFq(a: IArray[A], b: IArray[A], z: A): A =
+    val p = a.length
+    val q = b.length
+    val result = Hypergeometric.pFq(a.map(value), b.map(value), value(z), wantsPartials)
+    primitiveN(
+      p + q + 1,
+      i => if i < p then a(i) else if i < p + q then b(i - p) else z,
+      result.value,
+      result.partial
+    )
+
   // --- vectorised primitives, with the defaults that define them ----------------------------
 
   def sum(xs: IArray[A]): A =
@@ -1100,6 +1154,9 @@ object Real:
   /** The `i`th of three, for a primitive of three arguments. */
   private def third[T](first: T, second: T, last: T, i: Int): T =
     if i == 0 then first else if i == 1 then second else last
+
+  private def fourth[T](first: T, second: T, third: T, last: T, i: Int): T =
+    if i == 0 then first else if i == 1 then second else if i == 2 then third else last
 
   private[bayes4s] def logBinomialCoefficient(n: Double, k: Double): Double =
     if k == 0.0 || k == n then 0.0 else -math.log(n + 1.0) - Special.lbeta(k + 1.0, n - k + 1.0)
