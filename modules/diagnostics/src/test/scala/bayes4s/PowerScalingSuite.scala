@@ -213,7 +213,7 @@ object PowerScalingSuite extends SimpleIOSuite with Checkers with Approx:
       case Left(message) => failure(message)
       case Right((cases, lower, upper, _)) =>
         forEach(cases) { c =>
-          forEach(List(("prior", c.logPrior), ("likelihood", c.logLikelihood))) { (which, comp) =>
+          forEach(List(("prior", c.logPrior), ("likelihood", c.logLikelihood))) { (_, comp) =>
             expect
               .same(
                 bits(writtenOutSensitivity(c.draws, comp, lower, upper)),

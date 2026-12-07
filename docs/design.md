@@ -3595,3 +3595,25 @@ that a series beyond two doubles is `NaN`.
 **One more helper of `Incomplete` is shared.** `stirlingRemainder` joins `expTimes` and `logTwo`
 as private to the library: Gauss's sum uses all three. The new code mutates nothing, so the
 register of D-13 still counts 31 sites.
+
+### D-186. Before a commit, the tests are compiled as CI compiles them
+
+The build makes compiler warnings fatal on GitHub Actions and nowhere else, which is
+sbt-typelevel's default. A warning is therefore silent in the checks run before a commit and an
+error in CI. D-132 and D-135 record two things those settings caught.
+
+On 6 December 2026 it cost five runs. A test of `PowerScalingSuite` named a label it never used,
+in the commit that made `Summary` cheaper. Every local check passed. Each of the five pushes that
+followed, four to `main` and one to `faster-gradients`, failed CI at its Test step on that one
+name, and the steps after it did not run: binary compatibility, the API documentation, the manual,
+the notices and the demonstration page. The phases recorded that day were declared done with
+their tests green locally and red in CI, which is not the definition of done the changelog
+states. The runs were first read on 7 December.
+
+`GITHUB_ACTIONS=true sbt Test/compile` now stands in CLAUDE.md beside the line to run before every
+commit. It sets the variable sbt-typelevel reads, so the compiler runs with CI's flags on every
+module's sources and tests. The build's own setting is left as it is: a warning does not stop
+work in progress.
+
+With the name gone, CI's steps `test`, `mimaReportBinaryIssues`, `doc`, `docs/mdoc` and
+`checkNotices` pass under that variable at the head of `faster-gradients`, with 761 tests.

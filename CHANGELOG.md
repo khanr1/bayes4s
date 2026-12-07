@@ -8,6 +8,20 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Continuous integration is green again (7 December 2026)
+
+Fixed
+
+- **A name that a test never used failed CI on five pushes in a row**, from 6 December, at the
+  Test step. CI makes compiler warnings fatal and a local build does not, so every local check
+  had passed. The name is gone (`PowerScalingSuite`), and nothing else was failing: the steps the
+  failure had skipped pass too (D-186).
+
+Changed
+
+- **`GITHUB_ACTIONS=true sbt Test/compile` joins the commands to run before every commit**, in
+  CLAUDE.md: the tests compiled with CI's flags.
+
 ### Mirroring the rest of Stan, phase 2 part 3: the hypergeometric functions, each with its derivatives (7 December 2026)
 
 Phase 2 is complete with this part.

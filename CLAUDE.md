@@ -9,6 +9,9 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
 - Before every commit: `sbt headerCheckAll scalafmtCheckAll "scalafixAll --check" test checkNotices`
   (`scalafixAll --check` needs the quotes; it takes an argument; `checkNotices` fails when a
   published jar lacks `NOTICE` or a licence text)
+- Also before every commit: `GITHUB_ACTIONS=true sbt Test/compile`. CI makes compiler warnings
+  fatal and a local build does not, so an unused name passes the line above and fails CI
+  (`docs/design.md`, D-186)
 - Slow statistical suites (SBC, posteriordb): `sbt slow:test`, sources in each module's
   `src/slow/scala`
 - Stress mode (fresh seeds, more draws): `sbt -Dbayes4s.stress=true slow:test`
