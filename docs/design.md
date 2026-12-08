@@ -4254,6 +4254,31 @@ number that is smaller than that. No sampler sees 5e-15 on a gradient, no test h
 is not changed: the two masses are a composition of scalar functions, and holding their
 partials there is writing them as one node. It is the maintainer's to ask for.
 
+**It is left, by decision.** The maintainer asked the same day how Stan computes it. Stan Math's
+`neg_binomial_2_lpmf` is one function with its two partials written by hand, and the one in the
+dispersion is `(mu - n) / (mu + phi) + log1p(-mu / (mu + phi)) - digamma(phi) + digamma(n + phi)`:
+two digammas, subtracted. At `(19 | 30, phi)`:
+
+| `phi` | The partial | Stan Math | This library |
+|---|---|---|---|
+| 1e3 | -4.81104062674e-5 | 6e-16 away | 7e-16 away |
+| 1e6 | -5.09969911e-11 | 4e-16 away | 1.2e-15 away |
+| 1e9 | -5.1e-17 | 0 | +1.8e-15 |
+| 1e12 | -5.1e-23 | 0 | +1.8e-15 |
+
+So Stan has the same limit, and there is nothing of its to take. This library's loss is the same
+subtraction in one place: the tape's `lbeta` gives its two partials as
+`digamma(a) - digamma(a + b)` and `digamma(b) - digamma(a + b)`. Giving them as
+`-digammaDifference(a, b)` and `-digammaDifference(b, a)` was tried in a copy. Both partials of
+both masses then meet D-181's bound at all 84 points, `(19 | 30, 1e9)` returns -5.0999995e-17,
+and every test and slow test passes. A gradient through `lbeta` then takes about twice the
+time: 293 ns to 742 for `negativeBinomial2(25 | 30, 50)`, 262 to 618 for
+`negativeBinomial(25 | 50, 1.6)`, 343 to 700 for a beta density, by a rough timing of one
+gradient with its tape, twice over, and not by the benchmarks. Twice the time of a gradient for
+5e-15 of it is not taken. A form that takes `digammaDifference` only where the two digammas
+lose their difference would cost nothing elsewhere; it was not built. The partial stays as it
+is.
+
 Stan Math is not followed where it is wrong: its `neg_binomial`, of a shape and a rate, adds
 the count to the shape before it takes the coefficient, and at a shape of 1e17 it returns
 -208.7 where the mass is -17.78. This library's is right there.

@@ -5057,8 +5057,9 @@ suite does not hold the library to them. The partial of `negativeBinomial2` in i
 meets D-181's bound at 2 of the 84 points, and that of `negativeBinomial` in its shape at 3;
 the partial in the mean, and in the rate, meets it at all 84. The farthest is 4.9e-15 from a
 partial of -1.6e-24. At `(19 | 30, 1e9)` the partial is -5.1e-17, this library returns +1.8e-15
-and Stan Math 0; `negativeBinomial2Log` returns -5.0999999e-17. It is recorded in D-189 and
-left to the maintainer.
+and Stan Math 0; `negativeBinomial2Log` returns -5.0999999e-17. The maintainer left it as it
+is: Stan Math subtracts the same two digammas, and the remedy that was tried, in a copy, makes a
+gradient through `lbeta` take about twice the time (D-189).
 
 ### Mutations (6.6)
 

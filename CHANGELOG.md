@@ -48,7 +48,9 @@ Left as it is
   Stan Math's tests hold a gradient to 1e-4 of a finite difference.
 - **The partial of `negativeBinomial2` in its dispersion, at a large dispersion**, is what is
   left of terms far above it: at `(19 | 30, 1e9)` it is -5.1e-17, this library returns +1.8e-15
-  and Stan Math 0. No test holds it. `negativeBinomial2Log` returns -5.0999999e-17 there.
+  and Stan Math 0. No test holds it. `negativeBinomial2Log` returns -5.0999999e-17 there. Left
+  by decision: Stan Math subtracts the same two digammas, and a remedy tried in a copy makes a
+  gradient through `lbeta` take about twice the time (D-189).
 
 ### Mirroring the rest of Stan, phase 3 part 2: the ten discrete families (8 December 2026)
 
