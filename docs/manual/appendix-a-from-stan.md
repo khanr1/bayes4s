@@ -22,6 +22,24 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `student_t_lpdf` | `LogDensity.studentT` |
 | `cauchy_lpdf` | `LogDensity.cauchy` |
 | `exponential_lpdf` | `LogDensity.exponential` |
+| `uniform_lpdf` | `LogDensity.uniform` |
+| `double_exponential_lpdf` | `LogDensity.doubleExponential` |
+| `skew_double_exponential_lpdf` | `LogDensity.skewDoubleExponential` |
+| `gumbel_lpdf` | `LogDensity.gumbel` |
+| `exp_mod_normal_lpdf` | `LogDensity.expModNormal` |
+| `skew_normal_lpdf` | `LogDensity.skewNormal` |
+| `inv_gamma_lpdf` | `LogDensity.invGamma` |
+| `chi_square_lpdf` | `LogDensity.chiSquare` |
+| `inv_chi_square_lpdf` | `LogDensity.invChiSquare` |
+| `scaled_inv_chi_square_lpdf` | `LogDensity.scaledInvChiSquare` |
+| `weibull_lpdf` | `LogDensity.weibull` |
+| `frechet_lpdf` | `LogDensity.frechet` |
+| `rayleigh_lpdf` | `LogDensity.rayleigh` |
+| `loglogistic_lpdf` | `LogDensity.logLogistic` |
+| `pareto_lpdf` | `LogDensity.pareto` |
+| `pareto_type_2_lpdf` | `LogDensity.paretoType2` |
+| `beta_proportion_lpdf` | `LogDensity.betaProportion` |
+| `von_mises_lpdf` | `LogDensity.vonMises` |
 | `ordered_logistic_lpmf` | `LogDensity.orderedLogistic` |
 | `multi_normal_cholesky_lpdf` | `LogDensity.multiNormalCholesky` |
 | `lkj_corr_cholesky_lpdf` | `LogDensity.lkjCorrCholesky` |
@@ -170,6 +188,24 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `student_t_rng` | `StudentT.sample` |
 | `cauchy_rng` | `Cauchy.sample` |
 | `exponential_rng` | `Exponential.sample` |
+| `uniform_rng` | `Uniform.sample` |
+| `double_exponential_rng` | `DoubleExponential.sample` |
+| `skew_double_exponential_rng` | `SkewDoubleExponential.sample` |
+| `gumbel_rng` | `Gumbel.sample` |
+| `exp_mod_normal_rng` | `ExpModNormal.sample` |
+| `skew_normal_rng` | `SkewNormal.sample` |
+| `inv_gamma_rng` | `InvGamma.sample` |
+| `chi_square_rng` | `ChiSquare.sample` |
+| `inv_chi_square_rng` | `InvChiSquare.sample` |
+| `scaled_inv_chi_square_rng` | `ScaledInvChiSquare.sample` |
+| `weibull_rng` | `Weibull.sample` |
+| `frechet_rng` | `Frechet.sample` |
+| `rayleigh_rng` | `Rayleigh.sample` |
+| `loglogistic_rng` | `LogLogistic.sample` |
+| `pareto_rng` | `ParetoType1.sample` |
+| `pareto_type_2_rng` | `ParetoType2.sample` |
+| `beta_proportion_rng` | `BetaProportion.sample` |
+| `von_mises_rng` | `VonMises.sample` |
 | `ordered_logistic_rng` | `OrderedLogistic.sample` |
 | `multi_normal_cholesky_rng` | `MultiNormalCholesky.sample` |
 | `lkj_corr_cholesky_rng` | `LkjCorrCholesky.sample` |
@@ -201,6 +237,19 @@ Stan's loses: `inv_cloglog`, `log_inv_logit_diff`, `log_mix`, `log_falling_facto
 5e200 rather than an overflow. `docs/design.md`, D-181, gives the arguments where each matters.
 Where Stan stops the program on an argument outside a function's domain, the function here
 returns `NaN`, as every numeric function of this library does.
+
+The densities take their arguments in Stan's order, under the names of Stan's reference: the
+skew normal's are `xi`, `omega` and `alpha`, the Pareto's lower bound is `yMin`. `loglogistic` is
+`logLogistic`, as `lognormal` is `logNormal`. Five of them are written otherwise than Stan Math
+writes them, to keep a value where that form has none in a double: `expModNormal` and `skewNormal`
+far in a tail, where an `erfc` underflows to 0 and its logarithm to `-∞`; `logLogistic` and
+`paretoType2` where a power or a quotient overflows; and `vonMises` at a high concentration,
+where `kappa cos(mu - y)` and `log I0(kappa)` are two numbers of `kappa` whose difference is a
+few units. `docs/design.md`, D-187, gives the points.
+
+One law is not named for its density: the law of `pareto` is `ParetoType1`, beside
+`ParetoType2`, because `Pareto` is already the fit of a generalised Pareto to a tail, which `Loo`
+uses.
 
 A `_rng` is the `sample` of the law of the same name, a program in `Rng` that nothing runs until it
 is given a seed. A transform's `_unconstrain` and `_jacobian` are one method each of the `Transform`
@@ -370,6 +419,18 @@ that every form of it does. These are the differences, each with what to write i
   Here the function returns `NaN`, the sampler counts a `NaN` density as an infinite energy, and
   the proposal is rejected all the same; what differs is that nothing is thrown, and a model read
   outside a sampler sees the `NaN`.
+- **A family's other signatures.** Stan's densities take containers and sum over them; each of
+  the eighteen families of phase 3 takes scalars, and the sum over observations is written out.
+  Their distribution functions, `_cdf`, `_lcdf` and `_lccdf`, are planned for phase 4.
+- **An infinite variate, and an infinite parameter.** No law here puts mass at an infinity, so a
+  density at `±∞` is `-∞`; Stan throws for some families and returns a number for others. Every
+  parameter must be finite, and a scale strictly positive, where Stan accepts an infinite scale for
+  a few. The skew double exponential's `tau` is strictly between 0 and 1: at either end, which
+  Stan accepts, the density is `-∞` everywhere.
+- **Partial derivatives at the far ends of the doubles.** A density's value is given wherever a
+  double can hold it. Its partial derivatives are held where the square of every argument is a
+  double, between 1e-150 and 1e150 in magnitude: the derivative of a quotient divides by the
+  square of its divisor.
 - **Derivatives beyond the first.** Stan Math also differentiates these functions in forward mode
   and nests the two for Hessians. Here every function has its first derivative only, as every
   primitive of the tape does (D-180).
@@ -391,9 +452,6 @@ distribution functions, 5 linear algebra on the tape and the multivariate famili
 
 | Stan | Planned |
 |---|---|
-| `uniform_*`, `double_exponential_*`, `skew_double_exponential_*`, `gumbel_*`, `exp_mod_normal_*`, `skew_normal_*` | phase 3 |
-| `inv_gamma_*`, `chi_square_*`, `inv_chi_square_*`, `scaled_inv_chi_square_*`, `weibull_*`, `frechet_*`, `rayleigh_*`, `loglogistic_*` | phase 3 |
-| `pareto_*`, `pareto_type_2_*`, `beta_proportion_*`, `von_mises_*` | phase 3 |
 | `bernoulli_*`, `neg_binomial_2_log_*`, `categorical_*`, `categorical_logit_*`, `discrete_range_*`, `hypergeometric_*` | phase 3 |
 | `ordered_probit_*`, `poisson_binomial_*`, `beta_neg_binomial_*`, `yule_simon_*` | phase 3 |
 | `*_cdf`, `*_lcdf`, `*_lccdf` | phase 4 |

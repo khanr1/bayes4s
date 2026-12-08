@@ -349,3 +349,65 @@ object BesselConventionsSuite extends SimpleIOSuite with Approx:
       )
     }
   }
+
+  // --- log I_0(z) - z, for a density on the circle (docs/design.md, D-187) ----------------------
+
+  // `log I0(z) - z` and `I1(z)/I0(z) - 1` are each the difference of two numbers of `z`, or of
+  // two numbers of 1, in the functions above. From 30 they are formed from Hankel's expansion
+  // with nothing subtracted: `-log(2 pi z)/2 + log(1 + 1/(8z) + 9/(128z²) + 225/(3072z³) + ...)`
+  // and `-1/(2z) - 1/(8z²) - 1/(8z³) - 25/(128z^4) - ...` (DLMF 10.40.1, and the quotient of its
+  // series for the orders 1 and 0).
+  pureTest("the scaled logarithm of I_0: its edges, and its digits at a large argument") {
+    val (atZero, slopeAtZero) = Bessel.logModifiedFirstKindZeroScaled(0.0)
+    val (atInfinity, slopeAtInfinity) =
+      Bessel.logModifiedFirstKindZeroScaled(Double.PositiveInfinity)
+    val (below, slopeBelow) = Bessel.logModifiedFirstKindZeroScaled(-1e-300)
+    val edges = check(atZero == 0.0 && slopeAtZero == -1.0, s"at 0: $atZero, slope $slopeAtZero")
+      .and(
+        check(
+          atInfinity == Double.NegativeInfinity && slopeAtInfinity == 0.0,
+          s"at +Inf: $atInfinity, slope $slopeAtInfinity"
+        )
+      )
+      .and(check(below.isNaN && slopeBelow.isNaN, s"below 0: $below, slope $slopeBelow"))
+      .and(check(Bessel.logModifiedFirstKindZeroScaled(NaN)._1.isNaN, "at NaN"))
+    // Hankel's expansion (DLMF 10.40.1): `sqrt(2 pi z) exp(-z) I_0(z)` is the sum of `a_k / z^k`
+    // with `a_k = a_(k-1) (2k - 1)² / (8k)`. Twenty terms leave 2e-20 at 31 and less above. The
+    // points below 300 are where the function less its argument would lose two digits.
+    val large = forEach(List(31.0, 40.0, 100.0, 200.0, 299.0, 1e4, 1e6, 1e8, 1e12, 1e300)) { z =>
+      val r = 1.0 / z
+      val terms = (1 to 20).toList.scanLeft(1.0)((a, k) =>
+        a * (2.0 * k - 1.0) * (2.0 * k - 1.0) / (8.0 * k) * r
+      )
+      val sum = terms.sum
+      val weighted = terms.zipWithIndex.map((a, k) => k * a).sum
+      val value = -0.5 * math.log(2.0 * math.Pi * z) + math.log(sum)
+      val slope = -0.5 * r - weighted * r / sum
+      val (got, gotSlope) = Bessel.logModifiedFirstKindZeroScaled(z)
+      check(
+        math.abs(got - value) <= 4.0 * u * math.abs(value),
+        s"log I0($z) - $z: $got, expected $value"
+      ).and(
+        check(
+          math.abs(gotSlope - slope) <= 4.0 * u * math.abs(slope),
+          s"I1/I0 - 1 at $z: $gotSlope, expected $slope"
+        )
+      )
+    }
+    // Across 30, against the function above less its argument, which is right to a rounding of
+    // the argument there and no better.
+    val join = forEach(List(1e-3, 0.5, 7.0, 29.0, Math.nextDown(30.0), 30.0, 31.0, 200.0)) { z =>
+      val (value, _, ratio) = Bessel.logModifiedFirstKind(0.0, z)
+      val (got, gotSlope) = Bessel.logModifiedFirstKindZeroScaled(z)
+      check(
+        math.abs(got - (value - z)) <= 4.0 * u * math.max(1.0, z),
+        s"log I0($z) - $z: $got against ${value - z}"
+      ).and(
+        check(
+          math.abs(gotSlope - (ratio - 1.0)) <= 8.0 * u,
+          s"I1/I0 - 1 at $z: $gotSlope against ${ratio - 1.0}"
+        )
+      )
+    }
+    edges.and(large).and(join)
+  }

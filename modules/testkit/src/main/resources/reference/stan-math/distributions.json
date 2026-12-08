@@ -112,7 +112,7 @@
        1.0
       ],
       "expected": 0.017864420562816556,
-      "scipy_value": 0.017864420562816542,
+      "scipy_value": 0.01786442056281655,
       "scipy_check": "agree"
      },
      {
@@ -270,7 +270,7 @@
        1.0
       ],
       "expected": -0.02301290932896349,
-      "scipy_value": -0.023012909328963476,
+      "scipy_value": -0.02301290932896348,
       "scipy_check": "agree"
      },
      {
@@ -670,7 +670,7 @@
        0.75
       ],
       "expected": 0.966583555841021,
-      "scipy_value": 0.9665835558410211,
+      "scipy_value": 0.966583555841021,
       "scipy_check": "agree"
      },
      {
@@ -750,7 +750,7 @@
        0.75
       ],
       "expected": -0.03398753208807629,
-      "scipy_value": -0.03398753208807618,
+      "scipy_value": -0.03398753208807627,
       "scipy_check": "agree"
      },
      {
@@ -830,7 +830,7 @@
        0.75
       ],
       "expected": -3.398707160069905,
-      "scipy_value": -3.398707160069908,
+      "scipy_value": -3.3987071600699053,
       "scipy_check": "agree"
      },
      {
@@ -1302,7 +1302,7 @@
        13.0
       ],
       "expected": -2.2115109591608584,
-      "scipy_value": -2.2115109591608553,
+      "scipy_value": -2.2115109591608557,
       "scipy_check": "agree"
      },
      {
@@ -1418,7 +1418,7 @@
        200.0
       ],
       "expected": -209.614066642678,
-      "scipy_value": -209.61406664267759,
+      "scipy_value": -209.61406664267747,
       "scipy_check": "agree"
      }
     ],
@@ -1710,7 +1710,7 @@
        200.0
       ],
       "expected": -1342.3027826656996,
-      "scipy_value": -1342.3027826402335,
+      "scipy_value": -1342.3027826402333,
       "scipy_check": "agree"
      }
     ],
@@ -2900,7 +2900,7 @@
        0.8
       ],
       "expected": -9.202729812928725,
-      "scipy_value": -9.20272981292872,
+      "scipy_value": -9.202729812928723,
       "scipy_check": "agree"
      }
     ],
@@ -3055,7 +3055,7 @@
        1.3862943611198908
       ],
       "expected": -9.202729812928725,
-      "scipy_value": -9.20272981292872,
+      "scipy_value": -9.202729812928723,
       "scipy_check": "agree"
      }
     ],
@@ -3360,7 +3360,7 @@
        50.0
       ],
       "expected": -4.376695614336585,
-      "scipy_value": -4.376695614336505,
+      "scipy_value": -4.376695614336562,
       "scipy_check": "agree"
      }
     ],
@@ -4449,6 +4449,3806 @@
      {
       "index": 1,
       "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "uniform": {
+   "lpdf": {
+    "file": "test/prob/uniform/uniform_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       -0.1,
+       0.8
+      ],
+      "expected": 0.10536051565782635,
+      "scipy_value": 0.10536051565782628,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.2,
+       -0.25,
+       0.25
+      ],
+      "expected": 0.6931471805599453,
+      "scipy_value": 0.6931471805599453,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.05,
+       -5.0,
+       5.0
+      ],
+      "expected": -2.3025850929940455,
+      "scipy_value": -2.302585092994046,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/uniform/uniform_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       -0.1,
+       5.0
+      ],
+      "expected": 0.03921568627450981,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.2,
+       -0.25,
+       5.0
+      ],
+      "expected": 0.08571428571428572,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.05,
+       -5.0,
+       5.0
+      ],
+      "expected": 0.505,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/uniform/uniform_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       -0.1,
+       5.0
+      ],
+      "expected": -3.2386784521643803,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.2,
+       -0.25,
+       5.0
+      ],
+      "expected": -2.456735772821304,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.05,
+       -5.0,
+       5.0
+      ],
+      "expected": -0.6831968497067772,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/uniform/uniform_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       -0.1,
+       5.0
+      ],
+      "expected": -0.04000533461369913,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.2,
+       -0.25,
+       5.0
+      ],
+      "expected": -0.08961215868968717,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.05,
+       -5.0,
+       5.0
+      ],
+      "expected": -0.7031975164134467,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [],
+    "parse_problems": []
+   }
+  },
+  "skew_double_exponential": {
+   "lpdf": {
+    "file": "test/prob/skew_double_exponential/skew_double_exponential_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "skewness"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.1,
+       1.0,
+       0.5
+      ],
+      "expected": -0.7931471805599453,
+      "scipy_value": -0.7931471805599453,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": -1.6931471805599454,
+      "scipy_value": -1.6931471805599454,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": -2.6931471805599454,
+      "scipy_value": -2.6931471805599454,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": -3.8388794541139366,
+      "scipy_value": -3.838879454113936,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": -5.0388794541139355,
+      "scipy_value": -5.038879454113936,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": -4.088879454113937,
+      "scipy_value": -4.088879454113936,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": -3.73332389855838,
+      "scipy_value": -3.733323898558381,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -0.001
+     },
+     {
+      "index": 3,
+      "value": 1.001
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/skew_double_exponential/skew_double_exponential_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "skewness"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.1,
+       1.0,
+       0.5
+      ],
+      "expected": 0.4524187090179798,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": 0.8160602794142788,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": 0.06766764161830634,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": 0.7746371787825521,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": 0.025924026064589153,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": 0.932967995396436,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": 0.1391241348072736,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -0.001
+     },
+     {
+      "index": 3,
+      "value": 1.001
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/skew_double_exponential/skew_double_exponential_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "skewness"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.1,
+       1.0,
+       0.5
+      ],
+      "expected": -0.7931471805599453,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": -0.20326705491519534,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": -2.6931471805599454,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": -0.25536051565782625,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": -3.6525850929940455,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": -0.06938438162086163,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": -1.9723886882214086,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -0.001
+     },
+     {
+      "index": 3,
+      "value": 1.001
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/skew_double_exponential/skew_double_exponential_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "skewness"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.1,
+       1.0,
+       0.5
+      ],
+      "expected": -0.6022443516335636,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": -1.6931471805599452,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       0.5
+      ],
+      "expected": -0.07006592016028136,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": -1.4900436367781082,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": -0.026265976394523913,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.9
+      ],
+      "expected": -2.7025850929940454,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       1.9,
+       7.2,
+       0.1
+      ],
+      "expected": -0.14980496010227065,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -0.001
+     },
+     {
+      "index": 3,
+      "value": 1.001
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "gumbel": {
+   "lpdf": {
+    "file": "test/prob/gumbel/gumbel_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "expected": -1.0,
+      "scipy_value": -1.0,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0
+      ],
+      "expected": -1.3678794411714423,
+      "scipy_value": -1.3678794411714423,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0
+      ],
+      "expected": -5.38905609893065,
+      "scipy_value": -5.38905609893065,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2
+      ],
+      "expected": -3.341081042634684,
+      "scipy_value": -3.341081042634684,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/gumbel/gumbel_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "expected": 0.36787944117144233,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0
+      ],
+      "expected": 0.6922006275553464,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0
+      ],
+      "expected": 0.0006179789893310935,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.5,
+       1.9,
+       7.2
+      ],
+      "expected": 0.20118031381610754,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/gumbel/gumbel_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "expected": -1.0,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0
+      ],
+      "expected": -0.3678794411714423,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0
+      ],
+      "expected": -7.38905609893065,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2
+      ],
+      "expected": -2.117000016612675,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/gumbel/gumbel_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "expected": -0.45867514538708193,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0
+      ],
+      "expected": -1.178307096420718,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0
+      ],
+      "expected": -0.0006181700170515628,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2
+      ],
+      "expected": -0.12827922325044516,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "exp_mod_normal": {
+   "lpdf": {
+    "file": "test/prob/exp_mod_normal/exp_mod_normal_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "lambda"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -1.3410216450092636,
+      "scipy_value": -1.3410216450092634,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -1.1931471805599454,
+      "scipy_value": -1.1931471805599454,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       2.0
+      ],
+      "expected": -3.6669543059673457,
+      "scipy_value": -3.6669543059673453,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/exp_mod_normal/exp_mod_normal_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "lambda"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": 0.23842170813487662,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": 0.5380794162122262,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       3.0
+      ],
+      "expected": 0.01234023602302334,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.5,
+       1.9,
+       1.2,
+       1.9
+      ],
+      "expected": 0.0009426491340717019,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/exp_mod_normal/exp_mod_normal_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "lambda"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -1.4337142903236977,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.6197491159368221,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/exp_mod_normal/exp_mod_normal_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "lambda"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.272362299239566,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.7723622992395659,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "skew_normal": {
+   "lpdf": {
+    "file": "test/prob/skew_normal/skew_normal_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.9189385332046728,
+      "scipy_value": -0.9189385332046727,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.8985451316681773,
+      "scipy_value": -0.8985451316681773,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -2.0,
+       0.0,
+       1.0,
+       2.0
+      ],
+      "expected": -12.585892839172018,
+      "scipy_value": -12.585892839172018,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -3.5,
+       1.9,
+       7.2,
+       2.9
+      ],
+      "expected": -6.693233548678989,
+      "scipy_value": -6.69323354867899,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/skew_normal/skew_normal_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": 0.2500000000000001,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": 0.7078609817371411,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.0,
+       0.0,
+       1.0,
+       3.0
+      ],
+      "expected": 5.6244433711877094e-05,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -0.3,
+       0.1,
+       1.2,
+       1.9
+      ],
+      "expected": 0.05529792943083012,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/skew_normal/skew_normal_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -1.3862943611198901,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.3455075580468997,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.0,
+       0.0,
+       1.0,
+       3.0
+      ],
+      "expected": -9.785803478009532,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -0.3,
+       0.1,
+       1.2,
+       1.9
+      ],
+      "expected": -2.895019813635303,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/skew_normal/skew_normal_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "sigma",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.28768207245178107,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       1.0,
+       0.0,
+       1.0,
+       1.0
+      ],
+      "expected": -1.230525500067416,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.0,
+       0.0,
+       1.0,
+       3.0
+      ],
+      "expected": -5.6246015489355665e-05,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -0.3,
+       0.1,
+       1.2,
+       1.9
+      ],
+      "expected": -0.05688567043516232,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "inv_chi_square": {
+   "lpdf": {
+    "file": "test/prob/inv_chi_square/inv_chi_square_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "nu"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.5,
+       2.0
+      ],
+      "expected": -0.3068528194400547,
+      "scipy_value": -0.3068528194400547,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       3.2,
+       9.1
+      ],
+      "expected": -12.2890464149136,
+      "scipy_value": -12.2890464149136,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/inv_chi_square/inv_chi_square_cdf_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "Degrees"
+    ],
+    "valid": [
+     {
+      "params": [
+       3.0,
+       0.5
+      ],
+      "expected": 0.3175280382977967,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/inv_chi_square/inv_chi_square_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "Degrees"
+    ],
+    "valid": [
+     {
+      "params": [
+       3.0,
+       0.5
+      ],
+      "expected": -1.1471891549490942,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/inv_chi_square/inv_chi_square_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "Degrees"
+    ],
+    "valid": [
+     {
+      "params": [
+       3.0,
+       0.5
+      ],
+      "expected": -0.3820338345219142,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "scaled_inv_chi_square": {
+   "lpdf": {
+    "file": "test/prob/scaled_inv_chi_square/scaled_inv_chi_square_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "nu",
+     "s"
+    ],
+    "valid": [
+     {
+      "params": [
+       12.7,
+       6.1,
+       3.0
+      ],
+      "expected": -3.091965468919148,
+      "scipy_value": -3.091965468919148,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0,
+       1.0,
+       0.5
+      ],
+      "expected": -1.737085713764618,
+      "scipy_value": -1.7370857137646176,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/scaled_inv_chi_square/scaled_inv_chi_square_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "nu",
+     "s"
+    ],
+    "valid": [
+     {
+      "params": [
+       3.0,
+       0.5,
+       3.3
+      ],
+      "expected": 0.07812109125737114,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/scaled_inv_chi_square/scaled_inv_chi_square_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "nu",
+     "s"
+    ],
+    "valid": [
+     {
+      "params": [
+       3.0,
+       0.5,
+       3.3
+      ],
+      "expected": -2.5494952040828585,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/scaled_inv_chi_square/scaled_inv_chi_square_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "nu",
+     "s"
+    ],
+    "valid": [
+     {
+      "params": [
+       3.0,
+       0.5,
+       3.3
+      ],
+      "expected": -0.08134139947093692,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "weibull": {
+   "lpdf": {
+    "file": "test/prob/weibull/weibull_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": -2.0,
+      "scipy_value": -2.0,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.25,
+       2.9,
+       1.8
+      ],
+      "expected": -3.2770937692052837,
+      "scipy_value": -3.2770937692052837,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": -102.89620743927043,
+      "scipy_value": -102.89620743927044,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/weibull/weibull_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": 0.8646647167633873,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.25,
+       2.9,
+       1.8
+      ],
+      "expected": 0.003258571149067424,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": 1.0,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/weibull/weibull_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.14541345786885906,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.25,
+       2.9,
+       1.8
+      ],
+      "expected": -5.72646647751617,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": 0.0,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/weibull/weibull_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": -2.0,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.25,
+       2.9,
+       1.8
+      ],
+      "expected": -0.0032638918537749796,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": -106.73621969143134,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "frechet": {
+   "lpdf": {
+    "file": "test/prob/frechet/frechet_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": -1.88629436,
+      "scipy_value": -1.8862943611198906,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.8,
+       2.9,
+       1.8
+      ],
+      "expected": -6.86383351,
+      "scipy_value": -6.8638335138875615,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.25,
+       3.9,
+       1.7
+      ],
+      "expected": -1754.93950342517,
+      "scipy_value": -Infinity,
+      "scipy_check": "DISAGREE"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/frechet/frechet_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": 0.6065306597126334,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.8,
+       2.9,
+       1.8
+      ],
+      "expected": 2.74433842e-05,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": 0.99067486,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/frechet/frechet_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.5,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.25,
+       2.9,
+       1.8
+      ],
+      "expected": -306.382700408,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": -0.009368890924664058,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/frechet/frechet_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       1.0,
+       1.0
+      ],
+      "expected": -0.9327521295671886,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.9,
+       1.7,
+       0.25
+      ],
+      "expected": -4.675041342361127,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "rayleigh": {
+   "lpdf": {
+    "file": "test/prob/rayleigh/rayleigh_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       4.0,
+       1.0
+      ],
+      "expected": -6.613705638880109,
+      "scipy_value": -6.613705638880109,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0,
+       1.0
+      ],
+      "expected": -0.5,
+      "scipy_value": -0.5,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       2.0,
+       1.0
+      ],
+      "expected": -1.3068528194400546,
+      "scipy_value": -1.3068528194400546,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       3.5,
+       7.2
+      ],
+      "expected": -2.8135510897214906,
+      "scipy_value": -2.813551089721491,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/rayleigh/rayleigh_cdf_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.0,
+       1.0
+      ],
+      "expected": 0.393469340287367,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       2.0,
+       1.0
+      ],
+      "expected": 0.864664716763387,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.0,
+       1.0
+      ],
+      "expected": 0.988891003461758,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       7.2
+      ],
+      "expected": 0.1114390244046277,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/rayleigh/rayleigh_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.0,
+       1.0
+      ],
+      "expected": -0.9327521295671874,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       2.0,
+       1.0
+      ],
+      "expected": -0.14541345786885945,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.0,
+       1.0
+      ],
+      "expected": -0.01117116226829667,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       7.2
+      ],
+      "expected": -2.1942777039941,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/rayleigh/rayleigh_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles",
+    "param_names": [
+     "y",
+     "sigma"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.0,
+       1.0
+      ],
+      "expected": -0.5000000000000008,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       2.0,
+       1.0
+      ],
+      "expected": -1.9999999999999976,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.0,
+       1.0
+      ],
+      "expected": -4.500000000000024,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       3.5,
+       7.2
+      ],
+      "expected": -0.11815200617283952,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "loglogistic": {
+   "lpdf": {
+    "file": "test/prob/loglogistic/loglogistic_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "alpha",
+     "beta"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.0,
+       2.0,
+       3.0
+      ],
+      "expected": -1.216395324324493,
+      "scipy_value": -1.2163953243244938,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.4,
+       1.6,
+       2.4
+      ],
+      "expected": -0.8728648410366415,
+      "scipy_value": -0.8728648410366413,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": 0.0
+     },
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": Infinity
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/loglogistic/loglogistic_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "Scale",
+     "Shape"
+    ],
+    "valid": [
+     {
+      "params": [
+       2.0,
+       3.0,
+       2.0
+      ],
+      "expected": 0.30769230769230765,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       20.0,
+       11.5,
+       15.0
+      ],
+      "expected": 0.9997517382352331,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.0001,
+       1.2,
+       1.0
+      ],
+      "expected": 8.332638946754438e-05,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "pareto": {
+   "lpdf": {
+    "file": "test/prob/pareto/pareto_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "y_min",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.5,
+       0.5,
+       2.0
+      ],
+      "expected": -1.9095425048844383,
+      "scipy_value": -1.9095425048844383,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       19.5,
+       0.15,
+       5.0
+      ],
+      "expected": -25.698648805413512,
+      "scipy_value": -25.698648805413512,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/pareto/pareto_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "y_min",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.75,
+       0.5,
+       3.3
+      ],
+      "expected": 0.7376392612457612,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/pareto/pareto_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "y_min",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.75,
+       0.5,
+       3.3
+      ],
+      "expected": -0.30430037978626573,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/pareto/pareto_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "y_min",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.75,
+       0.5,
+       3.3
+      ],
+      "expected": -1.3380348567569427,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "pareto_type_2": {
+   "lpdf": {
+    "file": "test/prob/pareto_type_2/pareto_type_2_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "lambda",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.5,
+       0.1,
+       0.5,
+       3.0
+      ],
+      "expected": -3.548244797701305,
+      "scipy_value": -3.5482447977013045,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       19.5,
+       0.0,
+       0.15,
+       5.0
+      ],
+      "expected": -25.744626041886928,
+      "scipy_value": -25.744626041886924,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     },
+     {
+      "index": 3,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/pareto_type_2/pareto_type_2_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "lambda",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       0.0,
+       0.5,
+       3.0
+      ],
+      "expected": 0.42129629629629617,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/pareto_type_2/pareto_type_2_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "lambda",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       0.0,
+       0.5,
+       3.0
+      ],
+      "expected": -0.8644189011673152,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/pareto_type_2/pareto_type_2_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "lambda",
+     "alpha"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.1,
+       0.0,
+       0.5,
+       3.0
+      ],
+      "expected": -0.5469646703818637,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     },
+     {
+      "index": 3,
+      "value": -1.0
+     },
+     {
+      "index": 3,
+      "value": 0.0
+     },
+     {
+      "index": 3,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "beta_proportion": {
+   "lpdf": {
+    "file": "test/prob/beta_proportion/beta_proportion_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.4,
+       0.5,
+       0.5
+      ],
+      "expected": -0.9333428397413457,
+      "scipy_value": -0.9333428397413457,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.5,
+       0.2,
+       0.4
+      ],
+      "expected": -1.6070080920051264,
+      "scipy_value": -1.6070080920051268,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.85,
+       0.15,
+       4.5
+      ],
+      "expected": -4.7214376176246775,
+      "scipy_value": -4.7214376176246775,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": 2.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": 1.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/beta_proportion/beta_proportion_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.5,
+       0.4,
+       5.0
+      ],
+      "expected": -0.3746934494414107,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.25,
+       0.75,
+       1.4
+      ],
+      "expected": -2.4390468780530425,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": 2.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": 1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/beta_proportion/beta_proportion_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       0.5,
+       0.4,
+       5.0
+      ],
+      "expected": -1.1631508098056809,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.25,
+       0.75,
+       1.4
+      ],
+      "expected": -0.09128664766054151,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -1.0
+     },
+     {
+      "index": 0,
+      "value": 2.0
+     },
+     {
+      "index": 1,
+      "value": -1.0
+     },
+     {
+      "index": 1,
+      "value": 0.0
+     },
+     {
+      "index": 1,
+      "value": 1.0
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": 0.0
+     },
+     {
+      "index": 2,
+      "value": Infinity
+     }
+    ],
+    "parse_problems": []
+   }
+  },
+  "von_mises": {
+   "lpdf": {
+    "file": "test/prob/von_mises/von_mises_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       1.0471975511965979,
+       0.5235987755982989,
+       0.5
+      ],
+      "expected": -1.4664140837026074,
+      "scipy_value": -1.4664140837026074,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -0.5235987755982989,
+       -2.356194490192345,
+       1.0
+      ],
+      "expected": -2.332610470019045,
+      "scipy_value": -2.332610470019045,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       0.7853981633974483,
+       -2.356194490192345,
+       1.5
+      ],
+      "expected": -3.8366644341249616,
+      "scipy_value": -3.8366644341249616,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       -0.5235987755982989,
+       0.5235987755982989,
+       4.0
+      ],
+      "expected": -2.262849861924804,
+      "scipy_value": -2.2628498619248054,
+      "scipy_check": "agree"
+     },
+     {
+      "params": [
+       1.0471975511965979,
+       0.5235987755982989,
+       1e-08
+      ],
+      "expected": -1.8378770664093453,
+      "scipy_value": -1.837877057749091,
+      "scipy_check": "agree"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -Infinity
+     },
+     {
+      "index": 0,
+      "value": Infinity
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     }
+    ],
+    "parse_problems": []
+   },
+   "cdf": {
+    "file": "test/prob/von_mises/von_mises_cdf_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       -1.5707463267948965,
+       6.283185307179586,
+       1.0
+      ],
+      "expected": 0.1097601896880533,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.5707463267948965,
+       0.0,
+       0.01
+      ],
+      "expected": 0.2484164302237636,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.0,
+       6.283185307179586,
+       0.1
+      ],
+      "expected": 0.5,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -4.141592653589793
+     },
+     {
+      "index": 0,
+      "value": 4.141592653589793
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lcdf": {
+    "file": "test/prob/von_mises/von_mises_cdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       -1.5707463267948965,
+       6.283185307179586,
+       1.0
+      ],
+      "expected": -2.2094573867985727,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.5707463267948965,
+       0.0,
+       0.01
+      ],
+      "expected": -1.3926487868921957,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.0,
+       6.283185307179586,
+       0.1
+      ],
+      "expected": -0.6931471805599453,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -4.141592653589793
+     },
+     {
+      "index": 0,
+      "value": 4.141592653589793
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
+     }
+    ],
+    "parse_problems": []
+   },
+   "lccdf": {
+    "file": "test/prob/von_mises/von_mises_ccdf_log_test.hpp",
+    "arguments": "Doubles, Doubles, Doubles",
+    "param_names": [
+     "y",
+     "mu",
+     "kappa"
+    ],
+    "valid": [
+     {
+      "params": [
+       -1.5707463267948965,
+       6.283185307179586,
+       1.0
+      ],
+      "expected": -0.11626440276232208,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       -1.5707463267948965,
+       0.0,
+       0.01
+      ],
+      "expected": -0.2855728720114155,
+      "scipy_check": "no_oracle"
+     },
+     {
+      "params": [
+       0.0,
+       6.283185307179586,
+       0.1
+      ],
+      "expected": -0.6931471805599453,
+      "scipy_check": "no_oracle"
+     }
+    ],
+    "invalid": [
+     {
+      "index": 0,
+      "value": -4.141592653589793
+     },
+     {
+      "index": 0,
+      "value": 4.141592653589793
+     },
+     {
+      "index": 1,
+      "value": -Infinity
+     },
+     {
+      "index": 1,
+      "value": Infinity
+     },
+     {
+      "index": 2,
+      "value": -1.0
+     },
+     {
+      "index": 2,
+      "value": -Infinity
      }
     ],
     "parse_problems": []

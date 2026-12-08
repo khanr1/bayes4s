@@ -53,6 +53,44 @@ final case class ScalarFunction(real: Option[List[Int]], cases: List[ScalarCase]
   def realArgs(c: ScalarCase): IArray[Double] =
     real.fold(c.args)(positions => IArray.from(positions.map(c.args(_))))
 
+/** One point of a density of `continuous_families.json`: its arguments, the variate first, its
+  * value by mpmath at 50 digits, and its partial derivative in every argument by mpmath's numerical
+  * differentiation. `scale` is the sum of the magnitudes of the terms the density's definition
+  * adds: what they weigh before they cancel, and so what the tolerance on the value is stated in.
+  * `gradientScale` is the same for each partial: the sum of the magnitudes of the partials of
+  * those terms.
+  */
+final case class DensityCase(
+    args: IArray[Double],
+    value: Double,
+    scale: Double,
+    gradient: IArray[Double],
+    gradientScale: IArray[Double]
+)
+
+/** One parameter vector of a family of `continuous_families.json`, with what its law and its
+  * generator are held to: the mean and the variance, and the nineteen quantiles that cut the line
+  * into twenty cells of equal probability.
+  */
+final case class LawCase(
+    params: IArray[Double],
+    mean: Double,
+    variance: Double,
+    probabilities: IArray[Double],
+    quantiles: IArray[Double]
+)
+
+/** One parameter vector of the von Mises law, which is on a circle: the centre of the interval
+  * its draws fall in, the mean of `cos(y - mu)`, and the quantiles of that interval.
+  */
+final case class CircularCase(
+    params: IArray[Double],
+    centre: Double,
+    meanCosine: Double,
+    probabilities: IArray[Double],
+    quantiles: IArray[Double]
+)
+
 /** One density evaluated at an extreme argument. */
 final case class ExtremeCase(distribution: String, args: IArray[Double], value: Double)
 
@@ -368,6 +406,33 @@ object Fixtures:
       cases <- c.get[List[ScalarCase]]("cases")
     yield ScalarFunction(real, cases)
 
+  private given densityCase: Decoder[DensityCase] = Decoder.instance: c =>
+    for
+      args <- c.get("args")(using ds)
+      v <- c.get("value")(using d)
+      scale <- c.get("scale")(using d)
+      g <- c.get("gradient")(using ds)
+      weights <- c.get("gradient_scale")(using ds)
+    yield DensityCase(args, v, scale, g, weights)
+
+  private given lawCase: Decoder[LawCase] = Decoder.instance: c =>
+    for
+      params <- c.get("params")(using ds)
+      mean <- c.get("mean")(using d)
+      variance <- c.get("variance")(using d)
+      probabilities <- c.get("probabilities")(using ds)
+      quantiles <- c.get("quantiles")(using ds)
+    yield LawCase(params, mean, variance, probabilities, quantiles)
+
+  private given circularCase: Decoder[CircularCase] = Decoder.instance: c =>
+    for
+      params <- c.get("params")(using ds)
+      centre <- c.get("centre")(using d)
+      cosine <- c.get("mean_cosine")(using d)
+      probabilities <- c.get("probabilities")(using ds)
+      quantiles <- c.get("quantiles")(using ds)
+    yield CircularCase(params, centre, cosine, probabilities, quantiles)
+
   private given extremeCase: Decoder[ExtremeCase] = Decoder.instance: c =>
     for
       name <- c.get[String]("distribution")
@@ -446,6 +511,30 @@ object Fixtures:
     at[Json]("python/scalar_functions.json", List("functions")).flatMap(
       _.asObject.map(_.keys.toList).toRight("scalar_functions.json: functions is not an object")
     )
+
+  /** A density of `continuous_families.json`, by Stan's name without its suffix: `gumbel`, … */
+  def continuousDensity(name: String): Either[String, List[DensityCase]] =
+    at[List[DensityCase]]("python/continuous_families.json", List("densities", name, "cases"))
+
+  /** Every density `continuous_families.json` holds, so that a suite can check it misses none. */
+  def continuousDensityNames: Either[String, List[String]] =
+    at[Json]("python/continuous_families.json", List("densities")).flatMap(
+      _.asObject.map(_.keys.toList).toRight("continuous_families.json: densities is not an object")
+    )
+
+  /** The parameter vectors of a family of `continuous_families.json`, by the same name. */
+  def continuousLaw(name: String): Either[String, List[LawCase]] =
+    at[List[LawCase]]("python/continuous_families.json", List("laws", name))
+
+  /** Every family `continuous_families.json` holds moments and quantiles for. */
+  def continuousLawNames: Either[String, List[String]] =
+    at[Json]("python/continuous_families.json", List("laws")).flatMap(
+      _.asObject.map(_.keys.toList).toRight("continuous_families.json: laws is not an object")
+    )
+
+  /** The von Mises law's parameter vectors, which are judged on a circle. */
+  def vonMisesCases: Either[String, List[CircularCase]] =
+    at[List[CircularCase]]("python/continuous_families.json", List("von_mises"))
 
   /** The arguments at which lgamma and digamma must return an infinity rather than throw. */
   def poles(name: String): Either[String, IArray[Double]] =

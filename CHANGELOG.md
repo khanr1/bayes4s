@@ -8,6 +8,66 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Mirroring the rest of Stan, phase 3 part 1: the eighteen continuous families (8 December 2026)
+
+Part 2, the ten discrete families, follows. `Categorical` will then count its categories from 1
+to K (D-187).
+
+Added
+
+- **Eighteen densities in `LogDensity`**, on the tape like the others: `uniform`,
+  `doubleExponential`, `skewDoubleExponential`, `gumbel`, `expModNormal`, `skewNormal`,
+  `invGamma`, `chiSquare`, `invChiSquare`, `scaledInvChiSquare`, `weibull`, `frechet`,
+  `rayleigh`, `logLogistic`, `pareto`, `paretoType2`, `betaProportion` and `vonMises`: Stan's
+  `*_lpdf` of the same names, with Stan's arguments in Stan's order (D-187).
+- **Eighteen laws**, each with `logPdf`, its moments and a generator, built by an `of` that
+  names the parameter it refuses: `Uniform`, `DoubleExponential`, `SkewDoubleExponential`,
+  `Gumbel`, `ExpModNormal`, `SkewNormal`, `InvGamma`, `ChiSquare`, `InvChiSquare`,
+  `ScaledInvChiSquare`, `Weibull`, `Frechet`, `Rayleigh`, `LogLogistic`, `ParetoType1`,
+  `ParetoType2`, `BetaProportion` and `VonMises`. Their `sample` is Stan's `*_rng`. The law of
+  `pareto` is `ParetoType1`, because `Pareto` is already the fit behind `Loo.psis`.
+- **`VonMises` stands apart from `ContinuousLaw`**: an angle has no mean and no variance, and the
+  law gives `centre`, `meanCosine` and `circularVariance`. Its generator follows Stan Math's
+  `von_mises_rng.hpp`, which `NOTICE` now lists.
+- **`continuous_families.json`**, from mpmath at 50 digits: 243 points of the densities with
+  every partial derivative, the moments and quantiles of 41 laws, and seven von Mises laws.
+  `distributions.json` holds fifteen more of Stan Math's test directories: 33 laws.
+- `reference/build_continuous_family_fixtures.py` generates the first, and
+  `reference/regenerate.sh` runs it.
+- **`scripts/check-unique-names.py`**, run in CI: no two modules may define the same top-level
+  name. The compiler cannot see such a pair, and a program with both on its classpath fails with
+  `NoSuchMethodError`.
+
+Differs from Stan
+
+- **Five densities have a value where the expression Stan Math writes has none in a double**:
+  `expModNormal` and `skewNormal` far in a tail, where an `erfc` underflows; `logLogistic` and
+  `paretoType2` where a power or a quotient overflows; and `vonMises` keeps its digits at a
+  high concentration. `expModNormal(1 | 0, 1, 100)`, a Gaussian of scale 1 with an exponential
+  of mean 0.01, is -1.409; the expression gives `-Inf`.
+- An infinite variate has no density, `-Inf`, for every family. Stan throws for some.
+- Every parameter must be finite and every scale positive, as for the earlier laws (D-24).
+- The skew double exponential's `tau` is strictly between 0 and 1. Stan accepts both ends,
+  where the function is `-Inf` everywhere.
+
+Found
+
+- **Stan Math's test of `von_mises_lpdf(pi/3 | pi/6, 1e-8)` asserts the density at no
+  concentration**, 8.7e-9 from the density, inside its own tolerance of 1e-8. mpmath's value is
+  asserted instead.
+- **The partial derivatives of these densities are held where the square of every argument is
+  a double**, between 1e-150 and 1e150. The tape's derivative of a quotient divides by the square
+  of the divisor, which leaves the doubles before the divisor does. The values are held
+  everywhere. The division is unchanged: that is a decision for the maintainer (D-187).
+- **A law named `Pareto` met the object named `Pareto` in the diagnostics.** Each module passed
+  its own tests, and the whole suite stopped at `Loo.psis`. The law was renamed before any commit,
+  and the check above added.
+- **The first run of the mutations left 21 of 122 standing.** The reference weighed two
+  densities by terms that cancel, a test helper held nothing against an infinity, and several
+  edges had no point. The reference now weighs each density by the way of writing it that
+  cancels least, and sixteen points and nine tests were added. Of the 122 mutations of the last
+  run four stand, and none changes a value that a test could hold (`docs/validation.md`).
+
 ### Continuous integration is green again (7 December 2026)
 
 Fixed

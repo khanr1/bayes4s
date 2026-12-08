@@ -29,7 +29,7 @@ import weaver.SimpleIOSuite
   */
 object StanMathDensitySuite extends SimpleIOSuite with Approx:
 
-  /** The one case where the reference is demonstrably wrong, with the exact answer instead.
+  /** The two cases where the reference is demonstrably wrong, with the exact answer instead.
     *
     * For `neg_binomial_lpmf(10 | 1e6, 1e5)` the coefficient C(1000009, 10) is an integer, so the
     * whole log mass can be computed exactly: with that coefficient in exact integer arithmetic and
@@ -44,10 +44,11 @@ object StanMathDensitySuite extends SimpleIOSuite with Approx:
     * docs/validation.md records why.
     */
   private val corrected: Map[(String, String, List[Double]), (Double, Double)] = Map(
-    ("neg_binomial", "lpdf", List(10.0, 1000000.0, 100000.0)) -> (-2.078566643110892, 1e-14)
+    ("neg_binomial", "lpdf", List(10.0, 1000000.0, 100000.0)) -> (-2.078566643110892, 1e-14),
+    vonMisesAtNoConcentration
   )
 
-  pureTest("the 53 density cases of the 15 laws in scope") {
+  pureTest("the 112 density cases of the 33 laws in scope") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -64,9 +65,14 @@ object StanMathDensitySuite extends SimpleIOSuite with Approx:
             corrected.getOrElse((law, function, valid.params.toList), (valid.expected, 1e-12))
           density(law, function, valid.params) match
             case Left(message) => failure(s"$law.$function($arguments): $message")
+            case Right(got) if printedToEightDecimals((law, function, valid.params.toList)) =>
+              check(
+                math.abs(got - expected) <= HalfEighthDecimal,
+                s"$law.$function($arguments): obtained $got, and Stan Math prints $expected"
+              )
             case Right(got) => closeRel(got, expected, tolerance, s"$law.$function($arguments)")
         }
-        check(cases.length == 53, s"${cases.length} density cases, expected 53").and(assertions)
+        check(cases.length == 112, s"${cases.length} density cases, expected 112").and(assertions)
   }
 
   pureTest("the standard normal agrees with Normal(0, 1) on the same arguments") {

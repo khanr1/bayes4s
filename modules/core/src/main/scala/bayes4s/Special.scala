@@ -391,6 +391,48 @@ object Special:
   private[bayes4s] def stdNormalLogQfDerivative(lp: Double, x: Double): Double =
     if x <= 0.0 then millsRatio(-x) else math.exp(lp) * millsRatio(x) / -math.expm1(lp)
 
+  // --- the logarithm of erfc, for the densities that hold a normal tail (D-187) -----------------
+
+  /** `log erfc(x)`, on the branch that keeps its digits at each `x`: `log1p(-erf(x))` about zero,
+    * where `erfc` is near one and its logarithm is the small number; `log(erfcx(x)) - x²` above a
+    * half, where `erfc` is small and, from 26.6, below the smallest double; `log(erfc(x))` below
+    * minus a half, where `erfc` is between 1.5 and 2.
+    *
+    * It is the tail of the skew normal density and of the exponentially modified normal one,
+    * which Stan Math writes as `log(erfc(x))` and returns as `-Inf` beyond 26.6.
+    */
+  private[bayes4s] def logErfc(x: Double): Double =
+    if x.isNaN then Double.NaN
+    else if x > 0.5 then math.log(Erfcx.value(x)) - x * x
+    else if x >= -0.5 then math.log1p(-Erf.value(x))
+    else math.log(Erfc.value(x))
+
+  /** The derivative of [[logErfc]]: `-(2/sqrt pi) exp(-x²) / erfc(x)`, which is
+    * `-(2/sqrt pi) / erfcx(x)` with nothing that underflows.
+    */
+  private[bayes4s] def logErfcDerivative(x: Double): Double = -TwoOverSqrtPi / Erfcx.value(x)
+
+  /** `log erfcx(x)`, the logarithm of `exp(x²) erfc(x)`: what is left of `log erfc(x)` once its
+    * `-x²` has been cancelled against another term by hand instead of by subtraction.
+    */
+  private[bayes4s] def logErfcx(x: Double): Double = math.log(Erfcx.value(x))
+
+  /** The derivative of [[logErfcx]], `2x - (2/sqrt pi) / erfcx(x)`.
+    *
+    * The two terms agree to `1/(2x²)` of themselves, so from 2 it is Laplace's continued fraction
+    * instead (DLMF 7.9.2), `sqrt(pi) erfcx(x) = 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + ...))))`,
+    * of which the derivative is minus the reciprocal of the part from the second `x`. Sixty
+    * levels, taken from the bottom, are within a unit of roundoff of it from 2; the difference
+    * itself is within 18 units below.
+    */
+  private[bayes4s] def logErfcxDerivative(x: Double): Double =
+    if !(x >= LaplaceFrom) then 2.0 * x - TwoOverSqrtPi / Erfcx.value(x)
+    else
+      @annotation.tailrec
+      def from(level: Int, below: Double): Double =
+        if level < 2 then below else from(level - 1, x + 0.5 * level / below)
+      -1.0 / from(LaplaceLevels, x)
+
   // --- the incomplete gamma and beta (D-182) ---------------------------------------------------
 
   /** The regularized lower incomplete gamma function `P(a, z) = gamma(a, z) / Gamma(a)`, Stan's
@@ -503,6 +545,13 @@ object Special:
     lift(x, 0.0)
 
   private val SqrtHalfPi: Double = math.sqrt(0.5 * math.Pi)
+  private val TwoOverSqrtPi: Double = 2.0 / math.sqrt(math.Pi)
+
+  /** From this argument the derivative of `log erfcx` is Laplace's continued fraction, to this
+    * many levels.
+    */
+  private val LaplaceFrom: Double = 2.0
+  final private val LaplaceLevels = 60
   private val LogHalf: Double = math.log(0.5)
 
   /** Below this log probability `exp` nears the subnormals, and the quantile is found on the log

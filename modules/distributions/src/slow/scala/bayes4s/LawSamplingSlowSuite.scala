@@ -93,6 +93,80 @@ object LawSamplingSlowSuite extends SimpleIOSuite with Approx with MonteCarlo:
       .and(continuous("Logistic(-1, 3)", Logistic.of(-1.0, 3.0), 9L))
   }
 
+  // The families of docs/design.md, D-187. A variance is judged by the sample's own fourth
+  // moment, so every law here has one: the heavy tails are taken at a shape of 9, where the
+  // eighth moment exists too and the standard error is itself estimated to a few per cent.
+  pureTest("the continuous families of D-187, at a million draws each") {
+    continuous("Uniform(-3, 5)", Uniform.of(-3.0, 5.0), 21L)
+      .and(continuous("BetaProportion(0.2, 15)", BetaProportion.of(0.2, 15.0), 22L))
+      .and(continuous("DoubleExponential(1, 2.5)", DoubleExponential.of(1.0, 2.5), 23L))
+      .and(
+        continuous(
+          "SkewDoubleExponential(0.5, 2, 0.2)",
+          SkewDoubleExponential.of(0.5, 2.0, 0.2),
+          24L
+        )
+      )
+      .and(continuous("Gumbel(-1, 3)", Gumbel.of(-1.0, 3.0), 25L))
+      .and(continuous("ExpModNormal(1, 0.5, 2)", ExpModNormal.of(1.0, 0.5, 2.0), 26L))
+      .and(continuous("SkewNormal(0, 2, -4)", SkewNormal.of(0.0, 2.0, -4.0), 27L))
+      .and(continuous("InvGamma(9, 4)", InvGamma.of(9.0, 4.0), 28L))
+      .and(continuous("ChiSquare(0.7)", ChiSquare.of(0.7), 29L))
+      .and(continuous("InvChiSquare(20)", InvChiSquare.of(20.0), 30L))
+      .and(continuous("ScaledInvChiSquare(20, 1.5)", ScaledInvChiSquare.of(20.0, 1.5), 31L))
+      .and(continuous("Weibull(0.8, 2)", Weibull.of(0.8, 2.0), 32L))
+      .and(continuous("Frechet(9, 2)", Frechet.of(9.0, 2.0), 33L))
+      .and(continuous("Rayleigh(1.7)", Rayleigh.of(1.7), 34L))
+      .and(continuous("LogLogistic(2, 9)", LogLogistic.of(2.0, 9.0), 35L))
+      .and(continuous("ParetoType1(1.5, 9)", ParetoType1.of(1.5, 9.0), 36L))
+      .and(continuous("ParetoType2(-1, 2, 9)", ParetoType2.of(-1.0, 2.0, 9.0), 37L))
+      // Shapes of 0.45 and 0.05: a quarter of the mass is within 1e-12 of 1, and twenty cells of
+      // equal probability cannot be told apart in doubles, so this law is judged by its moments.
+      .and(continuous("BetaProportion(0.9, 0.5)", BetaProportion.of(0.9, 0.5), 38L))
+  }
+
+  /** A von Mises generator by the two means an angle has: `cos(x - mu)`, whose mean is the law's
+    * `meanCosine`, and `sin(x - mu)`, whose mean is 0 by symmetry. Each is held to four of its
+    * own standard errors, from the sample's spread.
+    */
+  private def circular(mu: Double, kappa: Double, index: Long) =
+    VonMises.of(mu, kappa) match
+      case Left(error) => failure(error.message)
+      case Right(law) =>
+        val name = s"VonMises($mu, $kappa) (seed $root, n = $n)"
+        val xs = drawArray(law.sample[Rand], Seed(root).fold(index), n)
+        val cosines = xs.map(x => math.cos(x - mu))
+        val sines = xs.map(x => math.sin(x - mu))
+        withinStandardErrors(
+          average(cosines),
+          law.meanCosine,
+          math.sqrt(spread(cosines) / n),
+          4.0,
+          s"the mean of cos(x - mu) for $name"
+        ).and(
+          withinStandardErrors(
+            average(sines),
+            0.0,
+            math.sqrt(spread(sines) / n),
+            4.0,
+            s"the mean of sin(x - mu) for $name"
+          )
+        ).and(
+          check(
+            xs.forall(x => math.abs(x - law.centre) <= math.Pi),
+            s"$name: a draw further than pi from the centre ${law.centre}"
+          )
+        )
+
+  // From the uniform branch to a concentration where the envelope is all but the law itself.
+  pureTest("the von Mises generator, at a million draws for each concentration") {
+    circular(2.0, 0.0, 41L)
+      .and(circular(-1.0, 1e-3, 42L))
+      .and(circular(0.5, 0.7, 43L))
+      .and(circular(7.0, 12.0, 44L))
+      .and(circular(-4.0, 900.0, 45L))
+  }
+
   pureTest("the discrete laws, at a million draws each") {
     discrete("Poisson(0.01)", Poisson.of(0.01), 11L)
       .and(discrete("Poisson(9.999)", Poisson.of(9.999), 12L))

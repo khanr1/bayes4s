@@ -83,6 +83,9 @@ jobs:
       - name: Check the rethinking module's provenance
         run: python3 scripts/check-rethinking-origin.py
 
+      - name: Check that no two modules define the same name
+        run: python3 scripts/check-unique-names.py
+
       - name: Check that workflows are up to date
         run: sbt githubWorkflowCheck
 

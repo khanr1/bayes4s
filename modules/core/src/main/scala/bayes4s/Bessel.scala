@@ -462,6 +462,24 @@ private[bayes4s] object Bessel:
           v / z + 0.5 * z * sk / sum
         )
 
+  /** `(log I_0(z) - z, I_1(z)/I_0(z) - 1)` for `z >= 0`: the logarithm of the exponentially
+    * scaled `I_0` and its derivative; `NaN` below 0, and `-Inf` with a slope of 0 at `+Inf`.
+    *
+    * It is the normalising constant of the von Mises density, which is `exp(kappa cos(d))` over
+    * `2 pi I_0(kappa)`: at a concentration of 10 000 both logarithms are near 10 000 and their
+    * difference near the mode is 5, so `kappa cos(d) - log I_0(kappa)` keeps twelve digits where
+    * `kappa (cos(d) - 1) - (log I_0(kappa) - kappa)` keeps them all. From 30 Hankel's expansion
+    * gives the scaled function with no subtraction; below, `z` is small enough to subtract.
+    */
+  def logModifiedFirstKindZeroScaled(z: Double): (Double, Double) =
+    if !(z >= 0.0) then (Double.NaN, Double.NaN)
+    else if z >= ModifiedHankelFrom then
+      val (s, sk, _) = modifiedHankel(0.0, z)
+      (-0.5 * math.log(2.0 * math.Pi * z) + math.log(s), -0.5 / z - sk / (z * s))
+    else
+      val (value, _, slope) = logModifiedFirstKind(0.0, z)
+      (value - z, slope - 1.0)
+
   /** `(I_m(z), I_m'(z))` at `0 < z < Inf`, for `m >= 1`; for `m = 0` the value only, the
     * derivative being `I_1`.
     *

@@ -103,6 +103,13 @@ ThisBuild / githubWorkflowBuildPreamble ++= Seq(
   WorkflowStep.Run(
     commands = List("python3 scripts/check-rethinking-origin.py"),
     name = Some("Check the rethinking module's provenance")
+  ),
+  // Two modules that do not depend on each other can both define `bayes4s.Name`, and the compiler
+  // sees nothing: the clash is a `NoSuchMethodError` in whoever has both on a classpath
+  // (docs/design.md, D-187).
+  WorkflowStep.Run(
+    commands = List("python3 scripts/check-unique-names.py"),
+    name = Some("Check that no two modules define the same name")
   )
 )
 

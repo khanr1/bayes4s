@@ -30,6 +30,10 @@ private[bayes4s] object Laws:
   val HalfLogPi: Double = 0.5 * math.log(math.Pi)
   val Log2: Double = math.log(2.0)
   val HalfLog2OverPi: Double = 0.5 * math.log(2.0 / math.Pi)
+  val TwoPi: Double = 2.0 * math.Pi
+
+  /** Euler's constant, the mean of a standard Gumbel law. */
+  val EulerGamma: Double = 0.5772156649015329
 
   def finite(where: String, name: String, value: Double): Either[BayesError.InvalidArgument, Unit] =
     if value.isNaN || value.isInfinite then
@@ -61,6 +65,16 @@ private[bayes4s] object Laws:
   ): Either[BayesError.InvalidArgument, Unit] =
     if value.isNaN || value < 0.0 || value > 1.0 then
       Left(BayesError.InvalidArgument(where, name, value, s"$name in [0, 1]"))
+    else Right(())
+
+  /** Strictly between 0 and 1: a probability or a mean that neither end can be. */
+  def openUnitInterval(
+      where: String,
+      name: String,
+      value: Double
+  ): Either[BayesError.InvalidArgument, Unit] =
+    if value.isNaN || !(value > 0.0) || !(value < 1.0) then
+      Left(BayesError.InvalidArgument(where, name, value, s"$name in (0, 1)"))
     else Right(())
 
   /** log C(n, k) through lbeta, which keeps its precision where the three lgammas would cancel. */

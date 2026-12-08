@@ -67,12 +67,30 @@ an exact check in `Dual`. Each takes its parameters in Stan's order and returns 
 outside the support it is `-∞`, and for an invalid parameter it is `NaN` — never an exception.
 Appendix A maps every one of these to its Stan name.
 
-**Over the whole line.** `normal`, `studentT`, `cauchy`, `logistic`.
+**Over the whole line.** `normal`, `studentT`, `cauchy`, `logistic`, `doubleExponential` (Laplace's
+law) and `skewDoubleExponential` (the same with a quantile `tau` at its corner), `gumbel`,
+`expModNormal` (a Gaussian plus an exponential), `skewNormal`.
 
 **Over the positive half.** `halfNormal`, `halfStudentT`, `halfCauchy`, `exponential`, `gamma`,
-`logNormal`.
+`logNormal`, `invGamma`, `chiSquare`, `invChiSquare`, `scaledInvChiSquare`, `weibull`, `frechet`,
+`rayleigh`, `logLogistic`.
 
-**Over `(0, 1)`.** `beta`.
+**Above a bound that is a parameter.** `pareto` (above `yMin`) and `paretoType2` (above `mu`); the
+bound itself belongs to the support.
+
+**Over an interval.** `beta` and `betaProportion` (a beta given its mean and its precision) over
+`(0, 1)`, `uniform` over `[alpha, beta]`.
+
+**Over an angle.** `vonMises`, a function of period `2π`: the density of an angle about `mu`,
+whichever turn it is written on.
+
+Each of these has a law of the same name, capitalised, built by its `of`: `Gumbel.of(0.0, 2.0)` is
+a `Right` holding a value with `logPdf`, `mean`, `variance` and `sample`, or a `Left` naming the
+parameter refused. One name differs: the law of `pareto` is `ParetoType1`, since `Pareto` is the
+fit that `Loo` uses. A moment that is infinite is `+∞` and one that does not exist is `NaN`: an
+inverse gamma of shape 1.5 has a mean and an infinite variance, and of shape 0.5 neither.
+`VonMises` gives `centre`, `meanCosine` and `circularVariance` instead of a mean and a variance,
+which an angle does not have: the average of 1° and 359° is not 180°.
 
 **Over a vector or a matrix.** `multiNormalCholesky` (a Gaussian given the Cholesky factor of its
 covariance), `lkjCorrCholesky` (the LKJ prior on a correlation's Cholesky factor) and `lkjCorr`

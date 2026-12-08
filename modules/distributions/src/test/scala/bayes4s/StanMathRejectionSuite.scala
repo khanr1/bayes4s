@@ -21,7 +21,7 @@ import bayes4s.testkit.Approx
 import bayes4s.testkit.Fixtures
 import weaver.SimpleIOSuite
 
-/** The out-of-domain contract, case by case, against the 361 invalid arguments of Stan Math.
+/** The out-of-domain contract, case by case, against the 708 invalid arguments of Stan Math.
   *
   * The contract splits by what is invalid, and that split is the whole point of the suite:
   *
@@ -35,7 +35,7 @@ import weaver.SimpleIOSuite
   */
 object StanMathRejectionSuite extends SimpleIOSuite with Approx:
 
-  pureTest("78 invalid parameters are refused by name") {
+  pureTest("181 invalid parameters are refused by name") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -71,16 +71,17 @@ object StanMathRejectionSuite extends SimpleIOSuite with Approx:
                 )
               )
         }
-        check(distinct.length == 78, s"${distinct.length} distinct rejections, expected 78")
+        check(distinct.length == 181, s"${distinct.length} distinct rejections, expected 181")
           .and(assertions)
   }
 
-  // Thirteen of the fourteen carry a finite value outside the support, and one — `exponential` —
-  // carries a NaN. The two are not the same thing and the contract does not treat them alike: a
+  // Nineteen of the twenty-six carry a finite value outside the support, six an infinite one — a
+  // double exponential, a log-logistic and a von Mises law put no mass at infinity — and one,
+  // `exponential`, carries a NaN. The two are not the same thing and the contract does not treat them alike: a
   // finite value the law cannot produce has density zero, while a NaN is not a value at all and
   // propagates as IEEE arithmetic requires. Asserting -Inf for both would have been asserting
   // something false about one of them.
-  pureTest("14 variates outside the support follow the contract: -Inf, or NaN for a NaN") {
+  pureTest("26 variates outside the support follow the contract: -Inf, or NaN for a NaN") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -105,7 +106,7 @@ object StanMathRejectionSuite extends SimpleIOSuite with Approx:
                   s"$law.$function at a variate of $value gave $got, expected -Inf"
                 )
         }
-        check(wanted.length == 14, s"${wanted.length} out-of-support cases, expected 14")
+        check(wanted.length == 26, s"${wanted.length} out-of-support cases, expected 26")
           .and(assertions)
   }
 

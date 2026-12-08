@@ -19,8 +19,8 @@ conforming to Stan, diagnostics, predictive simulation, forecast scoring, nowcas
 - Private-term check: `python3 scripts/check-private-terms.py`
 - Local-mutation register check: `python3 scripts/check-mutation-register.py`
 - The other checks: `scripts/check-manual.py`, `check-scaladoc.py`, `check-terminology.py`,
-  `check-stan-names.py`, `check-stan-coverage.py` and `check-rethinking-origin.py`, each run with
-  `python3`
+  `check-stan-names.py`, `check-stan-coverage.py`, `check-rethinking-origin.py` and
+  `check-unique-names.py`, each run with `python3`
 - Benchmarks (JMH; figures in `docs/validation.md`):
   `sbt "benchmarks/Jmh/run -i 5 -wi 3 -w 2s -r 2s -f1 -t1 -prof gc"`
 - The build needs a JDK 23 or newer (scalafmt does); the artefacts target Java 17. Homebrew's

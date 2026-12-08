@@ -34,6 +34,12 @@ These files are written to follow Stan's own code, and each names what it follow
     the derivatives Stan Math gives its scalar functions at a kink or an edge of their domain
     (fabs.hpp, fdim.hpp, fmod.hpp, hypot.hpp, lmultiply.hpp, log_diff_exp.hpp), Phi_approx as
     Phi_approx.hpp writes it, and log_inv_logit_diff's value at +Inf (log_inv_logit_diff.hpp)
+  modules/distributions/src/main/scala/bayes4s/Circular.scala
+    the von Mises generator, Best and Fisher's rejection as von_mises_rng.hpp has it, with its
+    uniform draw below a concentration of 1.4e-8 and its interval around the location
+  modules/distributions/src/main/scala/bayes4s/LogDensity.scala
+    the derivative Stan Math gives the double exponential and the skew double exponential at
+    their corner (double_exponential_lpdf.hpp, skew_double_exponential_lpdf.hpp)
 
 In the repository and not in the jars:
 

@@ -24,7 +24,7 @@ import weaver.SimpleIOSuite
 /** What of the Stan Math fixture this phase covers, and what it does not, as numbers.
   *
   * A reference file is only worth what the suite actually reads from it. This suite partitions all
-  * 196 valid and 361 invalid cases and asserts the size of each part, so that the coverage written
+  * 373 valid and 708 invalid cases and asserts the size of each part, so that the coverage written
   * in docs/validation.md cannot quietly stop being true: adding a law, or a cumulative function,
   * changes a number here and the suite says which record to update.
   */
@@ -73,34 +73,34 @@ object StanMathCoverageSuite extends SimpleIOSuite with Approx:
 
         val outOfScope = fixture.laws.keySet.diff(lawsInScope)
 
-        check(validCovered == 53, s"$validCovered valid density cases covered, expected 53")
-          .and(check(validDeferred == 152, s"$validDeferred valid cases deferred, expected 152"))
+        check(validCovered == 112, s"$validCovered valid density cases covered, expected 112")
+          .and(check(validDeferred == 261, s"$validDeferred valid cases deferred, expected 261"))
           .and(
             check(
-              validCovered + validDeferred == 205,
-              s"${validCovered + validDeferred} valid cases in the fixture, expected 205"
+              validCovered + validDeferred == 373,
+              s"${validCovered + validDeferred} valid cases in the fixture, expected 373"
             )
           )
           .and(
             check(
-              coveredParameters.length == 78,
-              s"${coveredParameters.length} distinct parameter rejections covered, expected 78"
+              coveredParameters.length == 181,
+              s"${coveredParameters.length} distinct parameter rejections covered, expected 181"
             )
           )
           .and(
             check(
-              deferredParameters.length == 17,
-              s"${deferredParameters.length} distinct parameter rejections deferred, expected 17"
+              deferredParameters.isEmpty,
+              s"${deferredParameters.length} distinct parameter rejections deferred, expected none"
             )
           )
-          .and(check(coveredVariates == 14, s"$coveredVariates variate cases covered, expected 14"))
+          .and(check(coveredVariates == 26, s"$coveredVariates variate cases covered, expected 26"))
           .and(
-            check(deferredVariates == 30, s"$deferredVariates variate cases deferred, expected 30")
+            check(deferredVariates == 67, s"$deferredVariates variate cases deferred, expected 67")
           )
           .and(
             check(
-              outOfScope.size == 3,
-              s"${outOfScope.size} laws out of scope (${outOfScope.toList.sorted.mkString(", ")}), expected 3"
+              outOfScope.isEmpty,
+              s"${outOfScope.size} laws out of scope (${outOfScope.toList.sorted.mkString(", ")}), expected none"
             )
           )
   }

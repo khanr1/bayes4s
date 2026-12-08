@@ -3617,3 +3617,237 @@ work in progress.
 
 With the name gone, CI's steps `test`, `mimaReportBinaryIssues`, `doc`, `docs/mdoc` and
 `checkNotices` pass under that variable at the head of `faster-gradients`, with 761 tests.
+
+### D-187. The continuous families: a density on the tape, a law and a generator (phase 3, part 1)
+
+Phase 3 of D-179 is Stan's univariate families. On 8 December 2026 the maintainer split it in
+two: the eighteen continuous families here, and the ten discrete ones in part 2. Two decisions of
+that day belong to part 2 and are written here so that they are not lost. `Categorical` will
+count its categories from 1 to K, as CLAUDE.md asks and as it does not yet. And Stan's
+`loglogistic` is `logLogistic` here, as its `lognormal` is `logNormal`.
+
+**What a family is.** Three things, for each of `uniform`, `double_exponential`,
+`skew_double_exponential`, `gumbel`, `exp_mod_normal`, `skew_normal`, `inv_gamma`, `chi_square`,
+`inv_chi_square`, `scaled_inv_chi_square`, `weibull`, `frechet`, `rayleigh`, `loglogistic`,
+`pareto`, `pareto_type_2`, `beta_proportion` and `von_mises`:
+
+- a density in `LogDensity`, written once against `Real[A]`, with Stan's arguments in Stan's
+  order and its constants included;
+- a law, a case class behind `ContinuousLaw` with `logPdf`, `mean`, `variance` and `sample`,
+  built by an `of` that returns `Left` naming the parameter it refuses;
+- a generator, the law's `sample`, a program in `Rng`.
+
+The laws are in four files named for what they are over: `Bounded.scala`, `Line.scala`,
+`HalfLine.scala` and `Circular.scala`. A law's `logPdf` is the density of `LogDensity` read at
+`Double`, so there is one formula and not two that a test must hold together. The distribution
+functions, `_cdf`, `_lcdf` and `_lccdf`, are phase 4.
+
+**Names.** The arguments carry the names of Stan's reference: `xi`, `omega` and `alpha` for the
+skew normal, `nu` and `sigma` for the scaled inverse chi-square, `alpha` and `beta` for the scale
+and the shape of the log-logistic, `yMin` for the Pareto's bound. The variate is `x`, as
+everywhere in `LogDensity`. No naming exception is added beyond `logLogistic` for the densities.
+
+One law does not carry its family's name. The law of `pareto` is `ParetoType1`, beside
+`ParetoType2`, and its density stays `LogDensity.pareto`. It was `Pareto` until the whole suite
+was run: `bayes4s.Pareto` is already the fit of a generalised Pareto to a tail, a public object
+of the diagnostics module that `Loo.psis` and `PowerScaling` call. The two modules do not depend
+on each other, so each compiled and passed its own tests. A module with both on its classpath
+loaded one class under the name and called it with the other's methods: `Loo.psis` failed with
+`NoSuchMethodError`, and the test run that met it never ended, because a linkage error stops the
+fiber without a result. The maintainer chose on 8 December 2026 to rename the law, which was not
+yet committed, and to leave the public name as it is.
+
+`scripts/check-unique-names.py` now refuses a top-level name defined in two modules, in the main
+sources and in the tests, and runs in CI with the other checks. It was run on the tree before
+the rename, where it names `bayes4s.Pareto` and both files, and on the tree after, where 386
+names in 214 files are each defined once.
+
+**Outside the domain**, the rules of D-24, the same for all eighteen:
+
+- An invalid parameter gives `NaN` from `LogDensity` and `Left` from `of`. Every parameter must be
+  finite and every scale strictly positive. Stan accepts an infinite scale for the Gumbel, the
+  Rayleigh and the skew normal.
+- A variate outside the support gives `-Inf`, and a `NaN` variate `NaN`.
+- An infinite variate gives `-Inf`: no law here puts mass at an infinity. Stan throws there for
+  the von Mises, the Weibull and the log-logistic, and computes for the others.
+- The skew double exponential's `tau` is strictly between 0 and 1. Stan accepts both ends, where
+  `log(tau) + log(1 - tau)` is `-Inf` at every variate: that is not a law.
+- An edge that belongs to the support has the density's limit there. The uniform is closed at
+  both bounds, as Stan's is; the Pareto holds `yMin` and the Pareto of type 2 its `mu`. At 0 the
+  Weibull, the log-logistic and the chi-square are `+Inf`, finite or `-Inf` as the shape is
+  below, at or above the exponential's, which is the gamma's rule. The other five laws on the
+  half line vanish at 0.
+- At its corner the double exponential has no derivative in `x` or `mu`, and neither has the
+  skewed one. Both are given 0 there, as Stan Math gives them
+  (`double_exponential_lpdf.hpp`, `skew_double_exponential_lpdf.hpp`).
+- A moment that is infinite is `+Inf`, and one that does not exist is `NaN`: an inverse gamma of
+  shape 1.5 has a mean and an infinite variance, and of shape 0.5 an infinite mean and no
+  variance.
+
+**The von Mises stands apart**, as three laws do in D-23. An angle has no mean and no variance in
+the sense `ContinuousLaw` promises: the average of 1 degree and 359 is not 180. `VonMises` has
+`logPdf`, `sample`, and in their place `centre`, the location brought into `[0, 2 pi)`;
+`meanCosine`, `I_1(kappa) / I_0(kappa)`; and `circularVariance`, one less that, formed without the
+subtraction. Its density is a function of period `2 pi` on the whole line, as Stan's is, and its
+draws fall within `pi` of `centre`, as Stan's do. A concentration of 0 is the uniform law on the
+circle, and is accepted.
+
+**Where the form is not the one Stan Math writes.** Each density was written from its definition.
+Nine are not the expression of Stan Math's file, because that expression has no value in a
+double where the density has one. What Stan Math's expression gives was estimated by evaluating
+it in doubles in a script, with SciPy's `erfc`; Stan Math itself was not run.
+
+| Density | Stan Math's expression | Here | What it keeps |
+|---|---|---|---|
+| `exp_mod_normal` | `lambda (mu - y + lambda sigma² / 2) + log(erfc(v))`, `v = (mu - y + lambda sigma²) / (sigma sqrt 2)` | for `v >= 0`, `log lambda - log 2 - z² / 2 + log erfcx(v)`; below 0, Stan's terms with a logarithm of `erfc` that keeps its tail | `erfc(v)` underflows to 0 near 27. At `(-40 \| 0, 1, 1)` the density is -804.63, and at `(1 \| 0, 1, 100)`, a Gaussian of scale 1 with an exponential of mean 0.01, it is -1.409: the expression gives `-Inf` at both. Below that the two terms are each `v²` and cancel |
+| `skew_normal` | `log(erfc(-alpha z / sqrt 2))` | `log erfcx(t) - t²` above 0.5, `log1p(-erf(t))` around 0 | `-Inf` from `alpha z` near -38: at `(-6 \| 0, 1, 10)`, where the density is -1823.24, and at `(10 \| 0, 1, -20)`, -20056.44 |
+| `von_mises` | `kappa cos(mu - y) - log(2 pi) - log I_0(kappa)` | `-log(2 pi) - (log I_0(kappa) - kappa) - 2 kappa sin²((y - mu) / 2)`, the middle term from Hankel's expansion from 30 | at a concentration of 1e8 the first and the last are two numbers of 1e8, and the density is 8.2 |
+| `loglogistic` | `log1p((y / alpha)^beta)` | `log1pExp(beta log(y / alpha))` | the power overflows: `-Inf` at `(1e10 \| 1, 100)`, where the density is -2321.0 |
+| `pareto_type_2` | `log1p((y - mu) / lambda)` | the same, or the difference of the two logarithms where the quotient is beyond a double | `-Inf` at `(1e300 \| 0, 1e-300, 0.25)`, where the density is -1037.5 |
+| `weibull`, `frechet`, `rayleigh`, `pareto`, `loglogistic` | powers and logarithms of `y` and the scale apart | the logarithm of `y / scale`, taken of the quotient where that is a normal double and as the difference of two logarithms where it is not | the quotient is exact to a rounding where the two are close, and at `(1e200 \| 0.001, 1e-200)` it is not a double |
+| `scaled_inv_chi_square` | `sigma² / y` | `sigma (sigma / y)` | at `(1e300 \| 4, 1e155)` the square is beyond a double and the quotient is 1e10 |
+| `uniform` | `log(beta - alpha)` | the same, by halves where the width is beyond a double | `(0 \| -1.5e308, 1.5e308)` |
+| `gumbel`, `skew_normal`, `exp_mod_normal` | — | `-Inf` where the standardised variate is itself beyond a double | `Inf - Inf` and `0 Inf` would be `NaN` |
+
+The exponentially modified normal has two more limits. Where `lambda sigma` is beyond a double it
+is the Gaussian, `-z² / 2 - log sigma - log(2 pi) / 2`. And below `v = 0` the exponent is Stan's
+two terms, `lambda (mu - x)` and `lambda² sigma² / 2`, kept apart: written as one product,
+`lambda sigma (lambda sigma / 2 - z)`, its partial in `sigma` is the difference of two numbers of
+`lambda z` that leaves `lambda² sigma`, and at `(2 | 1, 0.001, 0.5)` that kept ten digits.
+
+**Derivatives.** A density is a sum of nodes of the tape, and its partials are the tape's. Five
+private primitives enter through D-180's hook, each with the partials written for it:
+
+- the logarithm of a quotient, with `1/x` and `-1/scale`, and the logarithm of one plus a
+  quotient, with `1/(scale + excess)` and `-excess / (scale (scale + excess))`. Left to the
+  division their partials would hold `x / scale²`, which leaves the doubles long before `x` or
+  `scale` does: the partial of `pareto_type_2` in `lambda` at `(1e120 | 0, 1e-120, 0.25)` was
+  infinite, and is 2.5e119.
+- `log erfc`, whose slope is `-2 / (sqrt(pi) erfcx)`, and `log erfcx`, whose slope is
+  `2x - 2 / (sqrt(pi) erfcx(x))` below 2. From 2 that difference loses a digit and more, by
+  `2x²`, and the slope is Laplace's continued fraction, `-1 / (x + 1/(x + (3/2)/(x + ...)))`, to
+  sixty levels: at 2 they leave 1.7 units of roundoff, at 2.5 a thousandth of one, and from 3
+  nothing.
+- `log I_0(kappa) - kappa`, with the slope `I_1 / I_0 - 1`: `Bessel.logModifiedFirstKindZeroScaled`,
+  the function of D-184 below 30 and Hankel's expansion from 30, where both are formed with
+  nothing subtracted.
+
+**The generators.** Eleven invert the distribution function of one uniform draw: the uniform, the
+double exponential and its skewed form, the Gumbel, the Weibull, the Fréchet, the Rayleigh, the
+log-logistic, the two Paretos. The Pareto of type 2 uses `expm1`, so that a draw next to its
+location keeps its digits. Four take a gamma draw of `Sampling.gamma`: the inverse gamma and the
+three chi-squares. The beta proportion is `Sampling.beta` of its two shapes. The exponentially
+modified normal is the sum of a Gaussian and an exponential draw. The skew normal is Azzalini's
+`delta |z1| + sqrt(1 - delta²) z2` with `delta = alpha / sqrt(1 + alpha²)`, formed as
+`alpha / hypot(1, alpha)`.
+
+The von Mises generator follows Stan Math's `von_mises_rng.hpp`, and `NOTICE` lists it: Best and
+Fisher's rejection from a wrapped Cauchy (Applied Statistics 28, 1979), uniform below a
+concentration of 1.4e-8. One number is written otherwise. The envelope's parameter, Stan's
+`(r - sqrt(2r)) / (2 kappa)`, is the difference of two numbers that agree to `kappa²` of
+themselves; it is `2 kappa / (r + sqrt(2r))` here, the same number with nothing subtracted.
+The draws are von Mises draws whichever of the two is used: the acceptance test is exact for any
+envelope, and the envelope decides only how many proposals a draw costs.
+
+**The references.** `reference/build_continuous_family_fixtures.py` writes
+`continuous_families.json`, from mpmath at 50 digits:
+
+- 243 points of the eighteen densities. Each density is written there as the list of terms its
+  definition adds, and a point holds their sum, the sum of their magnitudes, every partial
+  derivative by `diff` of the same sum, and for each partial the sum of the magnitudes of the
+  partials of the terms. No derivative is typed.
+- 41 laws of the seventeen families on a line, each with its mean and variance, computed twice
+  and asserted equal to 1e-25, from the closed form and by quadrature of the density, and with
+  nineteen quantiles, each the inverse of the distribution function and asserted to cut the
+  probability it should out of the density's own quadrature.
+- seven von Mises laws on their circle, with `centre`, the mean cosine and nineteen quantiles
+  of the interval of length `2 pi`.
+
+SciPy is compared there and not trusted. Where it returns a number it agrees to 5.4e-14, but
+for `weibull(1e-160 | 0.5, 1e155)`, where the variate over the scale is subnormal and it is
+1.5e-10 away. At fifteen points it returns `-inf`, `inf` or `nan` where the density is a number;
+the file lists them.
+
+Stan Math's own tests are the second reference. `extract_stan_math_distributions.py` now reads
+fifteen more of its test directories, and `distributions.json` holds 33 laws, 373 valid cases and
+708 invalid arguments. The densities of this part are held to its 59 density values, are `NaN`
+at its 101 invalid parameters and `-Inf` at its 12 variates outside a support; its distribution
+functions wait for phase 4. Three of its values need a word:
+
+- `von_mises_lpdf(pi/3 | pi/6, 1e-8)` is asserted there as -1.837877066409345, which is
+  `-log(2 pi)`, the density at no concentration at all. At 1e-8 the density is
+  -1.8378770577490915 by mpmath, and SciPy agrees. Stan's test compares to 1e-8, and the two are
+  8.7e-9 apart. The suites assert mpmath's value at 1e-14, as D-20 does for the negative
+  binomial.
+- Two of its Fréchet values are printed to eight decimals, -1.88629436 and -6.86383351, where
+  the others have sixteen digits. They are held to half a unit of the last decimal printed.
+- The script wrote `null` for an invalid argument it could not read, `-stan::math::pi() - 1.0`,
+  which the loader refuses. It now reads it, and an argument it cannot read is an error.
+
+The eighteen laws already in the file are unchanged but for eleven `scipy_value` fields, moved in
+their last digits by the SciPy that ran this time. Nothing reads those fields.
+
+**The tolerances** are D-181's, stated before the code was written. A value is within `64 u` of
+what its terms weigh plus what a rounding of each argument does to it,
+`scale + sum |x_i df/dx_i|`. A partial is within `256 u` of itself plus that weight over the
+argument, where the argument is above 1. Both carry a floor of eight subnormal spacings, `u` is
+half the spacing of the doubles at 1, the tape gives `Double`'s bits, and the dual-number oracle
+agrees with the tape to 1e-12.
+
+`scale` is the smaller of two sums for the exponentially modified normal and the von Mises: the
+definition's terms, and the same sum written so as not to cancel. Held to the definition's terms
+alone, the first run of the mutations could not tell the two forms of the first apart.
+
+One partial is held otherwise, and the suite names it: `scaled_inv_chi_square(1e-80 | 2, 1e-40)`
+in `sigma`. It is `nu / sigma - nu sigma / y`, two numbers of 2e40 that would cancel if `sigma²`
+were `y`. As doubles the two differ in their last place and the partial is 2.06e24; a rounding of
+`sigma` moves it by 4e24, and the tape gives 2.42e24. It is held to `256 u` of what its two terms
+weigh, and a test asserts that it is beyond the bound of every other partial, so the list cannot
+shelter one that needs no shelter.
+
+The bound of D-181 has no term for this. It allows a partial a share of itself and of the
+density's weight over the argument, and neither grows when a partial is what is left of two terms
+in `1/sigma` at a small `sigma`. The skew normal's partial in `sigma` at `(0.001 | 0, 0.001, 5)`
+is such a remainder, -0.0074 from two terms of 1000, and is within 190 units where 256 are
+allowed. The same point at a scale a thousand times smaller would need listing too. The fixture
+now carries, for every partial, what its terms weigh. Whether the bound should be stated of
+that, in place of the partial's own magnitude, is the maintainer's to decide: it was tried here,
+passed at every point with the worst partial at a fifth of it, and was taken out because it is
+not what D-181 says.
+
+**A limit that is the tape's, not these densities'.** The adjoint of a quotient `a / b` is
+`-a / b²`, in `Reverse` and in `Dual` alike. Where `b²` leaves the doubles, beyond about 1e154
+and below about 1e-154, the partial is 0, infinite or `NaN` whatever the function is. The values
+of the eighteen densities are held at all 243 points, to the edges of the doubles. Their partials
+are held at the 210 points where the square of every argument is a double, between 1e-150 and
+1e150 in magnitude, and the other 33 are listed in the suite and counted. At 23 of those 33
+every partial is within its bound all the same, and at 10 one of them is not:
+`double_exponential(1e300 | 0, 1e300)` has -1e-300 in `sigma` where the partial is 0.
+
+The division is left as it is. It is older than this phase, every model's gradient passes
+through it, and a change to it moves numbers that D-174 promised would not move. Whether to
+write its adjoint as `-(a / b) / b` is the maintainer's to decide; these densities avoid the
+square where they could, through the two logarithms of a quotient above.
+
+**Found on the way.**
+
+- The first reference had wrong partials at small arguments. Its step was 1e-30 of the argument
+  and its precision fifty digits, which at 1e-300 resolves nothing: `chi_square(1e-300 | 2)` had
+  0 in `y`, where the partial is -0.5. The precision now grows with the step.
+- A partial that is exactly zero had a reference of 1e39. A difference of step `h` leaves `h²` of
+  the third derivative, which at a scale of 1e-100 is 1e40 from terms of 1e100. The step is now
+  made smaller until two steps agree to 1e-24 of the partial and of the density's weight.
+- A beta proportion of mean 0.9 and precision 0.5 cannot be judged by twenty cells: its shapes
+  are 0.45 and 0.05, a quarter of its mass is within 1e-12 of 1, and the last two of its
+  nineteen quantiles are 1 as doubles. Its cells are taken at a precision of 5, and the slow
+  suite holds the law of precision 0.5 to its moments. A draw may also round to an edge where
+  the density is infinite, so the check on the draws is that each has a density, not a finite
+  one.
+- A helper of the conventions suite held nothing against an infinity: its tolerance was a
+  multiple of the larger of the two numbers. The mutations found it, through a Pareto whose
+  bound had left the support without a test failing.
+
+**What this amends.** D-23: the von Mises is a fourth law apart. D-24: the eighteen follow it.
+Appendix A: 36 names move from planned to mapped, and the families' rows of the planned list are
+gone; their distribution functions stay under `*_cdf`, phase 4. The new code mutates nothing, and
+the register of D-13 is unchanged.

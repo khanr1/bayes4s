@@ -44,7 +44,7 @@ object LogDensityGradientSuite extends SimpleIOSuite with Approx:
       closeRel(tape.gradient(i), oracle(i), 1e-12, s"$clue: d/dx($i)")
     })
 
-  pureTest("the gradient of all 53 Stan Math cases, tape against Dual") {
+  pureTest("the gradient of all 112 Stan Math cases, tape against Dual") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -57,14 +57,15 @@ object LogDensityGradientSuite extends SimpleIOSuite with Approx:
           built <- realCase(law, function, valid.params).toOption.toList
           // A case with no derivative — a density at a boundary, say — would assert nothing
           // here, so it would be dropped; the count below is what makes a silent drop visible.
-          // As it happens Stan Math asserts none: all 53 are differentiable at their arguments.
+          // As it happens Stan Math asserts none: all 112 are differentiable at their arguments, a
+          // double exponential at its own location by Stan's convention of a zero slope there.
           if Dual.value(built.fn, built.inputs).isFinite
           if Dual.gradient(built.fn, built.inputs).toList.forall(_.isFinite)
         yield (law, function, valid.params, built)
         val assertions = forEach(cases) { (law, function, params, built) =>
           agree(built.fn, built.inputs, s"$law.$function(${params.toList.mkString(", ")})")
         }
-        check(cases.length == 53, s"${cases.length} differentiable cases, expected 53")
+        check(cases.length == 112, s"${cases.length} differentiable cases, expected 112")
           .and(assertions)
   }
 

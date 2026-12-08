@@ -102,8 +102,13 @@ object LogDensity:
     else shape * log(rate) - lgamma(shape) + (shape - 1.0) * log(x) - rate * x
 
   def beta[A: Real](x: A, alpha: A, beta: A): A =
-    if !positive(alpha) || !positive(beta) then nan
-    else if below(x, 0.0) || above(x, 1.0) then outside(x)
+    if !positive(alpha) || !positive(beta) then nan else betaWithin(x, alpha, beta)
+
+  /** The beta density for shapes already known to be valid, so that the proportion
+    * parameterisation is this formula and not a second copy of it.
+    */
+  private def betaWithin[A: Real](x: A, alpha: A, beta: A): A =
+    if below(x, 0.0) || above(x, 1.0) then outside(x)
     else if value(x) == 0.0 then boundary(alpha, alpha, beta)
     else if value(x) == 1.0 then boundary(beta, alpha, beta)
     else (alpha - 1.0) * log(x) + (beta - 1.0) * log1p(-x) - lbeta(alpha, beta)
@@ -155,6 +160,314 @@ object LogDensity:
     if !positive(rate) then nan
     else if below(x, 0.0) then outside(x)
     else log(rate) - rate * x
+
+  // --- the continuous families of docs/design.md, D-187 ----------------------------------------
+  //
+  // Each is Stan's density of the same name, its arguments in Stan's order. Where the form
+  // differs from the one Stan Math writes, the Scaladoc says which digits the difference keeps.
+  // No law here puts mass at an infinity: an infinite variate gives `-Inf`, where Stan throws
+  // for some of these and not for others.
+
+  /** Stan's `uniform_lpdf`: `-log(beta - alpha)` on the closed interval `[alpha, beta]`, both
+    * bounds included as in Stan, and `NaN` unless `alpha < beta`.
+    */
+  def uniform[A: Real](x: A, alpha: A, beta: A): A =
+    if !finite(alpha) || !finite(beta) || !(value(alpha) < value(beta)) then nan
+    else if value(x).isNaN then nan
+    else if below(x, value(alpha)) || above(x, value(beta)) then negativeInfinite
+    else if (value(beta) - value(alpha)).isInfinite then
+      // Two bounds of opposite signs near the largest double: the width is taken by halves.
+      -(log(beta * 0.5 - alpha * 0.5) + Laws.Log2)
+    else -log(beta - alpha)
+
+  /** Stan's `double_exponential_lpdf`, the Laplace density of location `mu` and scale `sigma`.
+    * At `x = mu` the density has a corner, and its derivative in `x` and in `mu` is 0 there, as
+    * Stan Math's is (`double_exponential_lpdf.hpp`).
+    */
+  def doubleExponential[A: Real](x: A, mu: A, sigma: A): A =
+    if !finite(mu) || !scale(sigma) then nan
+    else if atInfinity(x) then negativeInfinite
+    else -(abs(x - mu) / sigma) - log(sigma) - Laws.Log2
+
+  /** Stan's `skew_double_exponential_lpdf`: a double exponential whose two sides decay at
+    * different rates, `2 (1 - tau) / sigma` below `mu` and `2 tau / sigma` above, so that `tau`
+    * is the probability of being below `mu`. At `tau = 1/2` it is [[doubleExponential]].
+    *
+    * `tau` is strictly between 0 and 1, where Stan allows both ends: at either end one side has
+    * no decay at all and the function is not a density. The corner at `x = mu` is Stan Math's
+    * (`skew_double_exponential_lpdf.hpp`), with a derivative of 0 in `x` and in `mu`.
+    */
+  def skewDoubleExponential[A: Real](x: A, mu: A, sigma: A, tau: A): A =
+    if !finite(mu) || !scale(sigma) || !(value(tau) > 0.0 && value(tau) < 1.0) then nan
+    else if atInfinity(x) then negativeInfinite
+    else
+      val at = value(x)
+      val centre = value(mu)
+      val side =
+        if at < centre then (-tau + 1.0) * (mu - x)
+        else if at > centre then tau * (x - mu)
+        else if at == centre then 0.0.lift[A]
+        else nan
+      Laws.Log2.lift[A] + log(tau) + log1p(-tau) - log(sigma) - side / sigma * 2.0
+
+  /** Stan's `gumbel_lpdf`, the law of the largest of many: location `mu`, scale `beta`. */
+  def gumbel[A: Real](x: A, mu: A, beta: A): A =
+    if !finite(mu) || !scale(beta) then nan
+    else if atInfinity(x) then negativeInfinite
+    else
+      val z = (x - mu) / beta
+      // A quotient that has overflowed below: the double exponential there is beyond any double.
+      if value(z) == Double.NegativeInfinity then negativeInfinite
+      else -log(beta) - z - exp(-z)
+
+  /** Stan's `exp_mod_normal_lpdf`: the sum of a normal of location `mu` and scale `sigma` and
+    * an independent exponential of rate `lambda`.
+    *
+    * Stan Math writes it as `log(lambda/2) + lambda (mu + lambda sigma²/2 - x) + log erfc(v)`
+    * with `v = (lambda sigma - z) / sqrt 2` and `z = (x - mu) / sigma`. Below the point where the
+    * normal and the exponential meet, `v >= 0`, the last two terms are `v² - z²/2` and
+    * `-v² + log erfcx(v)`: they cancel, the more so the narrower the normal is against the
+    * exponential, and from `v = 26.6` the second is `-Inf`. The `v²` is cancelled here by hand,
+    * which leaves `log(lambda/2) - z²/2 + log erfcx(v)`, every term of one sign. Above that
+    * point nothing cancels and the form is Stan's.
+    */
+  def expModNormal[A: Real](x: A, mu: A, sigma: A, lambda: A): A =
+    if !finite(mu) || !scale(sigma) || !positive(lambda) then nan
+    else if value(x).isNaN then nan
+    else if atInfinity(x) then negativeInfinite
+    else
+      val z = (x - mu) / sigma
+      val rate = lambda * sigma
+      if value(rate) == Double.PositiveInfinity then
+        // An exponential too short to be told from none: what is left is the normal.
+        -(z * z * 0.5) - log(sigma) - Laws.HalfLog2Pi
+      else
+        val v = (rate - z) * InvSqrt2
+        if value(v) >= 0.0 then log(lambda) - Laws.Log2 - z * z * 0.5 + logErfcx(v)
+        else
+          // Stan's two terms, kept apart: written as `rate (rate / 2 - z)` their partials in
+          // `sigma` would be two numbers of `lambda z` that cancel to `lambda² sigma`. Only
+          // where `rate²` is beyond a double are they taken together, and the sum is `-Inf`.
+          val exponent =
+            if value(rate) > SquareOverflows then rate * (rate * 0.5 - z)
+            else lambda * (mu - x) + rate * rate * 0.5
+          log(lambda) - Laws.Log2 + exponent + logErfc(v)
+
+  /** Stan's `skew_normal_lpdf`: location `xi`, scale `omega` and shape `alpha`, the normal at
+    * `alpha = 0` and skewed to the right above it.
+    *
+    * `-log(2 pi)/2 - log(omega) - z²/2 + log erfc(-alpha z / sqrt 2)`, with the last term kept
+    * where Stan Math's `log(erfc(...))` loses it: on the thin side of a strongly skewed law
+    * `erfc` is below the smallest double from an argument of 26.6, and the density is not zero.
+    */
+  def skewNormal[A: Real](x: A, xi: A, omega: A, alpha: A): A =
+    if !finite(xi) || !scale(omega) || !finite(alpha) then nan
+    else if value(x).isNaN then nan
+    else if atInfinity(x) then negativeInfinite
+    else
+      val z = (x - xi) / omega
+      if value(z).isInfinite then negativeInfinite
+      else -(z * z * 0.5) - log(omega) - Laws.HalfLog2Pi + logErfc(alpha * z * -InvSqrt2)
+
+  /** Stan's `inv_gamma_lpdf`: the law of the reciprocal of a gamma of shape `alpha` and rate
+    * `beta`, so `beta` is a scale here.
+    */
+  def invGamma[A: Real](x: A, alpha: A, beta: A): A =
+    if !positive(alpha) || !positive(beta) then nan
+    else if !above(x, 0.0) || atInfinity(x) then outside(x)
+    else alpha * log(beta) - lgamma(alpha) - (alpha + 1.0) * log(x) - beta / x
+
+  /** Stan's `chi_square_lpdf`: a gamma of shape `nu / 2` and rate one half. At zero the density
+    * is the gamma's: infinite below two degrees of freedom, one half at two, zero above.
+    */
+  def chiSquare[A: Real](x: A, nu: A): A =
+    if !positive(nu) then nan
+    else if below(x, 0.0) || atInfinity(x) then outside(x)
+    else if value(x) == 0.0 then
+      if value(nu) < 2.0 then infinite
+      else if value(nu) == 2.0 then -Laws.Log2.lift[A]
+      else negativeInfinite
+    else
+      val half = nu * 0.5
+      (half - 1.0) * log(x) - x * 0.5 - half * Laws.Log2 - lgamma(half)
+
+  /** Stan's `inv_chi_square_lpdf`: the law of the reciprocal of a chi-squared of `nu` degrees of
+    * freedom.
+    */
+  def invChiSquare[A: Real](x: A, nu: A): A =
+    if !positive(nu) then nan
+    else if !above(x, 0.0) || atInfinity(x) then outside(x)
+    else
+      val half = nu * 0.5
+      -(half * Laws.Log2) - lgamma(half) - (half + 1.0) * log(x) - inv(x) * 0.5
+
+  /** Stan's `scaled_inv_chi_square_lpdf`: `nu sigma²` over a chi-squared of `nu` degrees of
+    * freedom, the conjugate prior of a normal variance. `sigma²` is never formed alone:
+    * `sigma (sigma / x)` is the same number where `sigma²` would have overflowed.
+    */
+  def scaledInvChiSquare[A: Real](x: A, nu: A, sigma: A): A =
+    if !positive(nu) || !scale(sigma) then nan
+    else if !above(x, 0.0) || atInfinity(x) then outside(x)
+    else
+      val half = nu * 0.5
+      half * log(half) - lgamma(half) + nu * log(sigma) - (half + 1.0) * log(x) -
+        half * sigma * (sigma / x)
+
+  /** Stan's `weibull_lpdf`: shape `alpha` and scale `sigma`. At zero the density is infinite
+    * below a shape of 1, `1 / sigma` at it, the exponential's, and zero above.
+    */
+  def weibull[A: Real](x: A, alpha: A, sigma: A): A =
+    if !positive(alpha) || !scale(sigma) then nan
+    else if below(x, 0.0) || atInfinity(x) then outside(x)
+    else if value(x) == 0.0 then
+      if value(alpha) < 1.0 then infinite
+      else if value(alpha) == 1.0 then -log(sigma)
+      else negativeInfinite
+    else
+      val l = logQuotient(x, sigma)
+      log(alpha) - log(sigma) + (alpha - 1.0) * l - exp(alpha * l)
+
+  /** Stan's `frechet_lpdf`: the law of the reciprocal of a Weibull variate, shape `alpha` and
+    * scale `sigma`.
+    */
+  def frechet[A: Real](x: A, alpha: A, sigma: A): A =
+    if !positive(alpha) || !scale(sigma) then nan
+    else if !above(x, 0.0) || atInfinity(x) then outside(x)
+    else
+      val l = logQuotient(x, sigma)
+      log(alpha) - log(sigma) - (alpha + 1.0) * l - exp(-(alpha * l))
+
+  /** Stan's `rayleigh_lpdf`: the length of a vector of two independent normals of scale
+    * `sigma`. `x²` and `sigma²` are never formed: the quotient is squared.
+    */
+  def rayleigh[A: Real](x: A, sigma: A): A =
+    if !scale(sigma) then nan
+    else if !above(x, 0.0) || atInfinity(x) then outside(x)
+    else
+      val z = x / sigma
+      logQuotient(x, sigma) - log(sigma) - z * z * 0.5
+
+  /** Stan's `loglogistic_lpdf`: the law of the exponential of a logistic variate, with scale
+    * `alpha`, its median, and shape `beta`.
+    *
+    * The definition holds `(x / alpha)^beta`, which is beyond a double from a few hundred
+    * decades either way. It is never formed: `log(1 + (x / alpha)^beta)` is `log1pExp` of
+    * `beta log(x / alpha)`, which is exact where the power is not a number.
+    */
+  def logLogistic[A: Real](x: A, alpha: A, beta: A): A =
+    if !scale(alpha) || !positive(beta) then nan
+    else if below(x, 0.0) || atInfinity(x) then outside(x)
+    else if value(x) == 0.0 then
+      if value(beta) < 1.0 then infinite
+      else if value(beta) == 1.0 then -log(alpha)
+      else negativeInfinite
+    else
+      val l = logQuotient(x, alpha)
+      log(beta) - log(alpha) + (beta - 1.0) * l - log1pExp(beta * l) * 2.0
+
+  /** Stan's `pareto_lpdf`: the power law above `yMin` with tail index `alpha`. At `x = yMin`,
+    * which belongs to the support, the density is `alpha / yMin`.
+    */
+  def pareto[A: Real](x: A, yMin: A, alpha: A): A =
+    if !scale(yMin) || !positive(alpha) then nan
+    else if value(x).isNaN then nan
+    else if below(x, value(yMin)) || atInfinity(x) then negativeInfinite
+    else log(alpha) - log(x) - alpha * logQuotient(x, yMin)
+
+  /** Stan's `pareto_type_2_lpdf`, the Lomax law moved to `mu`: scale `lambda` and tail index
+    * `alpha`, on `x >= mu`.
+    */
+  def paretoType2[A: Real](x: A, mu: A, lambda: A, alpha: A): A =
+    if !finite(mu) || !scale(lambda) || !positive(alpha) then nan
+    else if value(x).isNaN then nan
+    else if below(x, value(mu)) || atInfinity(x) then negativeInfinite
+    else log(alpha) - log(lambda) - (alpha + 1.0) * log1pQuotient(x - mu, lambda)
+
+  /** Stan's `beta_proportion_lpdf`: the beta law by its mean `mu`, strictly between 0 and 1, and
+    * its precision `kappa`, which is the beta of shapes `mu kappa` and `(1 - mu) kappa`.
+    */
+  def betaProportion[A: Real](x: A, mu: A, kappa: A): A =
+    if !(value(mu) > 0.0 && value(mu) < 1.0) || !positive(kappa) then nan
+    else betaWithin(x, mu * kappa, (-mu + 1.0) * kappa)
+
+  /** Stan's `von_mises_lpdf`: the density on the circle of an angle about `mu` with
+    * concentration `kappa`, as a function of period `2 pi` on the whole line. `kappa = 0` is the
+    * uniform law on the circle, as in Stan.
+    *
+    * Stan Math writes `kappa cos(mu - x) - log(2 pi) - log I_0(kappa)`, whose first and last
+    * terms are both near `kappa` at a high concentration and cancel near the mode. Here each has
+    * `kappa` taken out of it: `cos(d) - 1` is `-2 sin²(d / 2)`, and `log I_0(kappa) - kappa` is
+    * the logarithm of the scaled Bessel function, which is computed as such.
+    */
+  def vonMises[A: Real](x: A, mu: A, kappa: A): A =
+    if !finite(mu) || !finite(kappa) || value(kappa) < 0.0 then nan
+    else if atInfinity(x) then negativeInfinite
+    else
+      val half = sin((x - mu) * 0.5)
+      -Laws.Log2Pi.lift[A] - logScaledBesselZero(kappa) - kappa * (half * half) * 2.0
+
+  /** `log(x / scale)` for two positive numbers, as one node: the logarithm of the quotient,
+    * which is exact to a rounding where the two are close, or the difference of the logarithms
+    * where the quotient itself is beyond a double or below the normal ones.
+    *
+    * Its partials are `1/x` and `-1/scale`, written as such. Left to the quotient they would be
+    * `1/scale` and `-x/scale²` over `x/scale`, and `x/scale²` leaves the doubles long before
+    * either argument does.
+    */
+  private def logQuotient[A: Real](x: A, scale: A): A =
+    val top = value(x)
+    val bottom = value(scale)
+    val quotient = top / bottom
+    val result =
+      if quotient >= java.lang.Double.MIN_NORMAL && quotient < Double.PositiveInfinity then
+        math.log(quotient)
+      else math.log(top) - math.log(bottom)
+    Real[A].primitive2(x, scale, result, 1.0 / top, -1.0 / bottom)
+
+  /** `log(1 + excess / scale)` for `excess >= 0` and a positive scale, as one node: `log1p` of
+    * the quotient, or the difference of the logarithms where the quotient is beyond a double and
+    * is its own `1 + quotient`. Its partials are `1 / (scale + excess)` and
+    * `-excess / (scale (scale + excess))`, in which nothing is squared.
+    */
+  private def log1pQuotient[A: Real](excess: A, scale: A): A =
+    val top = value(excess)
+    val bottom = value(scale)
+    val quotient = top / bottom
+    val result =
+      if quotient == Double.PositiveInfinity then math.log(top) - math.log(bottom)
+      else math.log1p(quotient)
+    val total = bottom + top
+    Real[A].primitive2(excess, scale, result, 1.0 / total, -(top / total) / bottom)
+
+  /** [[Special.logErfc]] as one node, with its derivative. */
+  private def logErfc[A: Real](a: A): A =
+    val r = Real[A]
+    val v = value(a)
+    r.primitive1(
+      a,
+      Special.logErfc(v),
+      if r.wantsPartials then Special.logErfcDerivative(v) else 0.0
+    )
+
+  /** [[Special.logErfcx]] as one node, with its derivative. */
+  private def logErfcx[A: Real](a: A): A =
+    val r = Real[A]
+    val v = value(a)
+    r.primitive1(
+      a,
+      Special.logErfcx(v),
+      if r.wantsPartials then Special.logErfcxDerivative(v) else 0.0
+    )
+
+  /** `log I_0(kappa) - kappa` as one node, with its derivative `I_1 / I_0 - 1`. */
+  private def logScaledBesselZero[A: Real](kappa: A): A =
+    val (result, slope) = Bessel.logModifiedFirstKindZeroScaled(value(kappa))
+    Real[A].primitive1(kappa, result, slope)
+
+  private val InvSqrt2: Double = 1.0 / math.sqrt(2.0)
+
+  /** Above this a square is beyond the largest double. */
+  private val SquareOverflows: Double = 1e154
 
   /** Categories from 1 to `cuts.length + 1`, as in Stan and in the book.
     *
@@ -428,6 +741,9 @@ object LogDensity:
 
   /** A scale: positive and finite, uniformly, which is stricter than Stan is. */
   private def scale[A: Real](a: A): Boolean = positive(a)
+
+  /** No law of this library puts mass at an infinity. */
+  private def atInfinity[A: Real](x: A): Boolean = value(x).isInfinite
 
   private def below[A: Real](x: A, bound: Double): Boolean = value(x) < bound
   private def above[A: Real](x: A, bound: Double): Boolean = value(x) > bound

@@ -25,8 +25,8 @@ import weaver.SimpleIOSuite
   *
   * Three kinds of reference, and the distinction matters:
   *
-  *   - **Stan Math**, through the same fixture the law layer is judged by: the 53 valid cases and
-  *     the invalid parameters of the fifteen laws in scope. This is what pins this layer onto an
+  *   - **Stan Math**, through the same fixture the law layer is judged by: the 112 valid cases
+  *     and the invalid parameters of the thirty-three laws in scope. This is what pins this layer onto an
   *     independent implementation rather than onto our own.
   *   - **mpmath at 50 digits**, for the four densities Stan has no test for: the three half laws,
   *     which Stan writes as a truncation rather than a law, and the ordered logistic, whose
@@ -38,17 +38,19 @@ import weaver.SimpleIOSuite
   */
 object LogDensitySuite extends SimpleIOSuite with Approx:
 
-  /** Stan Math's own value is wrong for `neg_binomial_lpmf(10 | 1e6, 1e5)`; the exact value is
-    * asserted instead, for the reason `StanMathDensitySuite` records at length.
+  /** Stan Math's own value is wrong for `neg_binomial_lpmf(10 | 1e6, 1e5)`, and its test's for
+    * `von_mises_lpdf(pi/3 | pi/6, 1e-8)`; the exact values are asserted instead, for the reasons
+    * `StanMathDensitySuite` and `StanMathFixtureSupport` record.
     */
   private val corrected: Map[(String, String, List[Double]), (Double, Double)] = Map(
-    ("neg_binomial", "lpdf", List(10.0, 1000000.0, 100000.0)) -> (-2.078566643110892, 1e-14)
+    ("neg_binomial", "lpdf", List(10.0, 1000000.0, 100000.0)) -> (-2.078566643110892, 1e-14),
+    vonMisesAtNoConcentration
   )
 
   private def realValue(law: String, function: String, p: IArray[Double]): Either[String, Double] =
     realCase(law, function, p).map(c => Reverse.value(c.fn, c.inputs))
 
-  pureTest("the 53 density cases of Stan Math, through Real[Double]") {
+  pureTest("the 112 density cases of Stan Math, through Real[Double]") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -65,12 +67,17 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
             corrected.getOrElse((law, function, valid.params.toList), (valid.expected, 1e-12))
           realValue(law, function, valid.params) match
             case Left(message) => failure(s"$law.$function($arguments): $message")
+            case Right(got) if printedToEightDecimals((law, function, valid.params.toList)) =>
+              check(
+                math.abs(got - expected) <= HalfEighthDecimal,
+                s"$law.$function($arguments): obtained $got, and Stan Math prints $expected"
+              )
             case Right(got) => closeRel(got, expected, tolerance, s"$law.$function($arguments)")
         }
-        check(cases.length == 53, s"${cases.length} density cases, expected 53").and(assertions)
+        check(cases.length == 112, s"${cases.length} density cases, expected 112").and(assertions)
   }
 
-  pureTest("the 72 invalid parameters of the density families give NaN") {
+  pureTest("the 173 invalid parameters of the density families give NaN") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -100,11 +107,14 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
                 s"$law.$function with $name = $value gave $got, expected NaN"
               )
         }
-        check(distinct.length == 72, s"${distinct.length} distinct invalid parameters, expected 72")
+        check(
+          distinct.length == 173,
+          s"${distinct.length} distinct invalid parameters, expected 173"
+        )
           .and(assertions)
   }
 
-  pureTest("the 14 out-of-support variates give -Inf, or NaN for a NaN") {
+  pureTest("the 26 out-of-support variates give -Inf, or NaN for a NaN") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -129,7 +139,7 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
                   s"$law.$function at a variate of $value gave $got, expected -Inf"
                 )
         }
-        check(wanted.length == 14, s"${wanted.length} out-of-support cases, expected 14")
+        check(wanted.length == 26, s"${wanted.length} out-of-support cases, expected 26")
           .and(assertions)
   }
 

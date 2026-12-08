@@ -12,15 +12,26 @@ OUT = pathlib.Path(sys.argv[2])
 
 DISTS = ["normal", "lognormal", "gamma", "beta", "poisson", "neg_binomial_2", "neg_binomial",
          "logistic", "exponential", "student_t", "cauchy", "binomial", "bernoulli",
-         "beta_binomial", "inv_gamma", "double_exponential", "std_normal", "chi_square"]
+         "beta_binomial", "inv_gamma", "double_exponential", "std_normal", "chi_square",
+         # the continuous families of docs/design.md, D-187
+         "uniform", "skew_double_exponential", "gumbel", "exp_mod_normal", "skew_normal",
+         "inv_chi_square", "scaled_inv_chi_square", "weibull", "frechet", "rayleigh",
+         "loglogistic", "pareto", "pareto_type_2", "beta_proportion", "von_mises"]
 KINDS = {"": "lpdf", "_cdf": "cdf", "_cdf_log": "lcdf", "_ccdf_log": "lccdf", "_log": "lpdf_log_param",
          "_logit": "lpdf_logit"}
 
 NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 
+# Boost's constants, as the decimal expansions its headers hold: each rounds to the double Boost
+# returns, where `math.pi / 3` is the quotient of two doubles and need not.
+BOOST = {"pi": "3.14159265358979323846", "third_pi": "1.04719755119659774615",
+         "sixth_pi": "0.52359877559829887308", "three_quarters_pi": "2.35619449019234492885"}
+
 def parse_value(expr, param=None):
     e = expr.strip().rstrip("U").strip()
     e = e.replace("std::", "")
+    e = re.sub(r"boost::math::constants::(\w+)<double>\(\)", lambda m: BOOST[m.group(1)], e)
+    e = re.sub(r"stan::math::pi\(\)", BOOST["pi"], e)   # Stan's pi() returns Boost's
     if "numeric_limits<double>::infinity()" in e or e in ("INFTY", "inf"):
         return float("-inf") if e.startswith("-") else float("inf")
     if "quiet_NaN" in e or "NOT_A_NUMBER" in e:
@@ -28,7 +39,7 @@ def parse_value(expr, param=None):
     if "LOG_ZERO" in e:
         return float("-inf")
     try:
-        return float(eval(e, {"__builtins__": {}}, {"log": math.log, "exp": math.exp, "sqrt": math.sqrt, "logit": lambda p: math.log(p / (1 - p)), "param": param or {}}))
+        return float(eval(e, {"__builtins__": {}}, {"log": math.log, "exp": math.exp, "sqrt": math.sqrt, "pow": math.pow, "logit": lambda p: math.log(p / (1 - p)), "param": param or {}}))
     except Exception:
         return None
 
@@ -65,9 +76,13 @@ def parse_valid(body):
     return cases, [names.get(i, f"p{i}") for i in range(arity)], problems
 
 def parse_invalid(body):
+    """The invalid cases, and the expressions that could not be read: a value left unread is a
+    `null` in the file, which no suite could tell from a case that was never there."""
     idx = [int(x) for x in re.findall(r"index\.push_back\((\d+)U?\)", body)]
-    vals = [parse_value(x) for x in re.findall(r"value\.push_back\((.+?)\);", body)]
-    return [{"index": i, "value": v} for i, v in zip(idx, vals)]
+    exprs = re.findall(r"value\.push_back\((.+?)\);", body)
+    vals = [parse_value(x) for x in exprs]
+    problems = [f"value.push_back({x})" for x, v in zip(exprs, vals) if v is None]
+    return [{"index": i, "value": v} for i, v in zip(idx, vals)], problems
 
 # SciPy oracles: f(params) -> value, params in Stan's order
 def nb2(n, mu, phi):
@@ -119,6 +134,24 @@ ORACLE = {
     ("bernoulli", "lpdf_logit"): lambda n, a: stats.bernoulli.logpmf(n, 1 / (1 + math.exp(-a))),
     ("binomial", "lpdf_logit"): lambda n, N, a: stats.binom.logpmf(n, N, 1 / (1 + math.exp(-a))),
     ("beta_binomial", "lpdf"): lambda n, N, a, b: stats.betabinom.logpmf(n, N, a, b),
+    ("uniform", "lpdf"): lambda y, a, b: stats.uniform.logpdf(y, a, b - a),
+    # SciPy's asymmetric Laplace has the rates kappa/s and 1/(kappa s) where Stan's has
+    # 2 tau/sigma and 2 (1 - tau)/sigma.
+    ("skew_double_exponential", "lpdf"): lambda y, mu, s, tau: stats.laplace_asymmetric.logpdf(
+        y, math.sqrt(tau / (1 - tau)), mu, s / (2 * math.sqrt(tau * (1 - tau)))),
+    ("gumbel", "lpdf"): lambda y, mu, b: stats.gumbel_r.logpdf(y, mu, b),
+    ("exp_mod_normal", "lpdf"): lambda y, mu, s, lam: stats.exponnorm.logpdf(y, 1 / (s * lam), mu, s),
+    ("skew_normal", "lpdf"): lambda y, xi, omega, a: stats.skewnorm.logpdf(y, a, xi, omega),
+    ("inv_chi_square", "lpdf"): lambda y, nu: stats.invgamma.logpdf(y, nu / 2, scale=0.5),
+    ("scaled_inv_chi_square", "lpdf"): lambda y, nu, s: stats.invgamma.logpdf(y, nu / 2, scale=nu * s * s / 2),
+    ("weibull", "lpdf"): lambda y, a, s: stats.weibull_min.logpdf(y, a, scale=s),
+    ("frechet", "lpdf"): lambda y, a, s: stats.invweibull.logpdf(y, a, scale=s),
+    ("rayleigh", "lpdf"): lambda y, s: stats.rayleigh.logpdf(y, scale=s),
+    ("loglogistic", "lpdf"): lambda y, a, b: stats.fisk.logpdf(y, b, scale=a),
+    ("pareto", "lpdf"): lambda y, ymin, a: stats.pareto.logpdf(y, a, scale=ymin),
+    ("pareto_type_2", "lpdf"): lambda y, mu, lam, a: stats.lomax.logpdf(y, a, mu, lam),
+    ("beta_proportion", "lpdf"): lambda y, mu, k: stats.beta.logpdf(y, mu * k, (1 - mu) * k),
+    ("von_mises", "lpdf"): lambda y, mu, k: stats.vonmises.logpdf(y, k, mu),
 }
 
 def close(a, b):
@@ -136,7 +169,8 @@ for d in DISTS:
         if vb is None: continue
         cases, names, problems = parse_valid(vb)
         ib = block(text, "invalid_values")
-        invalid = parse_invalid(ib) if ib else []
+        invalid, unread = parse_invalid(ib) if ib else ([], [])
+        problems = problems + unread
         args = re.search(r"//\s*Arguments:\s*(.+)", text)
         oracle = ORACLE.get((d, kind))
         n_ok = n_bad = 0

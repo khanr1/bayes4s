@@ -160,3 +160,113 @@ object SpecialFunctionsSuite extends SimpleIOSuite with Approx:
     check(wrong.isEmpty, s"lgammaPlusOne differs from lgamma(k + 1) at $wrong")
       .and(check(wrongInDoubles.isEmpty, s"and on doubles at $wrongInDoubles"))
   }
+
+  // --- the logarithms of erfc and of its scaled form (docs/design.md, D-187) --------------------
+
+  private val u = math.ulp(1.0) / 2.0
+  private val twoOverSqrtPi = 2.0 / math.sqrt(math.Pi)
+
+  // `log erfc(x) = -a x - a² x²/2 + (a - a³) x³/3 + O(x^4)` with `a = 2/sqrt(pi)`, from the series
+  // of erf and of the logarithm. Below 1e-7 the term left out is 1e-21 of the first. A logarithm
+  // taken of `erfc` itself, which is 1 less a number of 1e-9, would keep seven digits here.
+  pureTest("logErfc keeps its digits next to 0, where erfc is all but 1") {
+    forEach(List(1e-9, -1e-9, 3e-8, -2e-10, 7e-13, 1e-300)) { x =>
+      val a = twoOverSqrtPi
+      val expected = -a * x - a * a * x * x / 2.0 + (a - a * a * a) * x * x * x / 3.0
+      val got = Special.logErfc(x)
+      check(
+        abs(got - expected) <= 4.0 * u * abs(expected),
+        s"logErfc($x): $got, expected $expected"
+      )
+    }.and(check(Special.logErfc(0.0) == 0.0, s"logErfc(0) = ${Special.logErfc(0.0)}"))
+  }
+
+  // `erfc(x) = exp(-x²) / (x sqrt(pi)) (1 - 1/(2x²) + 3/(4x^4) - 15/(8x^6) + ...)`
+  // (DLMF 7.12.1). From 100 the fourth term is 2e-12 and the fifth 7e-16; erfc itself is below
+  // the smallest double from 27.
+  pureTest("logErfc in the tail erfc cannot reach, against the asymptotic series") {
+    forEach(List(100.0, 1e3, 1e5, 1e8)) { x =>
+      val r = 1.0 / (2.0 * x * x)
+      val series = 1.0 - r + 3.0 * r * r - 15.0 * r * r * r + 105.0 * r * r * r * r
+      val expected = -x * x - log(x) - 0.5 * log(math.Pi) + log(series)
+      val got = Special.logErfc(x)
+      check(abs(got - expected) <= 4.0 * u * abs(expected), s"logErfc($x): $got for $expected")
+    }
+  }
+
+  // The three stretches of logErfc meet: either side of -0.5 and of 0.5 the two forms are within
+  // a few roundings of each other, and of the logarithm of erfc where that has its digits.
+  pureTest("logErfc is one function across its changes of form, and its slope is the slope") {
+    val joins = forEach(List(-0.5, 0.5)) { at =>
+      val below = Special.logErfc(Math.nextDown(at))
+      val above = Special.logErfc(Math.nextUp(at))
+      check(
+        abs(above - below) <= 8.0 * u * math.max(1.0, abs(below)),
+        s"logErfc either side of $at: $below and $above"
+      )
+    }
+    // A central difference of the function against the derivative written for it.
+    val slopes = forEach(List(-6.0, -1.0, -0.2, 0.3, 0.9, 2.0, 5.0, 12.0)) { x =>
+      val h = 1e-6
+      val measured = (Special.logErfc(x + h) - Special.logErfc(x - h)) / (2.0 * h)
+      val got = Special.logErfcDerivative(x)
+      check(
+        abs(got - measured) <= 1e-8 * math.max(1.0, abs(got)),
+        s"the slope of logErfc at $x: $got against $measured"
+      )
+    }
+    joins.and(slopes)
+  }
+
+  // `d/dx log erfcx(x) = -1/x + S'/S` with `S = 1 - 1/(2x²) + 3/(4x^4) - ...`, so
+  // `-1/x + (1/x³ - 3/x^5) / (1 - 1/(2x²) + 3/(4x^4))` up to `x^-7`. The difference
+  // `2x - 2/(sqrt(pi) erfcx(x))` is that same number as two numbers of `2x`: at 1e4 it has eight
+  // digits, and from 1e8 none.
+  pureTest("the slope of logErfcx keeps its digits at a large argument") {
+    forEach(List(1e3, 1e4, 1e6, 1e8, 1e150)) { x =>
+      val expected =
+        -1.0 / x + (1.0 / (x * x * x) - 3.0 / (x * x * x * x * x)) /
+          (1.0 - 1.0 / (2.0 * x * x) + 3.0 / (4.0 * x * x * x * x))
+      val got = Special.logErfcxDerivative(x)
+      check(
+        abs(got - expected) <= 4.0 * u * abs(expected),
+        s"the slope of logErfcx at $x: $got, expected $expected"
+      )
+    }
+  }
+
+  // Either side of 2 the slope is the difference below and Laplace's continued fraction above.
+  // Where the difference still has its digits the two are one number: at 2 it is -0.42 from two
+  // numbers of 4, a digit lost.
+  pureTest("the slope of logErfcx is one function across 2, and the slope of logErfcx") {
+    val below = Special.logErfcxDerivative(Math.nextDown(2.0))
+    val above = Special.logErfcxDerivative(2.0)
+    val join = check(abs(above - below) <= 64.0 * u, s"either side of 2: $below and $above")
+    val slopes = forEach(List(-3.0, -0.5, 0.0, 0.7, 1.9, 2.0, 2.1, 3.5, 9.0, 40.0)) { x =>
+      val h = 1e-6
+      val measured = (Special.logErfcx(x + h) - Special.logErfcx(x - h)) / (2.0 * h)
+      val got = Special.logErfcxDerivative(x)
+      check(
+        abs(got - measured) <= 1e-8 * math.max(1.0, abs(got)),
+        s"the slope of logErfcx at $x: $got against $measured"
+      )
+    }
+    val ends = check(
+      Special.logErfcxDerivative(Double.PositiveInfinity) == 0.0,
+      s"at +Inf: ${Special.logErfcxDerivative(Double.PositiveInfinity)}"
+    ).and(check(Special.logErfcxDerivative(Double.NaN).isNaN, "at NaN"))
+      .and(check(Special.logErfc(Double.NaN).isNaN, "logErfc at NaN"))
+      .and(
+        check(
+          Special.logErfc(Double.PositiveInfinity) == Double.NegativeInfinity,
+          s"logErfc at +Inf: ${Special.logErfc(Double.PositiveInfinity)}"
+        )
+      )
+      .and(
+        check(
+          abs(Special.logErfc(Double.NegativeInfinity) - log(2.0)) <= u,
+          s"logErfc at -Inf: ${Special.logErfc(Double.NegativeInfinity)}"
+        )
+      )
+    join.and(slopes).and(ends)
+  }

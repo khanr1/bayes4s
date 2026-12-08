@@ -4380,3 +4380,284 @@ code calls them. One more helper of `Incomplete` is visible inside the library a
 it was. NOTICE is unchanged, since nothing was ported. No existing value, gradient or draw can have
 moved, so the harness of D-174 and the benchmarks were not rerun for this part. The grid and its
 harness are not committed.
+
+## Mirroring Stan, phase 3 part 1 — the eighteen continuous families (D-187)
+
+Eighteen of Stan's families gain a density on the tape, a law and a generator: `uniform`,
+`double_exponential`, `skew_double_exponential`, `gumbel`, `exp_mod_normal`, `skew_normal`,
+`inv_gamma`, `chi_square`, `inv_chi_square`, `scaled_inv_chi_square`, `weibull`, `frechet`,
+`rayleigh`, `loglogistic`, `pareto`, `pareto_type_2`, `beta_proportion` and `von_mises`. Every
+one is held to a reference that is not this library.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| every density, at 243 points: ordinary ones, both tails, the edges of each support, shapes from 1e-3 to 1e6, and scales from 1e-300 to 1e300 | mpmath at 50 digits, each density the sum of the terms of its definition (`reference/build_continuous_family_fixtures.py`) | `64 u` of what the terms weigh and of what a rounding of each argument does, plus eight subnormal spacings (D-181, D-187) |
+| every partial derivative, at the 210 of those points where the square of every argument is a double | mpmath's `diff` of the same sum, at two steps that agree to 1e-24 | `256 u` of the partial and of the density's weight over the argument; one partial, named in the suite, to `256 u` of its two terms |
+| the tape's value and gradient | `Double`'s bits; the dual-number oracle to 1e-12; central differences to 1e-7 where every argument is between 0.05 and 20 | two points next to an edge that central differences cannot measure are listed, and the list is asserted |
+| the 59 density values Stan Math's tests assert for these families | Stan Math (`distributions.json`) | 1e-12 relative; two Fréchet values printed to eight decimals, 5e-9; one von Mises value replaced by mpmath's (D-187) |
+| the 101 invalid parameters and 12 variates outside a support that Stan Math's tests reject | Stan Math | `NaN` from the density and `Left` naming the parameter from the law; `-Inf` for a variate |
+| the mean and variance of 41 laws | mpmath: the closed form, asserted there to agree to 1e-25 with the quadrature of the density | 1e-12 relative |
+| each generator, at 100 000 draws for each of the 41 laws | the same means and variances; nineteen quantiles from the inverse distribution function, each asserted there to cut its probability out of the density's quadrature | the mean and the variance within 4 standard errors, the variance's from the sample's fourth moment (D-22); a chi-squared on twenty cells of equal probability below 43.82, the 0.1 % point at 19 degrees of freedom |
+| the von Mises generator, at seven laws | mpmath: `I_1 / I_0`, and the quantiles of the interval of length `2 pi` | the means of `cos` and `sin` within 4 standard errors, the same chi-squared, and every draw within `pi` of the centre |
+| the same generators at a million draws: one law of each family, the beta proportion of shapes 0.45 and 0.05, and five von Mises concentrations from 0 to 900 | each law's own moments, held above to mpmath | 4 standard errors (`LawSamplingSlowSuite`) |
+| the conventions: outside the support, at an infinite and a `NaN` variate, at each edge, at every invalid parameter, at the corner of the double exponentials, the period of the von Mises, a standardised variate beyond the doubles | the limits themselves, and Stan Math's files for the corner | exact, or a few `u` stated with each (`ContinuousConventionsSuite`) |
+| ten identities between families: a chi-square is a gamma, an inverse chi-square an inverse gamma, a Rayleigh a Weibull of shape 2, a skew normal of no skewness a Gaussian, and six more | the other density, validated in phase 1 or above | `16 u` of the larger value |
+| far above its location, an exponentially modified normal and its four partials | the exponential's tail, `log lambda - lambda (x - mu) + lambda² sigma² / 2` | 4 to 8 `u` |
+| totality: every density on `Double` and on the tape at arbitrary doubles, the awkward ones included | the rule: `NaN` exactly where a parameter is invalid or the variate `NaN`, `-Inf` exactly outside the support | ScalaCheck, exact |
+| `log erfc` next to 0 and far in the tail, the slope of `log erfcx` up to 1e150, `log I_0(z) - z` and its slope up to 1e300 | the Taylor series at 0 and the asymptotic series (DLMF 7.12.1, 10.40.1) | `4 u` (`SpecialFunctionsSuite`, `BesselConventionsSuite`) |
+
+**How close.** In units of roundoff of what each bound is stated of:
+
+- The values are within 2.25, where the bound allows 64: the von Mises density. Every other
+  family is within 1.80, and nine of the eighteen within 1.
+- The partials are within 190, where the bound allows 256, and fifteen of the eighteen families
+  are within 4. The three others are the von Mises at 8.7, the beta proportion at 111 and the
+  skew normal at 190.
+- The skew normal's is its partial in `sigma` at `(0.001 | 0, 0.001, 5)`, one scale from the
+  location. It is -0.0074, what is left of `-1/sigma` and `z²/sigma`, two terms of 1000. A
+  rounding of `sigma` moves it by 1.1e-13, and so does the rounding of `sigma²` under the tape's
+  quotient. The error is 2.1e-13 and the bound 2.9e-13.
+- The beta proportion's is its partial in `kappa` at `(0.01 | 0.01, 500)`. It is 1.0e-3, from
+  the digammas of 500 and of 495, each near 6.2. The error is 1.3e-15, two roundings of those.
+- The von Mises's is its partial in `kappa` at `(0.3 | 0.1, 29.5)`, just below the concentration
+  of 30 from which `I_1/I_0 - 1` is computed with no subtraction. The error is 2.5e-16.
+- The one partial held to its terms, `scaled_inv_chi_square(1e-80 | 2, 1e-40)` in `sigma`, is
+  within 0.08 of a unit of roundoff of the 4e40 its two terms weigh, and 1.6e15 units from what
+  every other partial is held to. The test that asserts the second number is what keeps the list
+  to one.
+- The dual-number oracle and the tape differ by at most 9.7e-14 of the partial, at the same skew
+  normal, where the bound is 1e-12.
+
+**Beyond the squares.** Of the 33 points where the square of an argument is not a double, the
+partials are within their bounds at 23 and not at 10: two points of the double exponential and of
+the scaled inverse chi-square, and one of the exponentially modified normal, the Gumbel, the
+inverse gamma, the log-logistic, the Rayleigh and the skew double exponential. Each is the tape's
+adjoint of a quotient, `-a / b²`, with `b²` zero or infinite. The values at all 33 are within the
+bound above.
+
+**SciPy**, compared at generation time and not trusted, agrees with mpmath to 5.4e-14 where it
+returns a number, with one exception: `weibull(1e-160 | 0.5, 1e155)`, where the variate over the
+scale is subnormal and SciPy is 1.5e-10 away. At fifteen points it returns `-inf`, `inf` or `nan`
+where the density is a number, and the reference file lists them. Eleven are at arguments
+beyond 1e150 or below 1e-150. The other four are ordinary: `invweibull` at `(0.1 | 3, 1)` and
+`(0.5 | 30, 1)`, where the density is -989.69 and -1.07e9; `laplace` at `(-700 | 3, 0.01)`,
+where it is -70296; and `fisk` at `(1e-10 | 1, 100)`, where it is -2274.95.
+
+**A name defined twice.** The law of `pareto` was first named `Pareto`, the name the diagnostics
+module already gives its fit of a generalised Pareto. Every suite of the distributions module
+passed, as did the compiler as CI runs it. The whole suite did not end: `Loo.psis`, called from the
+tests of the `rethinking` and `examples` modules, failed with `NoSuchMethodError` on
+`Pareto.tailLength`, and a linkage error stops a test's fiber without a result. The law is
+`ParetoType1`, and `scripts/check-unique-names.py` refuses the pair: on the tree as it was it
+exits 1 and names `bayes4s.Pareto` with both files, and on the tree as it is it counts 386
+top-level names in 214 files, each defined in one module.
+
+### Mutations (6.6)
+
+Each was applied, the suites run, and the change reverted, by a script: `SpecialFunctionsSuite`,
+`BesselConventionsSuite` and every suite of the distributions module. 118 of the 122 were
+caught.
+
+The first run caught 101, and the 21 that stood were worth more than the 101:
+
+- **The reference weighed a density by terms that cancel.** The exponentially modified
+  normal's definition adds `lambda² sigma² / 2` and the logarithm of an `erfc` that takes it
+  back. Held to `64 u` of those terms, a form that loses digits passed, and three mutations
+  stood: `erfc`'s form at every argument, the exponent as one product, and no Gaussian limit at
+  an infinite rate. The reference now takes the smaller of two sums, the definition's and one
+  written not to cancel, for this density and for the von Mises, whose definition cancels the
+  same way at a high concentration. Seven points and the test of the exponential's tail were
+  added.
+- **A helper that held nothing against an infinity.** `near` in the conventions suite allowed a
+  multiple of the larger of its two numbers, so `-Inf` was near anything. A Pareto and a Pareto
+  of type 2 whose bound had left the support stood for that reason. It now refuses a value that
+  is not finite.
+- **Special functions with no test of their own.** `log erfc` by `log(erfc)` in its middle
+  range, and the slope of `log erfcx` as a difference at every argument, were within the
+  densities' bounds at the densities' points. Five tests hold the functions themselves: the
+  series at 0, the asymptotic series in the tail and for the slope up to 1e150, and each function
+  across its changes of form.
+- **Edges with no point.** A width of the uniform beyond the doubles, `sigma²` formed before a
+  division in the scaled inverse chi-square, a quotient that overflows or is subnormal under a
+  logarithm, a standardised variate of `-Inf` in the Gumbel and beyond the doubles in the skew
+  normal and the exponentially modified normal: nine points and one test.
+- **The von Mises law.** The sign of its circular variance stood, since no test held it; so did
+  a generator that is uniform below a concentration of 1, since no law of the quick suite was
+  below 1. A test and a law of concentration 0.3 were added.
+- **A branch that was not needed.** `log I_0(z) - z` at `+Inf` had a line of its own. Without
+  the line, Hankel's expansion below it gives the same `-Inf` and the same slope of 0. The line
+  is gone and its test stays.
+
+Two mutations were added since. One removed the line that gave the slope of `log erfcx` at
+`+Inf`, and stood for the same reason as the branch above: that line is gone too. The other
+moved to 300 the argument from which `log I_0(z) - z` is Hankel's expansion, which is 30. It
+stood: between the two the function less its argument is up to 21 units of roundoff off and its
+slope up to 150, and the test had no point there. It has five now, against the expansion summed
+in the test to twenty terms, which mpmath confirms to 1.2 units.
+
+| Component | Mutation | Test that failed |
+|---|---|---|
+| logErfc | the tail above 0.5 by log(erfc), not the scaled function | `log erfc` in the tail |
+| logErfc | the middle by log(erfc), not log1p(-erf) | `log erfc` next to 0 |
+| logErfc's derivative | its sign | `log erfc` across its forms |
+| logErfcx's derivative | the continued fraction from level 1, not 2 | the slope of `log erfcx` at a large argument; the slope of `log erfcx` across 2 |
+| logErfcx's derivative | two levels of the continued fraction, not sixty | the slope of `log erfcx` at a large argument; the slope of `log erfcx` across 2 |
+| logErfcx's derivative | the difference `2x - 2/(sqrt(pi) erfcx)` at every x | the slope of `log erfcx` at a large argument |
+| logErfcx's derivative | without the `2x` below 2 | the slope of `log erfcx` across 2 |
+| the scaled log I0 | the slope without the `- 1` | the scaled `log I_0` |
+| the scaled log I0 | the value without the `- z` | the scaled `log I_0` |
+| the scaled log I0 | Hankel's value with `log(pi z)` | the scaled `log I_0` |
+| the scaled log I0 | Hankel's slope without `-1/(2z)` | the scaled `log I_0` |
+| the scaled log I0 | Hankel's expansion from 300, not 30 | the scaled `log I_0` |
+| uniform | the sign of the logarithm | the edges of the supports; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| uniform | the upper bound outside the support | the edges of the supports |
+| uniform | a width beyond the doubles not taken by halves | the values |
+| uniform | equal bounds accepted | an invalid parameter; totality, two parameters |
+| double exponential | without `log 2` | the corner's derivative; the identities between families; the values; Stan Math's values; Stan Math's values through the laws |
+| double exponential | an infinite variate not refused | none: see below |
+| skew double exponential | the two sides exchanged | the slopes either side of the corner; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| skew double exponential | the corner given the right side's slope | the corner's derivative |
+| skew double exponential | a skewness of 1 accepted | an invalid parameter; totality, three parameters |
+| skew double exponential | without the factor 2 on the distance | the slopes either side of the corner; the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Gumbel | the sign of `z` | a variate beyond the doubles; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Gumbel | a quotient of -Inf not caught | a variate beyond the doubles |
+| exponentially modified normal | erfc's form at every `v` | a variate beyond the doubles; the values; the partials; the oracle's partials |
+| exponentially modified normal | the scaled form at every `v` | a variate beyond the doubles; the exponential's tail; the values; the partials; the oracle's partials |
+| exponentially modified normal | the exponent as `rate (rate / 2 - z)` everywhere | the exponential's tail |
+| exponentially modified normal | the exponent as two terms even where `rate²` overflows | a variate beyond the doubles |
+| exponentially modified normal | without the normal limit at an infinite rate | the values |
+| exponentially modified normal | `log lambda` left out of the scaled form | the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| skew normal | the sign of the shape | the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| skew normal | without `log omega` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| skew normal | a quotient beyond the doubles not caught | a variate beyond the doubles |
+| inverse gamma | `alpha - 1` for `alpha + 1` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| inverse gamma | zero in the support | the edges of the supports |
+| chi-square | at zero with two degrees of freedom, `-Inf` | the edges of the supports |
+| chi-square | at zero below two degrees of freedom, `-Inf` | the edges of the supports |
+| chi-square | without `(nu/2) log 2` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| inverse chi-square | `1/x` for `1/(2x)` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| scaled inverse chi-square | `sigma²` formed before the division | the values |
+| scaled inverse chi-square | `nu log sigma` halved | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Weibull | the sign of the exponent | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Weibull | at zero with a shape of 1, `-Inf` | the edges of the supports |
+| Weibull | at zero below a shape of 1, the formula | the edges of the supports |
+| Fréchet | `alpha - 1` for `alpha + 1` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Rayleigh | without the second `log sigma` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Rayleigh | zero in the support | none: see below |
+| log-logistic | the denominator not squared | the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| log-logistic | at zero with a shape of 1, `-Inf` | the edges of the supports |
+| Pareto | the lower bound outside the support | the edges of the supports; the identities between families |
+| Pareto | `log yMin` for `log x` in the first term | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Pareto type 2 | `alpha` for `alpha + 1` | the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| Pareto type 2 | the location outside the support | the edges of the supports; the identities between families |
+| beta proportion | the two shapes exchanged | the edges of the supports; the identities between families; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| beta proportion | a mean of 1 accepted | an invalid parameter; totality, two parameters |
+| von Mises | without the factor 2 on `sin²` | the von Mises period and its uniform limit; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| von Mises | a negative concentration accepted | an invalid parameter |
+| von Mises | the half angle not halved | the von Mises period and its uniform limit; the values; the partials; Stan Math's values; Stan Math's values through the laws |
+| the logarithm of a quotient | always the logarithm of the quotient | the values |
+| the logarithm of a quotient | always the difference of the logarithms | the identities between families |
+| the logarithm of a quotient | a subnormal quotient kept | the values |
+| the logarithm of a quotient | the sign of its partial in the scale | the partials; central differences |
+| the logarithm of one plus a quotient | always `log1p` of the quotient | the values |
+| the logarithm of one plus a quotient | its partial in the scale as `-excess / scale²` | the partials; central differences |
+| the logarithm of one plus a quotient | its partial in the excess as `1 / scale` | the partials; central differences |
+| logErfc on the tape | the partial not asked for | the partials; central differences |
+| the scaled log I0 on the tape | its slope negated | the von Mises period and its uniform limit; the partials; central differences |
+| Uniform | the variance over 6 | the moments |
+| Uniform | the generator on half the width | the draws' moments; the draws' cells |
+| Uniform | equal bounds accepted | the refusals by name |
+| BetaProportion | the variance over `kappa` | the moments |
+| BetaProportion | the generator's shapes exchanged | the draws' moments; the draws' cells |
+| BetaProportion | a mean in [0, 1] accepted | the refusals by name; Stan Math's invalid parameters |
+| DoubleExponential | the variance `sigma²` | the moments |
+| DoubleExponential | the generator's upper half like the lower | the draws' moments; the draws' cells |
+| SkewDoubleExponential | the mean's sign | the moments |
+| SkewDoubleExponential | the variance without `1 - 2 tau (1 - tau)` | the moments |
+| SkewDoubleExponential | the generator's two rates exchanged | the draws' moments; the draws' cells |
+| Gumbel | the mean without Euler's constant | the moments |
+| Gumbel | the variance over 3 | the moments |
+| Gumbel | the generator reflected | the draws' moments; the draws' cells |
+| ExpModNormal | the mean `mu + lambda` | the moments |
+| ExpModNormal | the variance without the exponential's | the moments |
+| ExpModNormal | the generator's exponential subtracted | the draws' moments; the draws' cells |
+| SkewNormal | `delta` as `alpha / (1 + alpha²)` | the moments; the draws' moments; the draws' cells |
+| SkewNormal | the variance without the factor 2 | the moments |
+| SkewNormal | the generator without the absolute value | the draws' moments; the draws' cells |
+| SkewNormal | the generator's second weight `1 - delta` | the draws' moments; the draws' cells |
+| InvGamma | the mean `beta / alpha` | the moments |
+| InvGamma | the variance NaN between shapes 1 and 2 | the moments of a heavy tail |
+| InvGamma | the generator `g / beta` | the draws' moments; the draws' cells |
+| ChiSquare | the variance `nu` | the moments |
+| ChiSquare | the generator's shape `nu` | the draws' moments; the draws' cells |
+| InvChiSquare | the mean `1 / nu` | the moments |
+| InvChiSquare | the generator `1 / g` | the draws' moments; the draws' cells |
+| ScaledInvChiSquare | the variance over `nu - 2` | the moments |
+| ScaledInvChiSquare | the generator with `sigma` once | the draws' moments; the draws' cells |
+| Weibull | the mean's gamma at `1/alpha` | the moments |
+| Weibull | the generator's exponent `alpha` | the draws' moments; the draws' cells |
+| Frechet | the variance finite from a shape of 1 | the moments of a heavy tail |
+| Frechet | the generator's exponent positive | the draws' moments; the draws' cells |
+| Rayleigh | the mean `sigma sqrt(pi)` | the moments |
+| Rayleigh | the generator without the factor 2 | the draws' moments; the draws' cells |
+| LogLogistic | the mean without the sine | the moments |
+| LogLogistic | the generator without the shape | the draws' moments; the draws' cells |
+| ParetoType1 | the variance with `alpha - 1` once | the moments |
+| ParetoType1 | the generator's exponent positive | the draws' moments; the draws' cells; the draws' support |
+| ParetoType2 | the mean without the location | the moments |
+| ParetoType2 | the generator by `exp`, not `expm1` | the draws' moments; the draws' cells |
+| ParetoType2 | an infinite location accepted | the refusals by name |
+| VonMises | the centre as `mu` | the von Mises draws |
+| VonMises | the mean cosine as the circular variance | the von Mises draws; the circular variance's digits |
+| VonMises | the circular variance's sign | the von Mises draws; the circular variance's digits |
+| VonMises | the envelope's parameter with `r - sqrt(2r)` under it | none: see below |
+| VonMises | the envelope's `r` without the 1 | none: see below |
+| VonMises | every proposal accepted | the von Mises draws |
+| VonMises | only the quick acceptance | the von Mises draws |
+| VonMises | one side of the centre only | the von Mises draws |
+| VonMises | uniform below a concentration of 1 | the von Mises draws |
+| VonMises | a negative concentration accepted | the refusals by name; Stan Math's invalid parameters |
+| the open unit interval | closed above | the refusals by name; Stan Math's invalid parameters |
+| Euler's constant | to four digits | the moments |
+
+The four that stand change no value that a test could hold:
+
+- **The double exponential, with an infinite variate not refused.** The line is the rule's own,
+  the same in all eighteen densities. In this one the arithmetic below it reaches `-Inf` by
+  itself. It does change the gradient there, from zeros to `1/sigma` and `+Inf`, and D-33 states
+  no gradient where there is no density.
+- **The Rayleigh, with zero in the support.** At 0 the logarithm of `x / sigma` is `-Inf`, as
+  the line says.
+- **The von Mises envelope with `r - sqrt(2r)` under the fraction.** That is `1/rho` for `rho`,
+  and the envelope's `s = (1 + rho²) / (2 rho)` is the same number for both.
+- **The von Mises envelope's `r` without the 1.** It is another envelope. The acceptance test is
+  exact for any of them, and only the number of proposals changes. The million draws of the slow
+  suite, at each of the five concentrations, were taken under this mutation and pass.
+
+`scripts/check-unique-names.py` was broken the other way round: run on the tree as it was before
+the law was renamed, it exits 1 and names `bayes4s.Pareto` with both files.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices` passes
+with 803 tests, 40 of them new: 34 in the three suites of the continuous families, five on
+`log erfc` and `log erfcx`, and one on `log I_0(z) - z`. `GITHUB_ACTIONS=true sbt Test/compile`
+passes, as CI compiles it. `sbt slow:test` passes with 39, two of them new. `docs/mdoc` and `doc`
+compile every example. The first `doc` ended in `OutOfMemoryError`, in a build server that had
+just hosted the whole suite and the slow suites; taken again it passed. The nine scripts pass,
+`check-unique-names.py` among them, and `check-stan-coverage.py` counts 214 names here, 262
+planned and 108 out of scope. The register of local mutation still counts 31 sites: the new code
+mutates nothing.
+
+Both generators, run whole, reproduce the committed files byte for byte:
+`continuous_families.json`, with 243 points, 41 laws and seven von Mises laws, and
+`distributions.json`, with 33 laws, 373 valid cases and 708 invalid arguments.
+
+The densities, the laws and five functions of `Special` and `Bessel` are new members. One
+existing function was touched: the body of `LogDensity.beta` moved into a private function that
+`betaProportion` shares, with the same operations in the same order. No existing value, gradient
+or draw can have moved, so the harness of D-174 and the benchmarks were not rerun for this part.
+`NOTICE` lists the two files that follow Stan Math: `Circular.scala` for the generator of
+`von_mises_rng.hpp`, and `LogDensity.scala` for the derivative at the corner of the two double
+exponentials. The mutation script and the suite that measured the figures above are not
+committed.
