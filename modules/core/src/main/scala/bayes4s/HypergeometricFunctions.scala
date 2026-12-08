@@ -43,7 +43,7 @@ package bayes4s
   * none is known to have terms of one sign, each is summed once and the one whose terms cancel
   * least is kept.
   */
-private[bayes4s] object Hypergeometric:
+private[bayes4s] object HypergeometricFunctions:
 
   /** A value and its partial derivatives: those in the upper parameters, then in the lower ones,
     * then in `z`; none where none were asked for.

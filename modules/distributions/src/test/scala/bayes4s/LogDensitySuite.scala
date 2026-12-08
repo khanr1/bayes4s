@@ -25,8 +25,8 @@ import weaver.SimpleIOSuite
   *
   * Three kinds of reference, and the distinction matters:
   *
-  *   - **Stan Math**, through the same fixture the law layer is judged by: the 112 valid cases
-  *     and the invalid parameters of the thirty-three laws in scope. This is what pins this layer onto an
+  *   - **Stan Math**, through the same fixture the law layer is judged by: the 123 valid cases
+  *     and the invalid parameters of the thirty-seven laws in scope. This is what pins this layer onto an
   *     independent implementation rather than onto our own.
   *   - **mpmath at 50 digits**, for the four densities Stan has no test for: the three half laws,
   *     which Stan writes as a truncation rather than a law, and the ordered logistic, whose
@@ -50,7 +50,7 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
   private def realValue(law: String, function: String, p: IArray[Double]): Either[String, Double] =
     realCase(law, function, p).map(c => Reverse.value(c.fn, c.inputs))
 
-  pureTest("the 112 density cases of Stan Math, through Real[Double]") {
+  pureTest("the 123 density cases of Stan Math, through Real[Double]") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -74,10 +74,10 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
               )
             case Right(got) => closeRel(got, expected, tolerance, s"$law.$function($arguments)")
         }
-        check(cases.length == 112, s"${cases.length} density cases, expected 112").and(assertions)
+        check(cases.length == 123, s"${cases.length} density cases, expected 123").and(assertions)
   }
 
-  pureTest("the 173 invalid parameters of the density families give NaN") {
+  pureTest("the 188 invalid parameters of the density families give NaN") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -108,13 +108,13 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
               )
         }
         check(
-          distinct.length == 173,
-          s"${distinct.length} distinct invalid parameters, expected 173"
+          distinct.length == 188,
+          s"${distinct.length} distinct invalid parameters, expected 188"
         )
           .and(assertions)
   }
 
-  pureTest("the 26 out-of-support variates give -Inf, or NaN for a NaN") {
+  pureTest("the 31 out-of-support variates give -Inf, or NaN for a NaN") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -139,7 +139,7 @@ object LogDensitySuite extends SimpleIOSuite with Approx:
                   s"$law.$function at a variate of $value gave $got, expected -Inf"
                 )
         }
-        check(wanted.length == 26, s"${wanted.length} out-of-support cases, expected 26")
+        check(wanted.length == 31, s"${wanted.length} out-of-support cases, expected 31")
           .and(assertions)
   }
 

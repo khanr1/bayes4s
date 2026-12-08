@@ -179,3 +179,85 @@ object LawSamplingSlowSuite extends SimpleIOSuite with Approx with MonteCarlo:
       .and(discrete("Binomial(1000, 0.001)", Binomial.of(1000, 0.001), 19L))
       .and(discrete("Binomial(50, 0.5)", Binomial.of(50, 0.5), 20L))
   }
+
+  // The families of docs/design.md, D-188. A variance is judged by the sample's own fourth
+  // moment, as the continuous families': the two laws of heavy tails are taken where the eighth
+  // moment exists, `alpha` above 8. Gamma shapes on either side of 1 take both branches of the
+  // generators that mix a Poisson count, and the hypergeometric law is taken with its mode at an
+  // end of its support and in the middle of it.
+  pureTest("the discrete families of D-188, at a million draws each") {
+    discrete("Bernoulli(0.37)", Bernoulli.of(0.37), 46L)
+      .and(discrete("NegBinomial2Log(1.5, 0.3)", NegBinomial2Log.of(1.5, 0.3), 47L))
+      .and(discrete("NegBinomial2Log(-4, 80)", NegBinomial2Log.of(-4.0, 80.0), 48L))
+      .and(discrete("NegBinomial2Log(6, 2.5)", NegBinomial2Log.of(6.0, 2.5), 49L))
+      .and(discrete("DiscreteRange(-7, 12)", DiscreteRange.of(-7, 12), 50L))
+      .and(discrete("Hypergeometric(30, 45, 80)", Hypergeometric.of(30, 45, 80), 51L))
+      .and(
+        discrete("Hypergeometric(500, 100000, 300)", Hypergeometric.of(500, 100000, 300), 52L)
+      )
+      .and(
+        discrete(
+          "PoissonBinomial of twelve",
+          PoissonBinomial.of(
+            IArray(0.02, 0.5, 0.97, 0.3, 0.3, 0.001, 0.75, 0.64, 0.11, 1.0, 0.0, 0.45)
+          ),
+          53L
+        )
+      )
+      .and(discrete("BetaNegBinomial(3, 12, 2)", BetaNegBinomial.of(3.0, 12.0, 2.0), 54L))
+      .and(discrete("BetaNegBinomial(0.4, 12, 0.3)", BetaNegBinomial.of(0.4, 12.0, 0.3), 55L))
+      .and(discrete("YuleSimon(9)", YuleSimon.of(9.0), 56L))
+      .and(discrete("YuleSimon(25)", YuleSimon.of(25.0), 57L))
+  }
+
+  /** A law on categories, by the share of the draws each category takes.
+    *
+    * Each share is held to four standard errors of a proportion, `sqrt(p (1 - p) / n)`, around
+    * the law's own mass, which `DiscreteFamiliesSuite` holds to mpmath. A category of no mass
+    * takes no draw, and no draw falls outside 1 to `count`.
+    */
+  private def shares(
+      name: String,
+      sampler: Rand[Int],
+      logMass: Int => Double,
+      count: Int,
+      index: Long
+  ) =
+    val xs = drawArray(sampler.map(_.toDouble), Seed(root).fold(index), n)
+    forEach((1 to count).toList) { k =>
+      val mass = math.exp(logMass(k))
+      val share = xs.count(_ == k.toDouble).toDouble / n
+      if mass == 0.0 then
+        check(share == 0.0, s"$name: category $k has no mass and took a share $share of the draws")
+      else
+        withinStandardErrors(
+          share,
+          mass,
+          math.sqrt(mass * (1.0 - mass) / n),
+          4.0,
+          s"the share of category $k of $name (seed $root, n = $n)"
+        )
+    }.and(
+      check(
+        xs.forall(x => x >= 1.0 && x <= count.toDouble),
+        s"$name: a draw outside 1 to $count"
+      )
+    )
+
+  // Categories count from 1 (D-188). The first law has a category of no mass in the middle and
+  // one at the end, which a cumulative sum that fell short of 1 would give draws to.
+  pureTest("the three laws on categories, at a million draws each") {
+    val first = Categorical.of(IArray(0.2, 0.0, 0.05, 0.45, 0.3, 0.0)) match
+      case Left(error) => failure(error.message)
+      case Right(law) =>
+        shares("Categorical of six", law.sample[Rand], law.logMass, 6, 58L)
+    val second = CategoricalLogit.of(IArray(-1.5, 2.0, 0.0, -30.0, 0.7)) match
+      case Left(error) => failure(error.message)
+      case Right(law) =>
+        shares("CategoricalLogit of five", law.sample[Rand], law.logMass, 5, 59L)
+    val third = OrderedProbit.of(0.4, IArray(-1.2, 0.1, 0.9, 2.5)) match
+      case Left(error) => failure(error.message)
+      case Right(law) =>
+        shares("OrderedProbit(0.4) of five", law.sample[Rand], law.logMass, 5, 60L)
+    first.and(second).and(third)
+  }

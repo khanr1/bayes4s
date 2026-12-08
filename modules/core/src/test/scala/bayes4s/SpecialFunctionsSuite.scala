@@ -58,6 +58,75 @@ object SpecialFunctionsSuite extends SimpleIOSuite with Approx:
         }
   }
 
+  // `lbetaWide` is what the discrete masses of D-188 are made of. Its terms weigh the value and
+  // the smaller argument — `(small - 1/2) log(small / total)` is the first, and
+  // `(large - 1/2) log1p(-small / total)` is the second — and each is a quotient, a logarithm and
+  // a product, rounded: it is held to 16 units of roundoff of that weight.
+  pureTest("lbetaWide where one argument is many times the other (mpmath, 50 digits)") {
+    val u = math.ulp(1.0) / 2.0
+    Fixtures.logBetaPairs match
+      case Left(message) => failure(message)
+      case Right(cases) =>
+        check(cases.length == 33, s"${cases.length} pairs, expected 33").and(
+          forEach(cases) { c =>
+            val obtained = Special.lbetaWide(c.a, c.b)
+            val tolerance = 16.0 * u * (math.abs(c.value) + math.min(c.a, c.b))
+            val delta = math.abs(obtained - c.value)
+            check(
+              delta <= tolerance && Special.lbetaWide(c.b, c.a) == obtained,
+              s"lbetaWide(${c.a}, ${c.b}): obtained $obtained, expected ${c.value}, " +
+                s"|difference| $delta > $tolerance"
+            )
+          }
+        )
+  }
+
+  // The two differ in one logarithm of the branch above the threshold of 20 in both arguments.
+  // Below it they are one function, and above it they agree wherever `lbeta` keeps its digits:
+  // where neither argument is more than four times the other.
+  pureTest("lbetaWide is lbeta, to the bit below 20 and to 1e-13 where the two are of a size") {
+    val small = List(1e-10, 0.25, 1.0, 3.5, 19.999)
+    val large = List(20.0, 37.5, 300.0, 1e5, 1e9, 1e15)
+    val below = for
+      a <- small
+      b <- small ++ large
+    yield (a, b)
+    val alike = for
+      a <- large
+      b <- large
+      if a <= 4.0 * b && b <= 4.0 * a
+    yield (a, b)
+    forEach(below) { (a, b) =>
+      check(
+        Special.lbetaWide(a, b) == Special.lbeta(a, b),
+        s"($a, $b): ${Special.lbetaWide(a, b)} and ${Special.lbeta(a, b)}"
+      )
+    }.and(
+      forEach(alike) { (a, b) =>
+        closeRel(Special.lbetaWide(a, b), Special.lbeta(a, b), 1e-13, s"lbetaWide($a, $b)")
+      }
+    )
+  }
+
+  // What is not a pair of positive numbers: no beta function, `NaN`, and at an infinity `-Inf`.
+  pureTest("lbetaWide of what is not two positive numbers is NaN, and -Inf at an infinity") {
+    val inf = Double.PositiveInfinity
+    val nothing =
+      List((Double.NaN, 30.0), (30.0, Double.NaN), (0.0, 30.0), (30.0, 0.0), (-1.0, 30.0)) ++
+        List((30.0, -1.0), (-inf, 30.0), (Double.NaN, inf), (0.0, inf))
+    val vanishing = List((30.0, inf), (inf, 30.0), (1.0, inf), (inf, inf))
+    forEach(nothing) { (a, b) =>
+      check(Special.lbetaWide(a, b).isNaN, s"lbetaWide($a, $b) = ${Special.lbetaWide(a, b)}")
+    }.and(
+      forEach(vanishing) { (a, b) =>
+        check(
+          Special.lbetaWide(a, b) == Double.NegativeInfinity,
+          s"lbetaWide($a, $b) = ${Special.lbetaWide(a, b)}"
+        )
+      }
+    )
+  }
+
   pureTest("the normal quantile down to p = 1e-300 (mpmath, 50 digits)") {
     Fixtures.specialProbs("normal_quantile") match
       case Left(message) => failure(message)

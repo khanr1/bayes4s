@@ -8,10 +8,99 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### Mirroring the rest of Stan, phase 3 part 2: the ten discrete families (8 December 2026)
+
+With this part every univariate family of Stan has a density or a mass on the tape, a law and a
+generator, and phase 3 is complete. The distribution functions are phase 4.
+
+Added
+
+- **Ten masses, on the tape like the others**: `LogMass.bernoulli`, `negativeBinomial2Log`,
+  `categorical`, `categoricalLogit`, `discreteRange`, `hypergeometric`, `poissonBinomial`,
+  `betaNegativeBinomial` and `yuleSimon`, and `LogDensity.orderedProbit` beside
+  `orderedLogistic`: Stan's `*_lpmf` of the same names, with Stan's arguments in Stan's order
+  (D-188). The two names Stan abbreviates are spelled out, as `negativeBinomial2` already was.
+  `discreteRange` and `hypergeometric` take integers alone and return a `Double`.
+- **Nine laws**, each with `logMass` and a generator, built by an `of` that names the parameter
+  it refuses: `Bernoulli`, `NegBinomial2Log`, `DiscreteRange`, `Hypergeometric`,
+  `PoissonBinomial`, `BetaNegBinomial` and `YuleSimon`, which have a mean and a variance, and
+  `CategoricalLogit` and `OrderedProbit`, which are laws on categories and have neither. Their
+  `sample` is Stan's `*_rng`.
+- **Six of the masses are one node of the tape each**, with partial derivatives written by
+  hand: the negative binomial of a log mean, the categorical of log odds, the ordered probit,
+  the Poisson binomial, the beta negative binomial and the Yule–Simon.
+- **`discrete_families.json`**, from mpmath at 50 digits and more: 289 points of the masses
+  with every partial derivative, 124 of them drawn by a seeded generator; the moments and the
+  cells of 32 laws; 33 values of the logarithm of the beta function. `distributions.json` holds
+  four more of Stan Math's test directories: 37 laws.
+- `reference/build_discrete_family_fixtures.py` generates the first, and
+  `reference/regenerate.sh` runs it.
+
+Changed
+
+- **`Categorical` counts its categories from 1 to K**, as Stan does and as `OrderedLogistic`
+  already did: `logMass(k)` takes a category from 1, and `sample` draws one. It counted from 0.
+  A caller of either must shift by one. Nothing in this repository called it outside its tests
+  (D-188).
+- The three laws on categories draw from cumulative probabilities that end at exactly 1. A sum
+  that fell a rounding short of 1 sent the draws above it to the last category, whether or not
+  it had any mass.
+- `Sampling.poisson` and `Batch.poisson` return the largest `Int` at an infinite mean, as they
+  do for a finite mean beyond it. No existing law reaches an infinite mean.
+
+Differs from Stan
+
+- A count outside a mass's support has a log mass of `-Inf`. Stan throws for most.
+- The log odds of `categoricalLogit` are finite, for data as for parameters. `orderedProbit`
+  accepts two equal cut points, and the category between them has no mass; the law
+  `OrderedProbit` asks for a strict increase.
+- **Five masses are not written as Stan Math writes them** and keep digits its expression loses:
+  the negative binomial of a log mean at a large dispersion, the ordered probit where two cut
+  points are close or far out, the Poisson binomial in a tail, and the beta negative binomial
+  and the Yule–Simon at large parameters. What Stan Math's expression gives was read from its
+  source, not run (D-188).
+- The hypergeometric generator inverts the distribution function from the mode outwards. Stan
+  Math's calls Boost's distribution and is not followed.
+
+Found
+
+- **`Special.lbeta` loses its digits where both arguments are above 20 and one is many times
+  the other, and above a ratio of 2^53 it is `-Inf`.** It is under the two existing negative
+  binomial masses: `negativeBinomial2(19 | 30, phi)` is 1.6e-6 from its value at a dispersion of
+  1e12, 0.016 at 1e15, +6.76 at 1e17 and `+Inf` at 1e20, where the value is -4.717. Below a
+  count of 19 it is right at every dispersion. **Reported and not changed**: `lbeta` is not
+  touched, and the new masses take a private sibling, `Special.lbetaWide`. The fix is one line
+  and moves the numbers of every model with a count of 19 or more: a decision for the
+  maintainer (D-188).
+- **Nothing that existed moved but what was decided.** Of the 4699 compiled methods of the
+  three modules this part touches, 4693 are the instructions they were at the commit before.
+  The six others are `Categorical` and the branch of the two Poisson generators for an infinite
+  mean (`docs/validation.md`).
+- **Next to a pole the partial derivatives of two masses are right to a rounding of the
+  parameter and no better**: the beta negative binomial and the negative binomial of a log
+  mean, at parameters far below 1 and on one surface. Three measured points are in D-188 and in
+  no suite. Holding them takes an exception to a tolerance or a difference in twice the
+  precision: a decision for the maintainer.
+- A property test found a `NaN` partial of the beta negative binomial at two parameters below
+  the normal doubles. The poles are now taken out of its digammas, and eleven reference points
+  written before the change pass with the tolerance they had.
+- The reference had two values that were nothing but rounding, where terms of 1e100 cancel at
+  fifty digits. Both had passed. The generator now raises its precision by what the terms lose.
+- `Special.digammaDifference` returns `+Inf` below 1e-154, where a product underflows. Reported
+  and not changed; the new masses do not call it there.
+- SciPy's `betanbinom.logpmf(10, 5.5, 2.5, 0.5)` is `nan`, where Stan Math's value is confirmed
+  by mpmath: SciPy now disagrees with three of Stan Math's values, and is wrong at each.
+- **The first run of the mutations left 11 of 131 standing**, and nine were gaps: a beta
+  function the hypergeometric never met, a recurrence too short to overflow, a generator's walk
+  that never started from nothing, a bound that does not see a small partial, and five edges
+  with no point. Three tests, six cases of tests that existed and four reference points were
+  added. Of the 133 mutations of the last run two stand, and neither changes a value that a test
+  could hold (`docs/validation.md`).
+
 ### Mirroring the rest of Stan, phase 3 part 1: the eighteen continuous families (8 December 2026)
 
-Part 2, the ten discrete families, follows. `Categorical` will then count its categories from 1
-to K (D-187).
+Part 2, the ten discrete families, is the entry above; `Categorical` counts its categories from
+1 to K since then (D-188).
 
 Added
 

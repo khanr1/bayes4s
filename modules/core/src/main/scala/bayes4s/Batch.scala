@@ -142,6 +142,7 @@ object Batch:
   private def drawPoisson(seed: Seed, mean: Double): (Seed, Int) =
     if mean.isNaN || mean < 0.0 then (seed, -1)
     else if mean == 0.0 then (seed, 0)
+    else if mean == Double.PositiveInfinity then (seed, Int.MaxValue)
     else if mean < 10.0 then
       val (advanced, u) = seed.nextUniform
       @tailrec

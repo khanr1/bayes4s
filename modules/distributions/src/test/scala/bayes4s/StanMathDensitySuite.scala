@@ -23,9 +23,10 @@ import weaver.SimpleIOSuite
 
 /** The density of every law we implement, at every argument Stan Math asserts.
   *
-  * The values come from Stan's own `test/prob` suites and 124 of them were confirmed by SciPy with
-  * no disagreement, so they are a reference and not a second opinion. The tolerance is 1e-12
-  * relative, or the precision of the printed number where that is coarser.
+  * The values come from Stan's own `test/prob` suites, and SciPy confirms 120 of the 123: they
+  * are a reference and not a second opinion. At the three others SciPy is the one that is wrong,
+  * and `reference/README.md` says where. The tolerance is 1e-12 relative, or the precision of the
+  * printed number where that is coarser.
   */
 object StanMathDensitySuite extends SimpleIOSuite with Approx:
 
@@ -48,7 +49,7 @@ object StanMathDensitySuite extends SimpleIOSuite with Approx:
     vonMisesAtNoConcentration
   )
 
-  pureTest("the 112 density cases of the 33 laws in scope") {
+  pureTest("the 123 density cases of the 37 laws in scope") {
     Fixtures.stanMath match
       case Left(message) => failure(message)
       case Right(fixture) =>
@@ -72,7 +73,7 @@ object StanMathDensitySuite extends SimpleIOSuite with Approx:
               )
             case Right(got) => closeRel(got, expected, tolerance, s"$law.$function($arguments)")
         }
-        check(cases.length == 112, s"${cases.length} density cases, expected 112").and(assertions)
+        check(cases.length == 123, s"${cases.length} density cases, expected 123").and(assertions)
   }
 
   pureTest("the standard normal agrees with Normal(0, 1) on the same arguments") {

@@ -3471,8 +3471,8 @@ Part 3 of phase 2 puts on the tape Stan's `hypergeometric_1F0`, `hypergeometric_
 functions in `syntax`, and `Double` forms in `Special`. `2F1` takes its four arguments one by one,
 as Stan's does; `3F2` and `pFq` take the upper parameters and the lower ones as two `IArray`s, as
 Stan's take two vectors. Each is differentiated in every argument, the parameters included. The
-numerics are one object, `Hypergeometric`, private to the library. With this part, phase 2 is
-complete.
+numerics are one object, `HypergeometricFunctions`, private to the library; it was
+`Hypergeometric` until D-188 gave that name to a law. With this part, phase 2 is complete.
 
 **Written from DLMF chapters 13, 15 and 16; nothing ported.** Stan's four functions take their
 values from Boost, which may not be ported (D-179), and Stan Math's own series for the
@@ -3851,3 +3851,312 @@ square where they could, through the two logarithms of a quotient above.
 Appendix A: 36 names move from planned to mapped, and the families' rows of the planned list are
 gone; their distribution functions stay under `*_cdf`, phase 4. The new code mutates nothing, and
 the register of D-13 is unchanged.
+
+### D-188. The discrete families: a mass on the tape, a law and a generator (phase 3, part 2)
+
+Part 2 of phase 3 is Stan's ten discrete families that this library did not have: `bernoulli`,
+`neg_binomial_2_log`, `categorical`, `categorical_logit`, `discrete_range`, `hypergeometric`,
+`ordered_probit`, `poisson_binomial`, `beta_neg_binomial` and `yule_simon`. With it phase 3 is
+complete. The two decisions D-187 wrote down for this part are carried out, and the maintainer
+took a third on 8 December 2026, on two names.
+
+**What a family is.** The same three things as in D-187:
+
+- a mass, written once against `Real[A]`, with Stan's arguments in Stan's order, the count
+  first. Nine are in `LogMass`. `orderedProbit` is in `LogDensity`, beside `orderedLogistic`,
+  which it is the Gaussian form of;
+- a law, built by an `of` that returns `Left` naming the parameter it refuses. Seven are
+  `DiscreteLaw`s, in `DiscreteFamilies.scala`: `Bernoulli`, `NegBinomial2Log`, `DiscreteRange`,
+  `Hypergeometric`, `PoissonBinomial`, `BetaNegBinomial` and `YuleSimon`. Three are laws on
+  categories and stand apart as D-23 has it, with a `logMass` and a `sample` and no mean:
+  `Categorical`, which existed, and `CategoricalLogit` and `OrderedProbit` in `Categories.scala`;
+- a generator, the law's `sample`.
+
+A law's `logMass` is the mass read at `Double`, so there is one formula. The distribution
+functions are phase 4.
+
+**Names.** Stan abbreviates two of these, and the masses spell them out:
+`LogMass.negativeBinomial2Log` and `LogMass.betaNegativeBinomial`, as `negativeBinomial2` and
+`negativeBinomial` already did. The maintainer chose this on 8 December 2026; it extends the
+exception those two names are, and adds no other. The laws keep the abbreviation their
+neighbours have: `NegBinomial2Log` and `BetaNegBinomial`, beside `NegBinomial2`.
+
+The arguments carry the names of Stan's reference where it has letters for them: `eta` and
+`phi`, `theta`, `beta`, `lower` and `upper`, `r`, `alpha`. The hypergeometric mass takes Stan's
+`N`, `a` and `b` as `n`, `a` and `b`, and its law names them `draws`, `successes` and
+`failures`. `Bernoulli`'s field is `probability`, as `Binomial`'s is.
+
+The law `Hypergeometric` took a name that was in use. The numerics of D-185 were a private
+object of that name in the core module, and `scripts/check-unique-names.py` refuses a name
+defined in two modules. The private object is now `HypergeometricFunctions`; nothing public
+changed.
+
+**Categories run from 1 to K.** `Categorical.logMass` takes a category from 1 to K and
+`Categorical.sample` draws one, as `OrderedLogistic` does and as CLAUDE.md asks. Until this part
+they ran from 0. This breaks a caller of `Categorical`: nothing in this repository called it
+outside its tests. `Sampling.categorical`, in the core module, still returns a position in the
+array it is given, from 0.
+
+The three laws on categories draw through `Sampling.categorical`, which reads cumulative
+probabilities. They are now the cumulative sums divided by their total, so that the last is
+exactly 1. A sum of masses that fell a rounding short of 1 left a uniform draw above it, which
+went to the last category whether or not that category had any mass.
+
+**Two masses return a `Double`.** `LogMass.discreteRange` and `LogMass.hypergeometric` have
+integers for arguments and nothing to differentiate. They take no `Real[A]`, as Stan's return a
+`double`; a model adds one to its target as a constant.
+
+**Outside the domain**, the rules of D-24 and D-33:
+
+- An invalid parameter gives `NaN` from the mass and `Left` from `of`. Every real parameter is
+  finite, and `phi`, `r`, `alpha` and `beta` strictly positive. A probability is in `[0, 1]`,
+  both ends included: a Bernoulli of probability 0 is a law with one outcome, and the mass of
+  the other is `-Inf`. The probabilities of `categorical` sum to 1 within 1e-9, the bound
+  `Categorical.of` already had. The log odds of `categoricalLogit` are finite, which is what
+  Stan asks of a parameter. `orderedProbit` wants at least one cut point, each finite and none
+  below the one before it, as `orderedLogistic` does; two equal cut points leave the category
+  between them no mass. The law `OrderedProbit` asks for a strict increase, as the law
+  `OrderedLogistic` does. The hypergeometric's three counts are not negative and no more is
+  drawn than there is. A discrete range's lower bound is not above its upper one.
+- A count outside the support gives `-Inf`: a Bernoulli outcome of 2, a category of 0, more
+  successes than a draw holds, a Yule–Simon count of 0. Stan throws for most.
+- A Poisson binomial of no trial is allowed, and has all its mass at 0.
+- A moment that is infinite is `+Inf` and one that does not exist is `NaN`, as in D-187: the
+  beta negative binomial and the Yule–Simon have an infinite mean at `alpha <= 1` and an
+  infinite variance at `alpha <= 2`. `NegBinomial2Log` at a log mean of 800 has a mean beyond
+  the doubles, and says `+Inf`.
+- A count is an `Int`. Those three laws can draw beyond the largest one, and such a draw is the
+  largest one.
+
+**One node a mass.** Six masses are a single node of the tape each, with the value from a
+`Double` kernel and the partials written by hand, through D-180's hook: `negativeBinomial2Log`,
+`categoricalLogit`, `orderedProbit`, `poissonBinomial`, `betaNegativeBinomial` and `yuleSimon`.
+`bernoulli` and `categorical` are a `log` or a `log1p` of the tape's. One node is shorter on
+the tape than a composition, and four of the six have partials that the composition would get
+wrong:
+
+- The beta negative binomial and the Yule–Simon are made of `lbeta`, and the tape's partial of
+  `lbeta` is the difference of two digammas, which keeps no digit at large arguments (D-119).
+  Their partials are differences of digammas that `Special.digammaDifference` forms without
+  subtracting, and so is the negative binomial's in `phi`. At a parameter of 1e8 the four
+  digammas of a partial of the beta negative binomial are 18, and the partial is 3e-8.
+- The ordered probit is the logarithm of a difference of two normal distribution functions,
+  and so are its partials.
+- The Poisson binomial is a recurrence over the trials.
+
+**Where the form is not the one Stan Math writes.** Each mass was written from its definition.
+What Stan Math's expression gives was read from its source, not run.
+
+| Mass | Stan Math's expression | Here | What it keeps |
+|---|---|---|---|
+| `neg_binomial_2_log` | `n eta - phi log1p_exp(eta - log phi) - n (log phi + log1p_exp(eta - log phi))`, and a partial in `phi` with `digamma(phi) - digamma(n + phi)` | `-k log(1 + phi / mu) - phi log(1 + mu / phi)`, each a `log1p` of the quotient where the mean and the quotient are ordinary doubles and Stan's `log1p_exp` where one is not; the digammas by their difference | the rounding of `eta - log phi` is that of `log phi`, 230 units of the quotient at a dispersion of 1e100; and the two digammas are 18 at a dispersion of 1e8, where their difference is 1e-8 |
+| `ordered_probit` | `log_diff_exp` of two `std_normal_lcdf` | `NormalInterval.between`: a Hermite series about the middle of a narrow interval, Mills' ratio for one in a tail, the two tails taken from 1 for one astride 0 | two logarithms that agree to a rounding where the cut points are close or far out: at cut points 1e-13 apart and 1e5 from the location the two ends are one double, and the mass is not zero |
+| `poisson_binomial` | the recurrence on the logarithms, a `log_sum_exp` a step | the recurrence on the probabilities, each a mantissa and a power of two | a step's rounding is a unit of the probability, not of its logarithm, which is hundreds of times larger in a tail |
+| `beta_neg_binomial` | `lbeta(n + r, alpha + beta) - lbeta(r, alpha)` and three `lgamma` of `n + beta`, `n + 1` and `beta` | the two `lbeta`, and the three `lgamma` as one rising coefficient | the three cancel at a large `beta` |
+| `yule_simon` | `log alpha + lgamma(n) + lgamma(alpha + 1) - lgamma(n + alpha + 1)` | `log alpha + lbeta(k, alpha + 1)` | the three cancel at a large `alpha` |
+
+**The ordered probit's interval.** `NormalInterval` holds the logarithm of the mass a standard
+normal variate puts below a point, and on an interval, with the derivatives. An end category is
+`log Phi`, which below -1 is `log R(-x) - x²/2 - log sqrt(2 pi)` with `R` Mills' ratio, and
+whose slope is `1 / R(-x)`. A middle category takes the two ends measured from the location
+and, separately, the gap between the two cut points, which the two ends no longer hold where
+the location is far from both. Turned so that its middle `m` is at or below 0, with `h` half
+the gap, an interval is one of three:
+
+- narrow, `h max(1, |m|) <= 1/4`: the density expanded about the middle and integrated term by
+  term, twenty terms of Hermite polynomials by their recurrence;
+- on one side of 0: `phi(b) (R(-b) - exp(gap m) R(-a))`, from `Phi(x) = phi(x) R(-x)`;
+- astride 0: one less the two tails where they are below a half, and half the sum of two error
+  functions where they are not.
+
+Nothing in it follows Stan Math.
+
+**The Poisson binomial's recurrence.** `BernoulliSums` adds one trial at a time:
+`f_i(j) = (1 - theta_i) f_{i-1}(j) + theta_i f_{i-1}(j - 1)`. Every term is positive. A
+thousand trials of probability 0.001 give 500 successes with probability 1e-1200, and the
+entries of one row span more than the doubles do, so each entry is a mantissa and an `Int`
+power of two; a step aligns the two it adds by `scalb`, exactly, and the mantissas are brought
+back between 1 and 2 every 128 steps. Whichever of the successes and the failures is the fewer
+is counted. The partial in a trial's probability is `(Q(k - 1) - Q(k)) / P(k)`, with `Q` the
+law of the other trials, the convolution of a forward row and a backward one. The mass is
+linear in each probability, so the partial exists at 0 and at 1. An evaluation costs the trials
+times the fewer of the successes and the failures, in time, and as much in memory where the
+partials are asked for. Nothing in it mutates: a row is filled from its index, by
+`Unboxed.doubles` and `Unboxed.ints`. Those are the `java.util.Arrays.setAll` on a fresh array
+that D-183 wrote for the ordered logistic, in a file of their own for the new masses to share:
+no `var`, no `while`, and no new row in the register of D-13. The ordered logistic keeps the
+helper it had.
+
+**`Special.lbetaWide`, and `lbeta` as it was.** D-182 reported that `Special.lbeta` loses digits
+where both arguments are above 20 and one is far above the other: it forms
+`log1p(-large / total)`, whose argument is within a rounding of -1. This part's reference has
+124 points that were drawn at random, and six values failed their bound at them on that
+account: four of the beta negative binomial, one of the negative binomial and one of the
+Yule–Simon, by 1e-12 of themselves. `lbeta(64, 4.4e8)` is 7.2e-9 from its value.
+
+`lbeta` is not touched: it is under the negative binomial, the binomial and the beta binomial
+of every existing model, and D-174 promised those numbers would not move. `Special.lbetaWide`,
+private to the library, is that one branch with `log(small / total)`, and calls `lbeta` for
+everything else. Below 20 the two are one function, to the bit; where neither argument is four
+times the other they agree to 1e-13. The four masses of this part that are made of `lbeta` take
+`lbetaWide`, through two private functions of `LogMass`, a rising coefficient and a binomial
+one.
+
+A first form shared one inlined body between the two. `lbeta` then returned the same bits, at
+400 000 pairs between 1e-6 and 1e18, by a digest printed from a clone of the commit before and
+from the tree; but its compiled code read two constants and called one function through
+accessors the inlining had made. That is nothing once compiled to machine code, and it is not
+"untouched". The source of `lbeta` is now the commit's, and so are its instructions, one for
+one.
+
+**The existing masses still go through `lbeta`, and at a large dispersion that is worse than a
+loss of digits.** Above a ratio of 2^53 between the two arguments the quotient `large / total`
+is 1, its `log1p` is `-Inf`, and so is `lbeta`: `lbeta(25.5, 1e100)`, where the value is -5815.
+`lbeta(20, 1e15)` is 0.016 from its value. The negative binomial calls it with the count plus
+one and the dispersion, so from a count of 19:
+
+| `negativeBinomial2(k \| 30, phi)` | `phi` = 1e9 | 1e12 | 1e15 | 1e17 | 1e20 | the Poisson it tends to |
+|---|---|---|---|---|---|---|
+| `k` = 5 | right | right | right | right | right | -17.7815 |
+| `k` = 19 | 5e-8 away | 1.6e-6 away | -4.7015 | **+6.76** | **`+Inf`** | -4.7171 |
+| `k` = 40 | 3e-8 away | 1.9e-5 away | -4.2404 | **-7.51** | **`+Inf`** | -4.2727 |
+
+`negativeBinomial2Log` at the same laws is within 3e-13 of its value in every column.
+`negativeBinomial`, of a shape and a rate, takes the same coefficient through the same `lbeta`.
+D-119 measured it at a count of 1, which takes the other branch of `lbeta`, and found its value
+right everywhere; it is, below a count of 19. A log mass of `+Inf` at a dispersion a sampler can
+wander to is not a loss of digits, and this is reported here as a defect of the two existing
+masses, found and not fixed. The fix is one line, the branch of `lbetaWide` in `lbeta`, and it
+moves the numbers of every model with a count of 19 or more: the maintainer's to decide.
+
+**The partials next to a pole.** A partial of the beta negative binomial is four digammas,
+`psi(x + p) + psi(x + q) - psi(x) - psi(x + p + q + rest)`, with `x` the parameter. Below 1
+three or four of them have a pole, and what is left of the poles can be far below any one. A
+property test found it first, as a `NaN`: at two parameters below the normal doubles the poles
+are infinities and their difference is not a number. Eleven reference points were then
+written where one parameter is far below another and both far below 1, seven for this mass and
+four for the negative binomial, before anything was changed. Seven partials missed their bound:
+one was infinite, and the others were wrong from their seventh digit to their eleventh.
+
+The poles are now taken out by `psi(x) = psi(x + 1) - 1 / x` and written as shares between -1
+and 1 over `x`, so that their sum is a number or an infinity of the right sign. Where the
+parameter is not above the nearer of its two increments the shares are of one sign and nothing
+is subtracted. The negative binomial's partial in `phi` had the same two poles, `1 / phi` and
+`k / (mu + phi)`, and is written the same way.
+
+The four digammas are taken as two differences, each over the nearer increment, so that each
+is as small as the partial. Paired the other way they are two numbers of size 1 whose
+difference is the partial: at `beta_neg_binomial(5 | 2, 1e-10, 1e-10)` the partial in `r` is
+3.4e-11 and would keep six digits. D-181's bound is stated of the mass's weight and does not
+see that, so four such partials are held to `16 u` of themselves, against mpmath.
+
+**A limit, and it is left to the maintainer.** Elsewhere the shares are a difference, and it
+is nothing on a surface: about where `x²` is the product of the two increments, for the beta
+negative binomial, and where `mu` is `(k - 1) phi`, for the negative binomial. There the partial
+is right to what a rounding of the parameter moves it by, `u / x`, and D-181's bound, which is
+stated of the partial and of the mass's weight, has no term for that. Measured:
+
+| Partial | Value | Error | D-181 allows |
+|---|---|---|---|
+| `beta_neg_binomial(3 \| 2e-6, 3e-6, 4.5e-6)` in `alpha` | -1.50 | 2.3e-11 | 1.2e-12 |
+| `beta_neg_binomial(6 \| 5e-10, 1.0000001e-9, 2e-9)` in `alpha` | -46.7 | 4.0e-9 | 3.2e-12 |
+| `neg_binomial_2_log(3 \| log 2e-8, 1.00000001e-8)` in `phi` | 0.40 | 8.8e-9 | 1.1e-12 |
+
+These three points are in no suite. They are the phenomenon D-187 met at
+`scaled_inv_chi_square(1e-80 | 2, 1e-40)`, where one partial is listed and held to what its
+terms weigh. Listing these would be an exception to a tolerance, which is not taken without
+the maintainer; the other way is to form the difference in twice the precision. A parameter
+below 1e-3 and on that surface is not where a sampler lives, and the partial there is as good
+as the parameter's own last digit.
+
+**Three more limits, of the beta negative binomial's value.**
+
+- It is made of beta functions of sums of its parameters. Where a sum is beyond the doubles
+  the mass is `NaN`: `(1 | 1.8e308, 1.2e299, 7.4e9)`, where it is -1.6e11. The property test of
+  totality found it, and states it: a valid parameter gives a number or `-Inf`, except this
+  mass where the sum of its three parameters is not a double.
+- Where one parameter is 2^53 times another the sum does not hold the smaller, and the value
+  is right to what its terms weigh and no further: `(1 | 1e300, 1e299, 5e9)` is 0, where the
+  mass is -1.2e10 and its terms are 3.4e299. D-181's bound is stated of the terms, and holds.
+  Its three partials there are right. Stan Math forms the same sums.
+- At `(0 | 1e10, 1e10, 1e-5)` the value is -7.6e-6 where it is -6.9e-6, from two terms of
+  1.4e10. Its three partials there are right to the last digit: they do not pass through the
+  sum.
+
+**The generators.**
+
+- `Bernoulli` compares a uniform draw with its probability, and `PoissonBinomial` one for each
+  trial. `DiscreteRange` scales a uniform draw to its width.
+- `Hypergeometric` inverts its distribution function from the mode outwards, on one uniform
+  draw: the mass at the mode is the law's own, and each neighbour's is the one before it times
+  a ratio of four integers. A walk from the smallest count would start at a mass below the
+  doubles for a large population. Stan Math's generator calls Boost's distribution and is not
+  followed.
+- `NegBinomial2Log` is a Poisson count whose rate is `exp(eta)` times a gamma variate of shape
+  `phi` and mean 1, and `BetaNegBinomial` one of rate `G_r G_beta / G_alpha`, three gamma
+  variates of those shapes. Each rate is formed from the logarithms of its factors.
+  `Sampling.logGamma`, private to the library, is the logarithm of a gamma variate: below a
+  shape of 1 it is `log G(shape + 1) + log(u) / shape`, where the variate itself is below the
+  doubles more often than not at a shape of 0.001. It takes the uniforms `Sampling.gamma`
+  takes.
+- `YuleSimon` is the trial of the first success at a probability `exp(-w)`, with `w`
+  exponential of rate `alpha`: a geometric variate by inversion.
+- The three laws on categories draw from their cumulative probabilities.
+
+**`Sampling.poisson` at an infinite mean.** A rate that is `+Inf` gave a count without meaning,
+on the `State` path and on the batch path. Both now return the largest `Int`, as they do for a
+finite rate beyond it. No existing law reaches it: every constructor refuses an infinite rate.
+
+**The references.** `reference/build_discrete_family_fixtures.py` writes
+`discrete_families.json`, from mpmath at 50 digits:
+
+- 289 points of the ten masses, as in D-187: the sum of the definition's terms, the sum of
+  their magnitudes, every partial by `diff` of the same sum, and for each partial what the
+  partials of the terms weigh. 124 of the points were drawn by a seeded generator, over ranges
+  written in the script, and are in the file with the others; the points someone chose are the
+  ones that someone thought of, and the drawn ones found the loss of `lbeta`. A sum is taken at
+  as many more digits as its terms lose in cancelling.
+- 32 laws, each with its mean and variance where it has them, and the cells of a chi-squared
+  test from sums of the same mass.
+- 33 pairs for the logarithm of the beta function, of which one argument is up to 1e100 times
+  the other.
+
+SciPy is compared there and not trusted: it is not finite at 30 of the points, and where it
+returns a number it is up to 13 times the value away for the beta negative binomial.
+
+Stan Math's tests are the second reference. `extract_stan_math_distributions.py` reads four
+more of its test directories, and `distributions.json` holds 37 laws, 401 valid cases and 763
+invalid arguments. This part is held to 11 more density values, 15 more invalid parameters and
+5 more counts outside a support. `neg_binomial_2_log` was the one parameterisation of the
+fixture that D-32 listed as not implemented, and that list is empty. `bernoulli_lpmf` is read
+through `Bernoulli` and `LogMass.bernoulli`, where it went through a binomial of one trial.
+
+**The tolerances** are D-181's, as D-187 states them. The Poisson binomial of `N` trials is `N`
+steps, each of which rounds `1 - theta`, a product and a sum: its value is allowed `3 N u` more,
+and its partial `8 N u` of what its two sums weigh, both written from the count of the roundings
+before anything was measured. `lbetaWide` is held to `16 u` of its value and of its smaller
+argument.
+
+**Found on the way.**
+
+- `Special.digammaDifference(a, d)` forms `d / (a (a + d))`, and below 1e-154 the product is
+  not a double: at `(1e-180, 1e-200)` it returns `+Inf`, where the difference is 1e160. It is
+  reported and not changed: the masses of this part no longer call it below 1, and a change
+  moves the last digit of what the functions of D-181 and D-182 return through it.
+- SciPy's `betanbinom.logpmf(10, 5.5, 2.5, 0.5)` is `nan`. Stan Math asserts -5.166741878823932
+  there and mpmath agrees to the last digit; the extractor counts it among SciPy's three
+  disagreements, with `bernoulli_logit(0 | 25)` and `frechet(0.25 | 3.9, 1.7)`.
+- The first reference had two values that were rounding and nothing else:
+  `beta_neg_binomial(2 | 1e100, 1e100, 1)` was 6.5e48, where the mass is -2.08 and its terms
+  are 1e100 at fifty digits, and `(0 | 1e-100, 5, 2)` was -1.6e-49, where it is -3.7e-101.
+  Both passed, the bound being stated of the terms. The generator now takes a sum at as many
+  more digits as its terms lose, and those two values are the mass.
+- A sentence of `StanMathDensitySuite` said SciPy confirmed 124 values with no disagreement. It
+  confirms 120 of the 123 this library is held to.
+
+**What this amends.** D-23: `CategoricalLogit` and `OrderedProbit` are two more laws apart, and
+a category counts from 1. D-32: nothing of the fixture's densities is left unimplemented. D-182:
+`lbeta` has a sibling. D-185: its private object is `HypergeometricFunctions`. D-187: its two
+deferred decisions are carried out. Appendix A: 19 names move from planned to mapped, and the
+two rows of phase 3 are gone from the planned list; the families' distribution functions stay
+under `*_cdf`, phase 4. The new code mutates nothing, and the register of D-13 is unchanged.

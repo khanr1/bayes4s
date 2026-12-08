@@ -109,6 +109,32 @@ object Special:
           (small - 0.5) * math.log1p(-large / total) +
           (large - 0.5) * math.log1p(-small / total) - 0.5 * math.log(total)
 
+  /** [[lbeta]], for two arguments of which one may be many times the other.
+    *
+    * Where both are above the threshold of Stirling's form, [[lbeta]] takes the logarithm of the
+    * smaller one's share of their sum as `log1p(-large / total)`, and that share is what is left
+    * of 1 once a number within 1e-7 of it has been taken away: at `(64, 4.4e8)` it has nine
+    * digits, and `lbeta` is 7e-9 from its value of -1073. At `(20, 1e15)` it has two, and
+    * `lbeta` is 0.016 away; at `(25.5, 1e100)` the quotient is 1, and `lbeta` is `-Inf` where
+    * the value is -5815. Here the share is `log(small / total)`, which has all its digits, and
+    * nothing else of that branch differs. Where the smaller argument is below the threshold, or
+    * the larger is infinite, this is [[lbeta]], called; an argument that is not a number gives
+    * `NaN` by either way.
+    *
+    * [[lbeta]] itself is left as it is, to the instruction: it is under the count laws a sampler
+    * has already been run with, and its bits are the maintainer's to move (docs/design.md, D-182
+    * and D-188).
+    */
+  private[bayes4s] def lbetaWide(a: Double, b: Double): Double =
+    val small = math.min(a, b)
+    val large = math.max(a, b)
+    if small < StirlingThreshold || large.isInfinite then lbeta(a, b)
+    else
+      val total = small + large
+      stirlingDiff(small) + stirlingDiff(large) - stirlingDiff(total) + 0.5 * Log2Pi +
+        (small - 0.5) * math.log(small / total) +
+        (large - 0.5) * math.log1p(-small / total) - 0.5 * math.log(total)
+
   /** The standard normal cumulative function, Stan's `Phi` (2.9) and the exact partner of
     * [[invPhi]].
     *
@@ -497,16 +523,16 @@ object Special:
     * at `|z| < 1`. At 1 it is the limit, and beyond 1 it is real only for `a` at 0 or a negative
     * integer, where it is a polynomial; `NaN` elsewhere.
     */
-  def hypergeometric1F0(a: Double, z: Double): Double = Hypergeometric.oneF0(a, z).value
+  def hypergeometric1F0(a: Double, z: Double): Double = HypergeometricFunctions.oneF0(a, z).value
 
   /** Gauss's hypergeometric function `2F1(a1, a2; b; z)`, Stan's `hypergeometric_2F1`, for
     * `z <= 1`, and at every `z` where `a1` or `a2` is 0 or a negative integer and the series
-    * ends. Written from DLMF chapter 15 ([[Hypergeometric]] says by which method where). `NaN`
+    * ends. Written from DLMF chapter 15 ([[HypergeometricFunctions]] says by which method where). `NaN`
     * beyond 1 otherwise, where `b` is 0 or a negative integer that the series reaches, and where
     * the arithmetic cannot vouch for a double; at 1 with `b <= a1 + a2`, the infinite limit.
     */
   def hypergeometric2F1(a1: Double, a2: Double, b: Double, z: Double): Double =
-    Hypergeometric.twoF1(a1, a2, b, z, partials = false).value
+    HypergeometricFunctions.twoF1(a1, a2, b, z, partials = false).value
 
   /** `3F2(a; b; z)`, Stan's `hypergeometric_3F2`, for three upper parameters and two lower ones:
     * inside the unit circle, and at every `z` where the series ends. `NaN` for any other number
@@ -514,7 +540,7 @@ object Special:
     */
   def hypergeometric3F2(a: IArray[Double], b: IArray[Double], z: Double): Double =
     if a.length != 3 || b.length != 2 then Double.NaN
-    else Hypergeometric.pFq(a, b, z, partials = false).value
+    else HypergeometricFunctions.pFq(a, b, z, partials = false).value
 
   /** The generalized hypergeometric function `pFq(a; b; z)`, Stan's `hypergeometric_pFq`: for
     * `p <= q` at every `z`, for `p = q + 1` inside the unit circle, and at every `z` where an
@@ -523,7 +549,7 @@ object Special:
     * two doubles hold.
     */
   def hypergeometricPFq(a: IArray[Double], b: IArray[Double], z: Double): Double =
-    Hypergeometric.pFq(a, b, z, partials = false).value
+    HypergeometricFunctions.pFq(a, b, z, partials = false).value
 
   // --- internals ----------------------------------------------------------------------------
 

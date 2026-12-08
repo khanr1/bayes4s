@@ -91,6 +91,41 @@ final case class CircularCase(
     quantiles: IArray[Double]
 )
 
+/** One point of a mass of `discrete_families.json`: its integer arguments, the variate first, and
+  * its real ones, a vector parameter laid out element by element; its value by mpmath at 50
+  * digits, and its partial derivative in every real argument by mpmath's numerical
+  * differentiation. `scale` and `gradientScale` are what the terms of the value and of each
+  * partial weigh before they cancel, as for [[DensityCase]].
+  */
+final case class MassCase(
+    ints: IArray[Int],
+    args: IArray[Double],
+    value: Double,
+    scale: Double,
+    gradient: IArray[Double],
+    gradientScale: IArray[Double]
+)
+
+/** A range of consecutive integers, with no end where `to` is empty, and its probability. */
+final case class Cell(from: Int, to: Option[Int], probability: Double):
+  def holds(k: Int): Boolean = k >= from && to.forall(k <= _)
+
+/** One parameter vector of a family of `discrete_families.json`, with what its law and its
+  * generator are held to: the mean and the variance of the variate, `Infinity` or `NaN` where
+  * they are; whether a sample's moments can be judged, the fourth moment being finite; the cells
+  * that hold all the probability, for a chi-squared test of the draws; and the 0.1 % point of
+  * the chi-squared law of that test.
+  */
+final case class DiscreteLawCase(
+    ints: IArray[Int],
+    params: IArray[Double],
+    mean: Double,
+    variance: Double,
+    sampleMoments: Boolean,
+    cells: List[Cell],
+    chiSquared: Double
+)
+
 /** One density evaluated at an extreme argument. */
 final case class ExtremeCase(distribution: String, args: IArray[Double], value: Double)
 
@@ -433,6 +468,37 @@ object Fixtures:
       quantiles <- c.get("quantiles")(using ds)
     yield CircularCase(params, centre, cosine, probabilities, quantiles)
 
+  private val ints: Decoder[IArray[Int]] =
+    Decoder[List[Int]].map(xs => IArray.unsafeFromArray(xs.toArray))
+
+  private given massCase: Decoder[MassCase] = Decoder.instance: c =>
+    for
+      integers <- c.get("ints")(using ints)
+      args <- c.get("args")(using ds)
+      v <- c.get("value")(using d)
+      scale <- c.get("scale")(using d)
+      g <- c.get("gradient")(using ds)
+      weights <- c.get("gradient_scale")(using ds)
+    yield MassCase(integers, args, v, scale, g, weights)
+
+  private given cell: Decoder[Cell] = Decoder.instance: c =>
+    for
+      from <- c.get[Int]("from")
+      to <- c.get[Option[Int]]("to")
+      probability <- c.get("probability")(using d)
+    yield Cell(from, to, probability)
+
+  private given discreteLawCase: Decoder[DiscreteLawCase] = Decoder.instance: c =>
+    for
+      integers <- c.get("ints")(using ints)
+      params <- c.get("params")(using ds)
+      mean <- c.get("mean")(using d)
+      variance <- c.get("variance")(using d)
+      judged <- c.get[Boolean]("sample_moments")
+      cells <- c.get[List[Cell]]("cells")
+      point <- c.get("chi_squared")(using d)
+    yield DiscreteLawCase(integers, params, mean, variance, judged, cells, point)
+
   private given extremeCase: Decoder[ExtremeCase] = Decoder.instance: c =>
     for
       name <- c.get[String]("distribution")
@@ -535,6 +601,32 @@ object Fixtures:
   /** The von Mises law's parameter vectors, which are judged on a circle. */
   def vonMisesCases: Either[String, List[CircularCase]] =
     at[List[CircularCase]]("python/continuous_families.json", List("von_mises"))
+
+  /** A mass of `discrete_families.json`, by Stan's name without its suffix: `yule_simon`, … */
+  def discreteMass(name: String): Either[String, List[MassCase]] =
+    at[List[MassCase]]("python/discrete_families.json", List("masses", name, "cases"))
+
+  /** Every mass `discrete_families.json` holds, so that a suite can check it misses none. */
+  def discreteMassNames: Either[String, List[String]] =
+    at[Json]("python/discrete_families.json", List("masses")).flatMap(
+      _.asObject.map(_.keys.toList).toRight("discrete_families.json: masses is not an object")
+    )
+
+  /** The parameter vectors of a family of `discrete_families.json`, by the same name. */
+  def discreteLaw(name: String): Either[String, List[DiscreteLawCase]] =
+    at[List[DiscreteLawCase]]("python/discrete_families.json", List("laws", name))
+
+  /** Every family `discrete_families.json` holds moments and cells for. */
+  def discreteLawNames: Either[String, List[String]] =
+    at[Json]("python/discrete_families.json", List("laws")).flatMap(
+      _.asObject.map(_.keys.toList).toRight("discrete_families.json: laws is not an object")
+    )
+
+  /** The logarithm of the beta function at the pairs of `discrete_families.json`, of which one
+    * argument is up to 1e100 times the other.
+    */
+  def logBetaPairs: Either[String, List[PairCase]] =
+    at[List[PairCase]]("python/discrete_families.json", List("log_beta"))
 
   /** The arguments at which lgamma and digamma must return an infinity rather than throw. */
   def poles(name: String): Either[String, IArray[Double]] =

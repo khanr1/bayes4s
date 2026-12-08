@@ -177,6 +177,163 @@ object LogDensityTotalitySuite extends SimpleIOSuite with Checkers with Approx:
     }
   }
 
+  private def isProbability(x: Double): Boolean = !x.isNaN && x >= 0.0 && x <= 1.0
+
+  // The rule of each mass of docs/design.md, D-188, restated: which arguments are valid, and
+  // which counts are in the support. An invalid argument gives NaN whatever the count, a count
+  // outside the support of valid arguments gives -Inf, and a count inside it never gives NaN nor
+  // +Inf. The last has one exception, stated here and in D-188: the beta negative binomial is
+  // made of beta functions of the sums of its parameters, and is NaN where such a sum is beyond
+  // the doubles.
+  test("the masses of D-188 are total, NaN where the rule says and -Inf outside their support") {
+    forall(Gen.zip(anyCount, anyDouble, anyDouble, anyDouble)) { (k, a, b, c) =>
+      val three = IArray(a, b, c)
+      val simplex = three.forall(isProbability) && math.abs(a + b + c - 1.0) <= 1e-9
+      val cases = List(
+        ("bernoulli", LogMass.bernoulli(k, a), isProbability(a), k == 0 || k == 1, true),
+        (
+          "negativeBinomial2Log",
+          LogMass.negativeBinomial2Log(k, a, b),
+          isFinite(a) && isScale(b),
+          k >= 0,
+          true
+        ),
+        ("categorical", LogMass.categorical(k, three), simplex, k >= 1 && k <= 3, true),
+        (
+          "categoricalLogit",
+          LogMass.categoricalLogit(k, three),
+          three.forall(isFinite),
+          k >= 1 && k <= 3,
+          true
+        ),
+        (
+          "orderedProbit",
+          LogDensity.orderedProbit(k, a, IArray(b, c)),
+          three.forall(isFinite) && b <= c,
+          k >= 1 && k <= 3,
+          true
+        ),
+        (
+          "poissonBinomial",
+          LogMass.poissonBinomial(k, three),
+          three.forall(isProbability),
+          k >= 0 && k <= 3,
+          true
+        ),
+        (
+          "betaNegativeBinomial",
+          LogMass.betaNegativeBinomial(k, a, b, c),
+          three.forall(isScale),
+          k >= 0,
+          isFinite(a + b + c)
+        ),
+        ("yuleSimon", LogMass.yuleSimon(k, a), isScale(a), k >= 1, true)
+      )
+      forEach(cases) { (name, got, valid, inside, formed) =>
+        returned(got, s"$name($k | $a, $b, $c) threw")
+          .and(check(valid || got.isNaN, s"$name($k | $a, $b, $c) = $got, expected NaN"))
+          .and(
+            check(
+              !valid || inside || got == Double.NegativeInfinity,
+              s"$name at a count of $k gave $got, expected -Inf"
+            )
+          )
+          .and(
+            check(
+              !valid || !inside || !formed || (!got.isNaN && got < Double.PositiveInfinity),
+              s"$name($k | $a, $b, $c) = $got at valid arguments, inside the support"
+            )
+          )
+      }
+    }
+  }
+
+  test("the two masses of integers alone are total") {
+    forall(Gen.zip(anyCount, anyCount, anyCount, anyCount)) { (k, n, a, b) =>
+      val range = LogMass.discreteRange(k, n, a)
+      val drawn = LogMass.hypergeometric(k, n, a, b)
+      val validRange = n <= a
+      val validDraw = n >= 0 && a >= 0 && b >= 0 && n.toLong <= a.toLong + b.toLong
+      val inside = k >= 0 && k <= a && k <= n && n.toLong - k.toLong <= b.toLong
+      returned(range, s"discreteRange($k | $n, $a) threw")
+        .and(check(validRange || range.isNaN, s"discreteRange($k | $n, $a) = $range"))
+        .and(
+          check(
+            !validRange || (k >= n && k <= a) || range == Double.NegativeInfinity,
+            s"discreteRange($k | $n, $a) = $range, expected -Inf"
+          )
+        )
+        .and(
+          check(
+            !validRange || k < n || k > a || (!range.isNaN && range <= 0.0),
+            s"discreteRange($k | $n, $a) = $range, which is not the logarithm of a probability"
+          )
+        )
+        .and(returned(drawn, s"hypergeometric($k | $n, $a, $b) threw"))
+        .and(check(validDraw || drawn.isNaN, s"hypergeometric($k | $n, $a, $b) = $drawn"))
+        .and(
+          check(
+            !validDraw || inside || drawn == Double.NegativeInfinity,
+            s"hypergeometric($k | $n, $a, $b) = $drawn, expected -Inf"
+          )
+        )
+        .and(
+          check(
+            !validDraw || !inside || (!drawn.isNaN && drawn <= 1e-9),
+            s"hypergeometric($k | $n, $a, $b) = $drawn, which is not the logarithm of a probability"
+          )
+        )
+    }
+  }
+
+  // Each mass of D-188 with a derivative is one node of the tape, with partials written by hand:
+  // the tape must hand back the `Double` interpreter's value, bit for bit, and a partial for
+  // every argument, and where the mass is a number no partial may be NaN.
+  test("the tape of the masses of D-188 is total, and no partial of a finite mass is NaN") {
+    def bits(x: Double): Long = java.lang.Double.doubleToRawLongBits(x)
+    def over(f: [A] => IArray[A] => Real[A] ?=> A): DiffFn = new DiffFn:
+      def apply[A: Real](x: IArray[A]): A = f[A](x)
+    forall(Gen.zip(anyCount, anyDouble, anyDouble, anyDouble)) { (k, a, b, c) =>
+      val at = IArray(a, b, c)
+      val cases: List[(String, DiffFn)] = List(
+        "bernoulli" -> over([A] =>
+          (x: IArray[A]) => LogMass.bernoulli(k, x(0)) + x(1) * 0.0 + x(2) * 0.0
+        ),
+        "negativeBinomial2Log" -> over([A] =>
+          (x: IArray[A]) => LogMass.negativeBinomial2Log(k, x(0), x(1)) + x(2) * 0.0
+        ),
+        "categorical" -> over([A] => (x: IArray[A]) => LogMass.categorical(k, x)),
+        "categoricalLogit" -> over([A] => (x: IArray[A]) => LogMass.categoricalLogit(k, x)),
+        "orderedProbit" -> over([A] =>
+          (x: IArray[A]) => LogDensity.orderedProbit(k, x(0), IArray(x(1), x(2)))
+        ),
+        "poissonBinomial" -> over([A] => (x: IArray[A]) => LogMass.poissonBinomial(k, x)),
+        "betaNegativeBinomial" -> over([A] =>
+          (x: IArray[A]) => LogMass.betaNegativeBinomial(k, x(0), x(1), x(2))
+        ),
+        "yuleSimon" -> over([A] =>
+          (x: IArray[A]) => LogMass.yuleSimon(k, x(0)) + x(1) * 0.0 + x(2) * 0.0
+        )
+      )
+      forEach(cases) { (name, f) =>
+        val taped = Reverse.valueAndGradient(f, at)
+        val plain = Reverse.value(f, at)
+        val clue = s"$name($k | $a, $b, $c)"
+        check(
+          bits(taped.value) == bits(plain) || (taped.value.isNaN && plain.isNaN),
+          s"$clue: the tape's value ${taped.value}, Double's $plain"
+        )
+          .and(check(taped.gradient.length == 3, s"$clue: ${taped.gradient.length} partials"))
+          .and(
+            check(
+              !isFinite(plain) || taped.gradient.forall(g => !g.isNaN),
+              s"$clue = $plain, with partials ${taped.gradient.toList}"
+            )
+          )
+      }
+    }
+  }
+
   /** The tape is handed the same arbitrary points, through a model that reads a scale and a
     * location, and must come back with a value and a gradient of the right length every time.
     */

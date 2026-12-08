@@ -907,7 +907,7 @@ trait Real[A]:
     * ([[Special.hypergeometric1F0]] for the value and the domain).
     */
   def hypergeometric1F0(a: A, z: A): A =
-    val result = Hypergeometric.oneF0(value(a), value(z))
+    val result = HypergeometricFunctions.oneF0(value(a), value(z))
     primitive2(a, z, result.value, result.partial(0), result.partial(1))
 
   /** Stan's `hypergeometric_2F1`: Gauss's `2F1(a1, a2; b; z)`, with its partial derivatives in
@@ -917,7 +917,7 @@ trait Real[A]:
     */
   def hypergeometric2F1(a1: A, a2: A, b: A, z: A): A =
     val result =
-      Hypergeometric.twoF1(value(a1), value(a2), value(b), value(z), wantsPartials)
+      HypergeometricFunctions.twoF1(value(a1), value(a2), value(b), value(z), wantsPartials)
     primitiveN(4, i => Real.fourth(a1, a2, b, z, i), result.value, result.partial)
 
   /** Stan's `hypergeometric_3F2`: `3F2(a; b; z)` for three upper parameters and two lower ones,
@@ -936,7 +936,7 @@ trait Real[A]:
   def hypergeometricPFq(a: IArray[A], b: IArray[A], z: A): A =
     val p = a.length
     val q = b.length
-    val result = Hypergeometric.pFq(a.map(value), b.map(value), value(z), wantsPartials)
+    val result = HypergeometricFunctions.pFq(a.map(value), b.map(value), value(z), wantsPartials)
     primitiveN(
       p + q + 1,
       i => if i < p then a(i) else if i < p + q then b(i - p) else z,

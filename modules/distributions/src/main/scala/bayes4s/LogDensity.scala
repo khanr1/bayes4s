@@ -570,6 +570,51 @@ object LogDensity:
       Real[A].primitive1(x, LogExp.log1mInvLogitGiven(v, log), -LogExp.invLogitGiven(v, decay))
     else log1mInvLogit(x)
 
+  /** Stan's `ordered_probit`: categories from 1 to `cuts.length + 1`, of which category `k` is
+    * where a normal variate of mean `eta` and unit scale falls between cut points `k - 1` and
+    * `k`, the first and the last being the two half lines.
+    *
+    * Each category is one node, with its derivative in `eta` and in the one or two cut points it
+    * reads. Its value is [[NormalInterval]]'s, which never subtracts two cumulative
+    * probabilities: Stan Math takes the logarithm of the difference of two of their logarithms,
+    * and between two cut points 1e-10 apart that difference has six digits.
+    *
+    * The conventions are the ordered logistic's. Equal cut points are allowed and leave their
+    * category no mass, where Stan refuses them; cut points that decrease, a location that is not
+    * finite and an empty vector of cut points give `NaN`; a category outside `1..K` gives `-Inf`.
+    */
+  def orderedProbit[A: Real](k: Int, eta: A, cuts: IArray[A]): A =
+    val categories = cuts.length + 1
+    if !finite(eta) || !increasing(cuts) then nan
+    else if k < 1 || k > categories then negativeInfinite
+    else
+      val r = Real[A]
+      val level = value(eta)
+      if k == 1 then
+        val x = value(cuts(0)) - level
+        val slope = if r.wantsPartials then NormalInterval.slopeBelow(x) else 0.0
+        r.primitive2(eta, cuts(0), NormalInterval.logBelow(x), -slope, slope)
+      else if k == categories then
+        val last = cuts(categories - 2)
+        val x = level - value(last)
+        val slope = if r.wantsPartials then NormalInterval.slopeBelow(x) else 0.0
+        r.primitive2(eta, last, NormalInterval.logBelow(x), slope, -slope)
+      else
+        val low = cuts(k - 2)
+        val high = cuts(k - 1)
+        val lower = value(low)
+        val upper = value(high)
+        val mass =
+          NormalInterval.between(lower - level, upper - level, upper - lower, r.wantsPartials)
+        if mass.log == Double.NegativeInfinity then negativeInfinite
+        else
+          r.primitiveN(
+            3,
+            i => if i == 0 then eta else if i == 1 then low else high,
+            mass.log,
+            i => if i == 0 then mass.atLocation else if i == 1 then mass.atLower else mass.atUpper
+          )
+
   /** `f(0)`, ..., `f(n - 1)`, computed in that order into a fresh array that is wrapped on the way
     * out: a `tabulate` of doubles that does not box them.
     */
@@ -912,6 +957,309 @@ object LogMass:
         .plusLifted(
           lbeta(k.toDouble.plusLifted(alpha), (n - k).toDouble.plusLifted(beta))
         ) - lbeta(alpha, beta)
+
+  // --- the discrete families of docs/design.md, D-188 ------------------------------------------
+
+  /** `log C(k + a - 1, k)` and `log C(n, k)`, as [[risingCoefficient]] and the binomial's
+    * coefficient are, through `Special.lbetaWide` in place of `Special.lbeta`: a count of 40 at
+    * a dispersion of 2.5e6 is where `lbeta` is 1e-10 from its value, and these masses are held
+    * to a few units of roundoff there. The masses above are left on `lbeta` (D-188).
+    */
+  private def logRising(k: Int, a: Double): Double =
+    if k == 0 then 0.0 else -math.log(k + a) - Special.lbetaWide(k + 1.0, a)
+
+  private def logChoose(n: Double, k: Double): Double =
+    if k == 0.0 || k == n then 0.0
+    else -math.log(n + 1.0) - Special.lbetaWide(k + 1.0, n - k + 1.0)
+
+  /** Stan's `bernoulli`: 1 with probability `theta`, 0 otherwise. A probability of 0 or of 1 is
+    * allowed, and leaves the other outcome no mass.
+    */
+  def bernoulli[A: Real](k: Int, theta: A): A =
+    if !Domain.unitInterval(theta) then Domain.nan
+    else
+      k match
+        case 1 => log(theta)
+        case 0 => log1p(-theta)
+        case _ => Domain.negativeInfinite
+
+  /** Stan's `neg_binomial_2_log`: [[negativeBinomial2]] at a mean of `exp(eta)`, for an `eta`
+    * whose exponential is beyond the doubles as for any other. One node.
+    *
+    * The mass is `log C(k + phi - 1, k) - k log(1 + phi / mu) - phi log(1 + mu / phi)`. Each
+    * logarithm is `log1p` of a quotient where the mean and the quotient are ordinary doubles,
+    * and the softplus of `eta - log(phi)`, or of its opposite, where one is not: at an `eta` of
+    * 800 the mean is beyond the doubles and the second logarithm is `800 - log(phi)`. The
+    * difference of the logarithms is not used where the quotient is, because its rounding is
+    * that of `log(phi)`, 230 units of the quotient at a dispersion of 1e100.
+    *
+    * The partial in `eta` is `phi (k - mu) / (mu + phi)`, from the two shares `mu / (mu + phi)`
+    * and `phi / (mu + phi)`, each formed without the sum where the sum is not a double. The one
+    * in `phi` is
+    *
+    * {{{(psi(k + phi) - psi(phi) - k / (mu + phi)) + (mu / (mu + phi) - log(1 + mu / phi))}}}
+    *
+    * of which each bracket is the difference of two numbers that agree to as many digits as
+    * `phi` has before its point, and the whole falls as `1 / phi²`: the law is a Poisson's in
+    * the limit, and does not move with `phi` there.
+    *
+    * The first bracket has two poles at a small `phi`, `1 / phi` in the digammas and
+    * `k / (mu + phi)`, and at a mean far below the dispersion what is left of them is far below
+    * either: 0.04 of two numbers of 1e8 at a count of 1, a log mean of -40 and a dispersion of
+    * 1e-8. The pole of the digammas is taken out by `psi(phi) = psi(phi + 1) - 1 / phi`, and the
+    * two are one quotient of the shares above,
+    *
+    * {{{(mu / (mu + phi) - (k - 1) phi / (mu + phi)) / phi + psi(phi + k) - psi(phi + 1)}}}
+    *
+    * of which the difference of digammas is `Special.digammaDifference`, which does not
+    * subtract them. Nothing in it is a difference of two infinities, so that no partial is
+    * `NaN` at a dispersion below the normal doubles.
+    *
+    * The name spells out what Stan abbreviates, as [[negativeBinomial2]] does (docs/design.md,
+    * D-188).
+    */
+  def negativeBinomial2Log[A: Real](k: Int, eta: A, phi: A): A =
+    if !Domain.finite(eta) || !Domain.positive(phi) then Domain.nan
+    else if k < 0 then Domain.negativeInfinite
+    else
+      val level = Domain.value(eta)
+      val dispersion = Domain.value(phi)
+      val mean = math.exp(level)
+      val ordinary = mean >= java.lang.Double.MIN_NORMAL && mean < Double.PositiveInfinity
+      val up = mean / dispersion
+      val down = dispersion / mean
+      val gap = level - math.log(dispersion)
+      val logUp =
+        if ordinary && up >= java.lang.Double.MIN_NORMAL && up < Double.PositiveInfinity then
+          math.log1p(up)
+        else LogExp.log1pExp(gap)
+      val logDown =
+        if ordinary && down >= java.lang.Double.MIN_NORMAL && down < Double.PositiveInfinity then
+          math.log1p(down)
+        else LogExp.log1pExp(-gap)
+      // The share of the mean in `mu + phi`, and the dispersion's: one of them is all but 1.
+      val share = if up <= 1.0 then up / (1.0 + up) else 1.0 / (1.0 + down)
+      val rest = if up <= 1.0 then 1.0 / (1.0 + up) else down / (1.0 + down)
+      val real = Real[A]
+      val inDispersion =
+        if !real.wantsPartials then 0.0
+        else if k == 0 then share - logUp
+        else
+          ((share - (k - 1.0) * rest) / dispersion +
+            Special.digammaDifference(dispersion + 1.0, k - 1.0)) + (share - logUp)
+      real.primitive2(
+        eta,
+        phi,
+        logRising(k, dispersion) - k * logDown - dispersion * logUp,
+        k * rest - dispersion * share,
+        inDispersion
+      )
+
+  /** A simplex: at least one probability, each in `[0, 1]`, summing to one within the 1e-9 the
+    * categorical law allows.
+    */
+  private def simplex[A: Real](theta: IArray[A]): Boolean =
+    @tailrec
+    def from(i: Int, total: Double): Boolean =
+      if i >= theta.length then math.abs(total - 1.0) <= 1e-9
+      else
+        val v = Domain.value(theta(i))
+        !v.isNaN && v >= 0.0 && v <= 1.0 && from(i + 1, total + v)
+    theta.length >= 1 && from(0, 0.0)
+
+  /** Stan's `categorical`: category `k`, from 1 to the length of `theta`, with probability
+    * `theta(k - 1)`. A vector that is not a simplex gives `NaN`; a probability of 0 is allowed.
+    */
+  def categorical[A: Real](k: Int, theta: IArray[A]): A =
+    if !simplex(theta) then Domain.nan
+    else if k < 1 || k > theta.length then Domain.negativeInfinite
+    else log(theta(k - 1))
+
+  /** Stan's `categorical_logit`: the categorical law of the probabilities `softmax(beta)`, as
+    * one node.
+    *
+    * With `M` the largest of the `beta`, the mass is
+    * `(beta_k - M) - log1p(sum of exp(beta_i - M) over the others than the largest)`: two terms
+    * of one sign, of which the first is exact and the second is `log1p` of a sum of numbers
+    * below 1. A category that holds all but 1e-11 of the probability keeps its digits, where
+    * `beta_k - log_sum_exp(beta)`, which is how Stan Math writes it, is the difference of two
+    * numbers that agree to eleven of them.
+    *
+    * The partial in `beta_i` is minus its probability, plus one for the category itself; where
+    * that category is the largest, one less its probability is the sum of the others'. Every
+    * `beta` must be finite, where Stan gives an infinite one all or none of the mass.
+    */
+  def categoricalLogit[A: Real](k: Int, beta: IArray[A]): A =
+    val n = beta.length
+    val at = Unboxed.doubles(n)(i => Domain.value(beta(i)))
+    @tailrec
+    def allFinite(i: Int): Boolean =
+      i >= n || (!at(i).isNaN && !at(i).isInfinite && allFinite(i + 1))
+    @tailrec
+    def largestFrom(i: Int, best: Int): Int =
+      if i >= n then best else largestFrom(i + 1, if at(i) > at(best) then i else best)
+    if n == 0 || !allFinite(0) then Domain.nan
+    else if k < 1 || k > n then Domain.negativeInfinite
+    else
+      val top = largestFrom(1, 0)
+      val weights = Unboxed.doubles(n)(i => math.exp(at(i) - at(top)))
+      @tailrec
+      def othersFrom(i: Int, sum: Double): Double =
+        if i >= n then sum else othersFrom(i + 1, if i == top then sum else sum + weights(i))
+      val others = othersFrom(0, 0.0)
+      val total = 1.0 + others
+      val own = k - 1
+      Real[A].primitiveN(
+        n,
+        i => beta(i),
+        (at(own) - at(top)) - math.log1p(others),
+        i =>
+          if i != own then -weights(i) / total
+          else if own == top then others / total
+          else (total - weights(own)) / total
+      )
+
+  /** Stan's `discrete_range`: every integer from `lower` to `upper` with the same probability.
+    *
+    * It has no real argument, so it is a `Double` and not a node, as Stan's is. Bounds in the
+    * wrong order give `NaN`.
+    */
+  def discreteRange(k: Int, lower: Int, upper: Int): Double =
+    if lower > upper then Double.NaN
+    else if k < lower || k > upper then Double.NegativeInfinity
+    else -math.log((upper.toLong - lower.toLong + 1L).toDouble)
+
+  /** Stan's `hypergeometric`: `k` successes among `n` items drawn without replacement from `a`
+    * successes and `b` failures, in Stan's order of arguments.
+    *
+    * It has no real argument, so it is a `Double` and not a node, as Stan's is. A negative
+    * count, or more draws than there are items, gives `NaN`.
+    */
+  def hypergeometric(k: Int, n: Int, a: Int, b: Int): Double =
+    val items = a.toLong + b.toLong
+    if n < 0 || a < 0 || b < 0 || n > items then Double.NaN
+    else if k < 0 || k > a || k > n || n - k > b then Double.NegativeInfinity
+    else
+      logChoose(a.toDouble, k.toDouble) + logChoose(b.toDouble, (n - k).toDouble) -
+        logChoose(items.toDouble, n.toDouble)
+
+  /** Stan's `poisson_binomial`: `k` successes among independent trials, trial `i` succeeding
+    * with probability `theta(i)`. One node, whose value and partials are [[BernoulliSums]]'s.
+    *
+    * A probability of 0 or of 1 is allowed, and no trial at all leaves all the mass at 0.
+    */
+  def poissonBinomial[A: Real](k: Int, theta: IArray[A]): A =
+    val r = Real[A]
+    val n = theta.length
+    val at = Unboxed.doubles(n)(i => Domain.value(theta(i)))
+    @tailrec
+    def probabilities(i: Int): Boolean =
+      i >= n || (!at(i).isNaN && at(i) >= 0.0 && at(i) <= 1.0 && probabilities(i + 1))
+    if !probabilities(0) then Domain.nan
+    else if k < 0 || k > n then Domain.negativeInfinite
+    else if !r.wantsPartials then r.const(BernoulliSums.logMass(at, k))
+    else
+      val (mass, partials) = BernoulliSums.logMassAndPartials(at, k)
+      if mass == Double.NegativeInfinity then Domain.negativeInfinite
+      else r.primitiveN(n, i => theta(i), mass, i => partials(i))
+
+  /** `psi(x + p) + psi(x + q) - psi(x) - psi(x + p + q + rest)`, at a positive `x` and three
+    * increments that are not negative, of which `rest` is positive.
+    *
+    * It is the difference of two differences of digammas, each of one sign and neither
+    * subtracted. The digamma at `x` goes with the nearer of the two above it, `near` being the
+    * smaller of `p` and `q` and `far` the larger: `d(x, near) - d(x + far, near + rest)`, with
+    * `d(x, n) = psi(x + n) - psi(x)`.
+    *
+    * Below 1 the four have poles, and what is left of them can be far below any one: at an `x`
+    * of 1e-6 and a `near` of 1e-15, 0.001 of two numbers of 1e6. One step of
+    * `psi(x) = psi(x + 1) - 1 / x` takes the four poles out, and they are written as a sum of
+    * shares, each between -1 and 1, over `x`. With `total = x + far + near + rest`, the sum is
+    *
+    * {{{far / (x + far) (near - x) / (x + near) + x / (x + near) (far - x) / (x + far) + x / total}}}
+    *
+    * where `x` is not above `near`: three terms of one sign, the first two being
+    * `(near far - x²) / ((x + near) (x + far))`. Elsewhere those two would be of opposite signs,
+    * and the sum is the difference of the first pair of poles and of the second,
+    *
+    * {{{near / (x + near) - x / (x + far) (near + rest) / total}}}
+    *
+    * Either is a number, and over `x` a number or an infinity of the right sign, never the
+    * difference of two infinities: no partial is `NaN` at parameters below the normal doubles.
+    *
+    * A limit: the second form is a difference, and is nothing where
+    * `near far (2 x + far + near + rest)` is `rest x²`, about where `x²` is `near far` with `x`
+    * above `near`. The poles cancel there, and what is returned is right to what a rounding of
+    * `x` moves it by, `u / x` for `u` the roundoff of a double: 1e-7 at an `x` of 1e-9, on a
+    * partial of the order of 1 (docs/design.md, D-188).
+    */
+  private def digammaContrast(x: Double, p: Double, q: Double, rest: Double): Double =
+    val near = math.min(p, q)
+    val far = math.max(p, q)
+    val beyond = near + rest
+    if x >= 1.0 then Special.digammaDifference(x, near) - Special.digammaDifference(x + far, beyond)
+    else
+      val total = x + far + beyond
+      val poles =
+        if x <= near then
+          far / (x + far) * ((near - x) / (x + near)) +
+            x / (x + near) * ((far - x) / (x + far)) + x / total
+        else near / (x + near) - x / (x + far) * (beyond / total)
+      poles / x + (Special.digammaDifference(x + 1.0, near) -
+        Special.digammaDifference(x + 1.0 + far, beyond))
+
+  /** Stan's `beta_neg_binomial`: the failures before the `r`-th success, at a probability of
+    * success that is Beta(`alpha`, `beta`). One node.
+    *
+    * `log C(k + beta - 1, k) + lbeta(k + r, alpha + beta) - lbeta(r, alpha)`: Stan Math's terms,
+    * with its three `lgamma` in `k` and `beta` gathered into the rising coefficient, which
+    * `lbeta` computes where they cancel.
+    *
+    * Each partial is four digammas, [[digammaContrast]] of the parameter and of the three
+    * other quantities: `(k, alpha, beta)` for `r`, `(r, beta, k)` for `alpha` and
+    * `(k, alpha, r)` for `beta`. At a parameter of 1e8 the four digammas are 18 and the partial
+    * is 3e-8.
+    *
+    * The name spells out what Stan abbreviates (docs/design.md, D-188).
+    */
+  def betaNegativeBinomial[A: Real](k: Int, r: A, alpha: A, beta: A): A =
+    if !Domain.positive(r) || !Domain.positive(alpha) || !Domain.positive(beta) then Domain.nan
+    else if k < 0 then Domain.negativeInfinite
+    else
+      val real = Real[A]
+      val successes = Domain.value(r)
+      val a = Domain.value(alpha)
+      val b = Domain.value(beta)
+      real.primitiveN(
+        3,
+        i => if i == 0 then r else if i == 1 then alpha else beta,
+        logRising(k, b) + Special.lbetaWide(k + successes, a + b) -
+          Special.lbetaWide(successes, a),
+        i =>
+          if i == 0 then digammaContrast(successes, k.toDouble, a, b)
+          else if i == 1 then digammaContrast(a, successes, b, k.toDouble)
+          else digammaContrast(b, k.toDouble, a, successes)
+      )
+
+  /** Stan's `yule_simon`, on the integers from 1: `alpha B(k, alpha + 1)`. One node.
+    *
+    * Its derivative is `1 / alpha - sum of 1 / (alpha + j) for j from 1 to k`, of which the
+    * first two terms are `1 / (alpha (alpha + 1))` and the others a difference of digammas that
+    * is not subtracted: at an `alpha` of 1e8 the terms are 1e-8 and, for `k = 1`, their sum is
+    * 1e-16.
+    */
+  def yuleSimon[A: Real](k: Int, alpha: A): A =
+    if !Domain.positive(alpha) then Domain.nan
+    else if k < 1 then Domain.negativeInfinite
+    else
+      val real = Real[A]
+      val a = Domain.value(alpha)
+      val slope =
+        if !real.wantsPartials then 0.0
+        else
+          1.0 / a / (a + 1.0) - (if k >= 2 then Special.digammaDifference(a + 2.0, k - 1.0)
+                                 else 0.0)
+      real.primitive1(alpha, math.log(a) + Special.lbetaWide(k.toDouble, a + 1.0), slope)
 
   // --- the vectorised overloads ---------------------------------------------------------------
 

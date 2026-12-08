@@ -103,6 +103,20 @@ Poisson with an excess of zeros, as a mixture), `poisson` and `poissonLog`
 parameterisations), `binomial` and `binomialLogit`, `bernoulliLogit`, `betaBinomial`,
 `orderedLogistic`.
 
+Stan's other masses are there as well: `bernoulli`, `negativeBinomial2Log` (the gamma-Poisson
+given the logarithm of its mean), `categorical` and `categoricalLogit`, `discreteRange` (every
+integer between two bounds, each as likely), `hypergeometric`, `poissonBinomial` (the number of
+successes among trials that each have their own probability), `betaNegativeBinomial` and
+`yuleSimon`; `orderedProbit` is in `LogDensity`, beside `orderedLogistic`. A category is a number
+from 1 to K. `discreteRange` and `hypergeometric` take integers alone and return a `Double`:
+nothing in them can be differentiated.
+
+Each of the ten has a law built by its `of`, with `logMass` and `sample`: `Bernoulli`,
+`NegBinomial2Log`, `Categorical`, `CategoricalLogit`, `DiscreteRange`, `Hypergeometric`,
+`PoissonBinomial`, `BetaNegBinomial`, `YuleSimon` and `OrderedProbit`. The seven that count
+something have a `mean` and a `variance`; the three on categories have neither, since a category
+is a label and the average of the first and the third is not the second.
+
 The `…Logit` forms take a log-odds and **never form a probability**: at a log-odds of -25,
 `log(invLogit(eta))` has lost five digits and `bernoulliLogit` has lost none. Prefer them whenever
 the thing you have is a linear predictor.

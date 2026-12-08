@@ -68,6 +68,20 @@ object Sampling:
       yield raised * math.pow(u, 1.0 / shape)
     else marsagliaTsang[F](shape)
 
+  /** The logarithm of a standard gamma draw, from the uniforms [[gamma]] takes and in the same
+    * order. Below a shape of 1 the draw is `g u^(1/shape)`, which is below the smallest double
+    * for a small shape, and its logarithm is `log g + log(u) / shape`, which is an ordinary
+    * number: a mixture whose rate is a ratio of gamma draws is formed from these.
+    */
+  private[bayes4s] def logGamma[F[_]: Monad: Rng](shape: Double): F[Double] =
+    if shape.isNaN || shape <= 0.0 then Monad[F].pure(Double.NaN)
+    else if shape < 1.0 then
+      for
+        raised <- marsagliaTsang[F](shape + 1.0)
+        u <- Rng[F].uniform
+      yield math.log(raised) + math.log(u) / shape
+    else marsagliaTsang[F](shape).map(math.log)
+
   def beta[F[_]: Monad: Rng](a: Double, b: Double): F[Double] =
     if a.isNaN || b.isNaN || a <= 0.0 || b <= 0.0 then Monad[F].pure(Double.NaN)
     else
@@ -76,9 +90,13 @@ object Sampling:
         y <- gamma[F](b)
       yield if x + y == 0.0 then 0.0 else x / (x + y)
 
+  /** A mean that is not a number, or is negative, gives -1. A count beyond the largest `Int` is
+    * the largest `Int`, and so is every count of an infinite mean, of which no uniform is drawn.
+    */
   def poisson[F[_]: Monad: Rng](mean: Double): F[Int] =
     if mean.isNaN || mean < 0.0 then Monad[F].pure(-1)
     else if mean == 0.0 then Monad[F].pure(0)
+    else if mean == Double.PositiveInfinity then Monad[F].pure(Int.MaxValue)
     else if mean < PtrsThreshold then inversion[F](mean)
     else transformedRejection[F](mean)
 

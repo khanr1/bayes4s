@@ -19,16 +19,15 @@ package bayes4s
 import cats.Monad
 import cats.syntax.all.*
 
-/** A law on category indices 0 to n - 1. It has no natural mean, so it is not a [[DiscreteLaw]];
-  * its sampling is checked against its own mass function by a chi-squared test.
+/** Stan's `categorical`: a law on the categories 1 to n, category `k` having probability
+  * `probabilities(k - 1)` (docs/design.md, D-188; until then it counted from 0). It has no
+  * natural mean, so it is not a [[DiscreteLaw]]; its sampling is checked against its own mass
+  * function by a chi-squared test.
   */
 final case class Categorical private (probabilities: IArray[Double]):
-  def logMass(k: Int): Double =
-    if k < 0 || k >= probabilities.length then Double.NegativeInfinity
-    else math.log(probabilities(k))
-  def sample[F[_]: Monad: Rng]: F[Int] = Sampling.categorical[F](cumulative)
-  private val cumulative: IArray[Double] =
-    IArray.unsafeFromArray(probabilities.toList.scanLeft(0.0)(_ + _).tail.toArray)
+  def logMass(k: Int): Double = LogMass.categorical(k, probabilities)
+  def sample[F[_]: Monad: Rng]: F[Int] = Sampling.categorical[F](cumulative).map(_ + 1)
+  private val cumulative: IArray[Double] = Categories.cumulative(probabilities)
 
 object Categorical:
   def of(probabilities: IArray[Double]): Either[BayesError, Categorical] =

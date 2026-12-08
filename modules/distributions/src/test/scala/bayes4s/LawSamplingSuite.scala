@@ -216,12 +216,13 @@ object LawSamplingSuite extends SimpleIOSuite with Approx with MonteCarlo:
     val categorical = Categorical.of(IArray(0.1, 0.2, 0.05, 0.4, 0.25)) match
       case Left(error) => failure(error.message)
       case Right(law) =>
-        val total = (0 until 5).map(k => math.exp(law.logMass(k))).sum
+        // Categories run from 1 to 5, as Stan's do (docs/design.md, D-188).
+        val total = (1 to 5).map(k => math.exp(law.logMass(k))).sum
         val xs = draws(law.sample[Rand], seed.fold(21L))
         closeRel(total, 1.0, 1e-12, "the total mass of the categorical")
-          .and(check(xs.forall(k => k >= 0 && k < 5), "an index was out of range"))
-          .and(check(law.logMass(5) == Double.NegativeInfinity, "an index past the end is -Inf"))
-          .and(check(law.logMass(-1) == Double.NegativeInfinity, "a negative index is -Inf"))
+          .and(check(xs.forall(k => k >= 1 && k <= 5), "a category was out of range"))
+          .and(check(law.logMass(6) == Double.NegativeInfinity, "category 6 does not exist"))
+          .and(check(law.logMass(0) == Double.NegativeInfinity, "category 0 does not exist"))
     val ordered = OrderedLogistic.of(0.4, IArray(-1.0, 0.0, 1.5)) match
       case Left(error) => failure(error.message)
       case Right(law) =>

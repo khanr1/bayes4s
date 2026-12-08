@@ -41,6 +41,7 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `beta_proportion_lpdf` | `LogDensity.betaProportion` |
 | `von_mises_lpdf` | `LogDensity.vonMises` |
 | `ordered_logistic_lpmf` | `LogDensity.orderedLogistic` |
+| `ordered_probit_lpmf` | `LogDensity.orderedProbit` |
 | `multi_normal_cholesky_lpdf` | `LogDensity.multiNormalCholesky` |
 | `lkj_corr_cholesky_lpdf` | `LogDensity.lkjCorrCholesky` |
 | `poisson_lpmf` | `LogMass.poisson` |
@@ -51,6 +52,15 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `bernoulli_logit_lpmf` | `LogMass.bernoulliLogit` |
 | `binomial_logit_lpmf` | `LogMass.binomialLogit` |
 | `beta_binomial_lpmf` | `LogMass.betaBinomial` |
+| `bernoulli_lpmf` | `LogMass.bernoulli` |
+| `neg_binomial_2_log_lpmf` | `LogMass.negativeBinomial2Log` |
+| `categorical_lpmf` | `LogMass.categorical` |
+| `categorical_logit_lpmf` | `LogMass.categoricalLogit` |
+| `discrete_range_lpmf` | `LogMass.discreteRange` |
+| `hypergeometric_lpmf` | `LogMass.hypergeometric` |
+| `poisson_binomial_lpmf` | `LogMass.poissonBinomial` |
+| `beta_neg_binomial_lpmf` | `LogMass.betaNegativeBinomial` |
+| `yule_simon_lpmf` | `LogMass.yuleSimon` |
 | `inv_logit` | `LogExp.invLogit` |
 | `log_inv_logit` | `LogExp.logInvLogit` |
 | `log1m_inv_logit` | `LogExp.log1mInvLogit` |
@@ -207,6 +217,7 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `beta_proportion_rng` | `BetaProportion.sample` |
 | `von_mises_rng` | `VonMises.sample` |
 | `ordered_logistic_rng` | `OrderedLogistic.sample` |
+| `ordered_probit_rng` | `OrderedProbit.sample` |
 | `multi_normal_cholesky_rng` | `MultiNormalCholesky.sample` |
 | `lkj_corr_cholesky_rng` | `LkjCorrCholesky.sample` |
 | `poisson_rng` | `Poisson.sample` |
@@ -216,7 +227,15 @@ sources. A function that is renamed and a row that is not breaks the build.
 | `binomial_rng` | `Binomial.sample` |
 | `bernoulli_logit_rng` | `BernoulliLogit.sample` |
 | `beta_binomial_rng` | `BetaBinomial.sample` |
+| `bernoulli_rng` | `Bernoulli.sample` |
+| `neg_binomial_2_log_rng` | `NegBinomial2Log.sample` |
+| `discrete_range_rng` | `DiscreteRange.sample` |
+| `hypergeometric_rng` | `Hypergeometric.sample` |
+| `poisson_binomial_rng` | `PoissonBinomial.sample` |
+| `beta_neg_binomial_rng` | `BetaNegBinomial.sample` |
+| `yule_simon_rng` | `YuleSimon.sample` |
 | `categorical_rng` | `Categorical.sample` |
+| `categorical_logit_rng` | `CategoricalLogit.sample` |
 | `dirichlet_rng` | `Dirichlet.sample` |
 
 <!-- stan-names:end -->
@@ -250,6 +269,17 @@ few units. `docs/design.md`, D-187, gives the points.
 One law is not named for its density: the law of `pareto` is `ParetoType1`, beside
 `ParetoType2`, because `Pareto` is already the fit of a generalised Pareto to a tail, which `Loo`
 uses.
+
+The ten discrete families of phase 3 take Stan's arguments in Stan's order too, the count first.
+Two masses spell out what Stan abbreviates, as `negativeBinomial2` already did:
+`neg_binomial_2_log` is `LogMass.negativeBinomial2Log` and `beta_neg_binomial` is
+`LogMass.betaNegativeBinomial`; their laws are `NegBinomial2Log` and `BetaNegBinomial`, as
+`NegBinomial2` is. `ordered_probit` is in `LogDensity`, beside `orderedLogistic`. A category is
+counted from 1 to K, as in Stan: `Categorical`, `CategoricalLogit`, `OrderedLogistic` and
+`OrderedProbit` take and draw such a category. The masses of `discrete_range` and
+`hypergeometric` have integers for arguments and nothing to differentiate, and return a
+`Double`, which a model adds to its target with `Real[A].const`. `docs/design.md`, D-188, gives
+the forms and their limits.
 
 A `_rng` is the `sample` of the law of the same name, a program in `Rng` that nothing runs until it
 is given a seed. A transform's `_unconstrain` and `_jacobian` are one method each of the `Transform`
@@ -420,8 +450,17 @@ that every form of it does. These are the differences, each with what to write i
   the proposal is rejected all the same; what differs is that nothing is thrown, and a model read
   outside a sampler sees the `NaN`.
 - **A family's other signatures.** Stan's densities take containers and sum over them; each of
-  the eighteen families of phase 3 takes scalars, and the sum over observations is written out.
-  Their distribution functions, `_cdf`, `_lcdf` and `_lccdf`, are planned for phase 4.
+  the twenty-eight families of phase 3 takes scalars, and the sum over observations is written
+  out. `ordered_probit` takes one vector of cut points, not one for each observation. Their
+  distribution functions, `_cdf`, `_lcdf` and `_lccdf`, are planned for phase 4.
+- **A count outside a mass's support.** Stan throws for most: a `bernoulli` outcome of 2, a
+  category of 0, more successes than a `hypergeometric` draw can hold. Here the mass is `-∞`
+  there, as it is for every other law of this library, and `NaN` only for an invalid parameter.
+- **Log odds that are infinite, and cut points that are equal.** `categorical_logit` takes finite
+  log odds only, which is what Stan asks of a parameter; Stan also takes infinite ones that are
+  data, and gives the categories at `+∞` all the mass. `LogDensity.orderedProbit` accepts two
+  equal cut points, as `orderedLogistic` does, and the category between them has no mass; Stan
+  asks for them to increase strictly, and so does the law `OrderedProbit`.
 - **An infinite variate, and an infinite parameter.** No law here puts mass at an infinity, so a
   density at `±∞` is `-∞`; Stan throws for some families and returns a number for others. Every
   parameter must be finite, and a scale strictly positive, where Stan accepts an infinite scale for
@@ -452,8 +491,6 @@ distribution functions, 5 linear algebra on the tape and the multivariate famili
 
 | Stan | Planned |
 |---|---|
-| `bernoulli_*`, `neg_binomial_2_log_*`, `categorical_*`, `categorical_logit_*`, `discrete_range_*`, `hypergeometric_*` | phase 3 |
-| `ordered_probit_*`, `poisson_binomial_*`, `beta_neg_binomial_*`, `yule_simon_*` | phase 3 |
 | `*_cdf`, `*_lcdf`, `*_lccdf` | phase 4 |
 | `inverse`, `inverse_spd`, `chol2inv`, `generalized_inverse`, `determinant`, `log_determinant` | phase 5 |
 | `mdivide_left_spd`, `mdivide_right_spd`, `mdivide_right_tri_low`, `multiply_lower_tri_self_transpose`, `crossprod`, `tcrossprod` | phase 5 |

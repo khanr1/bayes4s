@@ -24,7 +24,7 @@ import weaver.SimpleIOSuite
 /** What of the Stan Math fixture this phase covers, and what it does not, as numbers.
   *
   * A reference file is only worth what the suite actually reads from it. This suite partitions all
-  * 373 valid and 708 invalid cases and asserts the size of each part, so that the coverage written
+  * 401 valid and 763 invalid cases and asserts the size of each part, so that the coverage written
   * in docs/validation.md cannot quietly stop being true: adding a law, or a cumulative function,
   * changes a number here and the suite says which record to update.
   */
@@ -73,18 +73,18 @@ object StanMathCoverageSuite extends SimpleIOSuite with Approx:
 
         val outOfScope = fixture.laws.keySet.diff(lawsInScope)
 
-        check(validCovered == 112, s"$validCovered valid density cases covered, expected 112")
-          .and(check(validDeferred == 261, s"$validDeferred valid cases deferred, expected 261"))
+        check(validCovered == 123, s"$validCovered valid density cases covered, expected 123")
+          .and(check(validDeferred == 278, s"$validDeferred valid cases deferred, expected 278"))
           .and(
             check(
-              validCovered + validDeferred == 373,
-              s"${validCovered + validDeferred} valid cases in the fixture, expected 373"
+              validCovered + validDeferred == 401,
+              s"${validCovered + validDeferred} valid cases in the fixture, expected 401"
             )
           )
           .and(
             check(
-              coveredParameters.length == 181,
-              s"${coveredParameters.length} distinct parameter rejections covered, expected 181"
+              coveredParameters.length == 196,
+              s"${coveredParameters.length} distinct parameter rejections covered, expected 196"
             )
           )
           .and(
@@ -93,9 +93,9 @@ object StanMathCoverageSuite extends SimpleIOSuite with Approx:
               s"${deferredParameters.length} distinct parameter rejections deferred, expected none"
             )
           )
-          .and(check(coveredVariates == 26, s"$coveredVariates variate cases covered, expected 26"))
+          .and(check(coveredVariates == 31, s"$coveredVariates variate cases covered, expected 31"))
           .and(
-            check(deferredVariates == 67, s"$deferredVariates variate cases deferred, expected 67")
+            check(deferredVariates == 66, s"$deferredVariates variate cases deferred, expected 66")
           )
           .and(
             check(

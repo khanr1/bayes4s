@@ -72,7 +72,12 @@ object StanMathFixtureSupport:
     "pareto",
     "pareto_type_2",
     "beta_proportion",
-    "von_mises"
+    "von_mises",
+    // the discrete families of docs/design.md, D-188, that Stan Math tests by this fixture
+    "discrete_range",
+    "hypergeometric",
+    "beta_neg_binomial",
+    "yule_simon"
   )
 
   /** The function families this phase implements: the densities and the alternative
@@ -80,19 +85,15 @@ object StanMathFixtureSupport:
     */
   def densityFamily(law: String, function: String): Boolean = function match
     case "lpdf" => true
-    case "lpdf_log_param" => law == "poisson"
+    case "lpdf_log_param" => law == "poisson" || law == "neg_binomial_2"
     case "lpdf_logit" => law == "bernoulli" || law == "binomial"
     case _ => false
 
-  /** The fixture parameters this library has no constructor for, and why.
-    *
-    * `neg_binomial_2_log` is an alternative parameterisation we do not provide: the specification
-    * lists `poisson_log` and not its negative binomial counterpart. Its cases are counted as
+  /** The fixture parameters this library has no constructor for: none, since D-188 gave
+    * `neg_binomial_2_log` its law. Until then its `eta` was listed here, and its cases counted as
     * deferred rather than mapped onto `mu`, which they are not.
     */
-  val notYetImplemented: Set[(String, String, String)] = Set(
-    ("neg_binomial_2", "lpdf_log_param", "eta")
-  )
+  val notYetImplemented: Set[(String, String, String)] = Set.empty
 
   /** Our constructor's name for a fixture parameter, or `None` when we have no such parameter. */
   def parameterName(law: String, function: String, fixtureName: String): Option[String] =
@@ -117,6 +118,10 @@ object StanMathFixtureSupport:
         case ("loglogistic", _, "Scale") => Some("alpha")
         case ("loglogistic", _, "Shape") => Some("beta")
         case ("pareto", _, "y_min") => Some("yMin")
+        // Stan's `N`, `a` and `b`: the items drawn, and those of each kind.
+        case ("hypergeometric", _, "N") => Some("draws")
+        case ("hypergeometric", _, "a") => Some("successes")
+        case ("hypergeometric", _, "b") => Some("failures")
         case (_, _, "Trials" | "N") => Some("trials")
         case (_, _, "Probability" | "theta") => Some("probability")
         case (_, _, other) => Some(other)
@@ -153,7 +158,7 @@ object StanMathFixtureSupport:
     "beta" -> Set("alpha", "beta"),
     "logistic" -> Set("mu", "sigma"),
     "poisson" -> Set("rate", "logRate"),
-    "neg_binomial_2" -> Set("mu", "phi"),
+    "neg_binomial_2" -> Set("mu", "phi", "eta"),
     "neg_binomial" -> Set("alpha", "beta"),
     "binomial" -> Set("trials", "probability", "eta"),
     "bernoulli" -> Set("probability", "eta"),
@@ -178,7 +183,11 @@ object StanMathFixtureSupport:
     "pareto" -> Set("yMin", "alpha"),
     "pareto_type_2" -> Set("mu", "lambda", "alpha"),
     "beta_proportion" -> Set("mu", "kappa"),
-    "von_mises" -> Set("mu", "kappa")
+    "von_mises" -> Set("mu", "kappa"),
+    "discrete_range" -> Set("lower", "upper"),
+    "hypergeometric" -> Set("draws", "successes", "failures"),
+    "beta_neg_binomial" -> Set("r", "alpha", "beta"),
+    "yule_simon" -> Set("alpha")
   )
 
   /** Stan's name of a family of D-187 as `ContinuousFamilySupport` keys it: the same string. */
@@ -186,9 +195,7 @@ object StanMathFixtureSupport:
 
   /** The density of a covered law at a fixture parameter vector, position 0 being the variate.
     *
-    * `bernoulli_lpmf` goes through `Binomial(1, theta)`, which is the same mass function exactly;
-    * the specification lists no plain Bernoulli, and adding one would be a public law that says
-    * nothing new.
+    * `bernoulli_lpmf` went through `Binomial(1, theta)` until D-188 gave it its own law.
     */
   def density(law: String, function: String, p: IArray[Double]): Either[String, Double] =
     def of[L](built: Either[BayesError.InvalidArgument, L])(
@@ -205,17 +212,26 @@ object StanMathFixtureSupport:
       case ("poisson", "lpdf") => of(Poisson.of(p(1)))(_.logMass(p(0).toInt))
       case ("poisson", "lpdf_log_param") => of(PoissonLog.of(p(1)))(_.logMass(p(0).toInt))
       case ("neg_binomial_2", "lpdf") => of(NegBinomial2.of(p(1), p(2)))(_.logMass(p(0).toInt))
+      case ("neg_binomial_2", "lpdf_log_param") =>
+        of(NegBinomial2Log.of(p(1), p(2)))(_.logMass(p(0).toInt))
       case ("neg_binomial", "lpdf") => of(NegBinomial.of(p(1), p(2)))(_.logMass(p(0).toInt))
       case ("binomial", "lpdf") => of(Binomial.of(p(1).toInt, p(2)))(_.logMass(p(0).toInt))
       case ("binomial", "lpdf_logit") =>
         of(BinomialLogit.of(p(1).toInt, p(2)))(_.logMass(p(0).toInt))
-      case ("bernoulli", "lpdf") => of(Binomial.of(1, p(1)))(_.logMass(p(0).toInt))
+      case ("bernoulli", "lpdf") => of(Bernoulli.of(p(1)))(_.logMass(p(0).toInt))
       case ("bernoulli", "lpdf_logit") => of(BernoulliLogit.of(p(1)))(_.logMass(p(0).toInt))
       case ("student_t", "lpdf") => of(StudentT.of(p(1), p(2), p(3)))(_.logPdf(p(0)))
       case ("cauchy", "lpdf") => of(Cauchy.of(p(1), p(2)))(_.logPdf(p(0)))
       case ("exponential", "lpdf") => of(Exponential.of(p(1)))(_.logPdf(p(0)))
       case ("beta_binomial", "lpdf") =>
         of(BetaBinomial.of(p(1).toInt, p(2), p(3)))(_.logMass(p(0).toInt))
+      case ("discrete_range", "lpdf") =>
+        of(DiscreteRange.of(p(1).toInt, p(2).toInt))(_.logMass(p(0).toInt))
+      case ("hypergeometric", "lpdf") =>
+        of(Hypergeometric.of(p(1).toInt, p(2).toInt, p(3).toInt))(_.logMass(p(0).toInt))
+      case ("beta_neg_binomial", "lpdf") =>
+        of(BetaNegBinomial.of(p(1), p(2), p(3)))(_.logMass(p(0).toInt))
+      case ("yule_simon", "lpdf") => of(YuleSimon.of(p(1)))(_.logMass(p(0).toInt))
       case (name, "lpdf") if family(name) =>
         ContinuousFamilySupport.logPdf(name, p(0), IArray.from(p.toList.drop(1)))
       case _ => Left(s"no density mapping for $law.$function")
@@ -234,16 +250,22 @@ object StanMathFixtureSupport:
       case ("logistic", _) => Right(Logistic.of(p(1), p(2)))
       case ("poisson", "lpdf_log_param") => Right(PoissonLog.of(p(1)))
       case ("poisson", _) => Right(Poisson.of(p(1)))
+      case ("neg_binomial_2", "lpdf_log_param") => Right(NegBinomial2Log.of(p(1), p(2)))
       case ("neg_binomial_2", _) => Right(NegBinomial2.of(p(1), p(2)))
       case ("neg_binomial", _) => Right(NegBinomial.of(p(1), p(2)))
       case ("binomial", "lpdf_logit") => Right(BinomialLogit.of(p(1).toInt, p(2)))
       case ("binomial", _) => Right(Binomial.of(p(1).toInt, p(2)))
       case ("bernoulli", "lpdf_logit") => Right(BernoulliLogit.of(p(1)))
-      case ("bernoulli", _) => Right(Binomial.of(1, p(1)))
+      case ("bernoulli", _) => Right(Bernoulli.of(p(1)))
       case ("student_t", _) => Right(StudentT.of(p(1), p(2), p(3)))
       case ("cauchy", _) => Right(Cauchy.of(p(1), p(2)))
       case ("exponential", _) => Right(Exponential.of(p(1)))
       case ("beta_binomial", _) => Right(BetaBinomial.of(p(1).toInt, p(2), p(3)))
+      case ("discrete_range", _) => Right(DiscreteRange.of(p(1).toInt, p(2).toInt))
+      case ("hypergeometric", _) =>
+        Right(Hypergeometric.of(p(1).toInt, p(2).toInt, p(3).toInt))
+      case ("beta_neg_binomial", _) => Right(BetaNegBinomial.of(p(1), p(2), p(3)))
+      case ("yule_simon", _) => Right(YuleSimon.of(p(1)))
       case ("von_mises", _) =>
         Right(ContinuousFamilySupport.vonMises(IArray.from(p.toList.drop(1))))
       case (name, _) if ContinuousFamilySupport.laws.contains(name) =>
@@ -273,8 +295,8 @@ object StanMathFixtureSupport:
 
   /** The density of a covered law, written against `Real[A]`.
     *
-    * `bernoulli_lpmf` goes through `LogMass.binomial(k, 1, theta)` for the same reason the law
-    * layer goes through `Binomial(1, theta)`: it is the same mass function, exactly.
+    * The two masses of integers alone, `discrete_range` and `hypergeometric`, have no input: they
+    * are constants of the scalar, and their gradient is empty.
     */
   def realCase(law: String, function: String, p: IArray[Double]): Either[String, RealCase] =
     def scalar(n: Int)(body: [A] => IArray[A] => Real[A] ?=> A): Either[String, RealCase] =
@@ -313,6 +335,8 @@ object StanMathFixtureSupport:
         scalar(1)([A] => (x: IArray[A]) => LogMass.poissonLog(k, x(0)))
       case ("neg_binomial_2", "lpdf") =>
         scalar(2)([A] => (x: IArray[A]) => LogMass.negativeBinomial2(k, x(0), x(1)))
+      case ("neg_binomial_2", "lpdf_log_param") =>
+        scalar(2)([A] => (x: IArray[A]) => LogMass.negativeBinomial2Log(k, x(0), x(1)))
       case ("neg_binomial", "lpdf") =>
         scalar(2)([A] => (x: IArray[A]) => LogMass.negativeBinomial(k, x(0), x(1)))
       case ("binomial", "lpdf") =>
@@ -322,12 +346,24 @@ object StanMathFixtureSupport:
         val n = p(1).toInt
         scalar(1)([A] => (x: IArray[A]) => LogMass.binomialLogit(k, n, x(0)))
       case ("bernoulli", "lpdf") =>
-        scalar(1)([A] => (x: IArray[A]) => LogMass.binomial(k, 1, x(0)))
+        scalar(1)([A] => (x: IArray[A]) => LogMass.bernoulli(k, x(0)))
       case ("bernoulli", "lpdf_logit") =>
         scalar(1)([A] => (x: IArray[A]) => LogMass.bernoulliLogit(k, x(0)))
       case ("beta_binomial", "lpdf") =>
         val n = p(1).toInt
         scalar(2)([A] => (x: IArray[A]) => LogMass.betaBinomial(k, n, x(0), x(1)))
+      case ("discrete_range", "lpdf") =>
+        val (lower, upper) = (p(1).toInt, p(2).toInt)
+        scalar(0)([A] => (_: IArray[A]) => Real[A].const(LogMass.discreteRange(k, lower, upper)))
+      case ("hypergeometric", "lpdf") =>
+        val (draws, successes, failures) = (p(1).toInt, p(2).toInt, p(3).toInt)
+        scalar(0)([A] =>
+          (_: IArray[A]) => Real[A].const(LogMass.hypergeometric(k, draws, successes, failures))
+        )
+      case ("beta_neg_binomial", "lpdf") =>
+        scalar(3)([A] => (x: IArray[A]) => LogMass.betaNegativeBinomial(k, x(0), x(1), x(2)))
+      case ("yule_simon", "lpdf") =>
+        scalar(1)([A] => (x: IArray[A]) => LogMass.yuleSimon(k, x(0)))
       // Every argument of a continuous family is continuous, the variate included.
       case (name, "lpdf") if family(name) =>
         Right(RealCase(p, ContinuousFamilySupport.densities(name)))

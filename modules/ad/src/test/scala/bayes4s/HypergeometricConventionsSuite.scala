@@ -483,7 +483,7 @@ object HypergeometricConventionsSuite extends SimpleIOSuite with Approx:
       (IArray(1.0, 2.0, 55.0), IArray(4.0, 5.0, 6.0), -12.0)
     )
     forEach(shapes) { (a, b, z) =>
-      val (from, later) = Hypergeometric.laterRatios(a, b, z)
+      val (from, later) = HypergeometricFunctions.laterRatios(a, b, z)
       val starts = List(0.0, 1.0, 7.0, 100.0, 5000.0).map(from + _)
       forEach(starts) { k =>
         val bound = later(k)

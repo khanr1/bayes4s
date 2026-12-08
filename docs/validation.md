@@ -4661,3 +4661,319 @@ or draw can have moved, so the harness of D-174 and the benchmarks were not reru
 `von_mises_rng.hpp`, and `LogDensity.scala` for the derivative at the corner of the two double
 exponentials. The mutation script and the suite that measured the figures above are not
 committed.
+
+## Mirroring Stan, phase 3 part 2 — the ten discrete families (D-188)
+
+Ten of Stan's families gain a mass on the tape, a law and a generator: `bernoulli`,
+`neg_binomial_2_log`, `categorical`, `categorical_logit`, `discrete_range`, `hypergeometric`,
+`ordered_probit`, `poisson_binomial`, `beta_neg_binomial` and `yule_simon`. With them phase 3 is
+complete. Every one is held to a reference that is not this library.
+
+| What | Independent reference | Held to |
+|---|---|---|
+| every mass, at 289 points: ordinary ones, the edges of each support, probabilities of 0 and of 1, parameters from 1e-200 to 1e100, a population of four billion, cut points 1e-12 apart and 38 scales from the location; 124 of them drawn by a seeded generator | mpmath at 50 digits, and at more where the terms cancel, each mass the sum of the terms of its definition (`reference/build_discrete_family_fixtures.py`) | `64 u` of what the terms weigh and of what a rounding of each argument does, plus eight subnormal spacings; a Poisson binomial of `N` trials `3 N u` more (D-181, D-188) |
+| every partial derivative: 1303 of them, at the 257 points of the eight masses that have a real argument | mpmath's `diff` of the same sum, at two steps that agree to 1e-24 | `256 u` of the partial and of the mass's weight over the argument; a Poisson binomial `8 N u` more of what its two sums weigh |
+| the tape's value and gradient | `Double`'s bits at every point; central differences to 1e-7 where every argument is between 0.05 and 20 and two steps agree, at three points or more of each of the eight masses | the dual-number oracle is asserted to agree to 1e-12 and agrees to the bit: six of the masses are one node, whose partials the oracle reads as the tape does, so for those it checks the hook and not the formula |
+| the 11 values Stan Math's tests assert for these families that the fixture did not yet cover, and the values of its unit tests of `categorical`, `poisson_binomial` and `ordered_probit` | Stan Math (`distributions.json`, and the three test files named in the suite) | 1e-12 relative, and the digits a unit test prints |
+| the 15 invalid parameters and 5 counts outside a support that Stan Math's tests reject for them | Stan Math | `NaN` from the mass and `Left` naming the parameter from the law; `-Inf` for a count |
+| the mean and variance of the 24 laws that count something, the infinite and the undefined ones included | mpmath: the closed form, asserted there to agree to 1e-25 with the sum of the mass over the support | 1e-12 relative; `+Inf` and `NaN` exactly |
+| each generator, at 100 000 draws for each of 32 laws | the same means and variances; cells that hold a hundredth of the probability or more, from sums of the same mass | the mean and the variance within 4 standard errors, the variance's from the sample's fourth moment (D-22), three laws of a heavy tail by their cells alone; a chi-squared on the cells below its 0.1 % point; no draw without a mass |
+| the same generators at a million draws: twelve laws of the seven that count something, and the three laws on categories | each law's own moments and masses, held above to mpmath | 4 standard errors, for the moments and for each category's share (`LawSamplingSlowSuite`) |
+| the conventions: an invalid parameter, a count outside the support, both at once, the outcome that is certain, equal cut points, a moment that is infinite or undefined, a draw beyond the largest `Int`, a law of one outcome, a range over every `Int` | the rules themselves | exact (`DiscreteConventionsSuite`, `DiscreteLawsSuite`) |
+| eleven identities: a Bernoulli is a binomial of one trial, trials of one probability are a binomial up to 3000 of them, a negative binomial of a log mean is the one of the mean, a hypergeometric count reads the same from either colour, a beta negative binomial of `r = 1` and `beta = 1` is a Yule–Simon law less one, and six more | the other mass, validated in phase 1 or above; the sum of a law's masses, which is 1; the sum of the ordered probit's partials, which is 0 | a few `u` of the larger value, stated with each |
+| four partials of the beta negative binomial that are 1e-10 of any of their four digammas | mpmath at 80 digits: the four digammas, and `diff` of the mass's definition, which agree to 1e-30 | `16 u` of the partial itself |
+| totality: every mass on `Double` and on the tape at arbitrary doubles and integers, the awkward ones included | the rule: `NaN` exactly where a parameter is invalid, `-Inf` exactly outside the support, and no `NaN` partial of a finite mass | ScalaCheck, exact; one exception is stated in the property (below) |
+| `Special.lbetaWide` at 33 pairs, one argument up to 1e100 times the other; below 20, and at what is not two positive numbers | mpmath at 50 digits; `lbeta`, and the rule | `16 u` of the value and of the smaller argument; `lbeta`'s bits; `NaN`, and `-Inf` at an infinity (`SpecialFunctionsSuite`) |
+| `Sampling.poisson` and `Batch.poisson` at an infinite mean | the rule: the largest `Int` | exact, on both paths (`BatchSuite`) |
+
+**How close.** In units of roundoff of what each bound is stated of:
+
+- The values are within 4.71, where the bound allows 64, for nine of the ten masses: the
+  Yule–Simon at `(17 | 0.3)`. `bernoulli` and `categorical` are the reference to the bit. The
+  Poisson binomial is within 11.3, at 60 successes of 120 trials, where its bound allows 64 and
+  three roundings a trial; at its worst it uses 7.8 % of its bound.
+- The partials are within 2.92, where the bound allows 256, for seven of the eight masses. The
+  eighth is the ordered probit, at 27.8: its partial in the upper cut point at
+  `(2 | 0.3, -9, 9)`, a category that holds all the mass but 1.7e-18. The partial is 1.5e-17, the
+  normal density 8.7 scales out, and it is right to 6e-15 of itself: the rounding of the
+  exponent, -37.8, that the density is `exp` of.
+- The tape and the dual-number oracle give the same double for every partial.
+
+**What the drawn points found.** A point someone writes is a point that someone thought of. 124
+of the 289 were drawn by a seeded generator over ranges written in the script, and at six of
+them a value missed its bound, by 1e-12 of itself: four of the beta negative binomial, one of
+the negative binomial and one of the Yule–Simon. The cause was `Special.lbeta`, where both
+arguments are above 20 and one is many times the other: `lbeta(64, 4.4e8)` is 7.2e-9 from its
+value. The new masses take `Special.lbetaWide`, which is held to mpmath at 33 such pairs.
+`lbeta` is not touched (next paragraph), and what it does to the two existing negative binomial
+masses is measured in D-188: `negativeBinomial2(19 | 30, phi)` is 1.6e-6 from its value at a
+dispersion of 1e12, 0.016 at 1e15, **+6.76 at 1e17 and `+Inf` at 1e20**, where the value is
+-4.717. Below a count of 19 it is right. That is reported and not fixed: it moves the numbers
+of existing models, and is the maintainer's to decide.
+
+**Nothing that existed moved.** The compiled classes of the core, `ad` and distributions
+modules were compared with those of the commit before, method by method and instruction by
+instruction, from `javap -c`, with the numbers the compiler gives to lambdas set aside and the
+renamed private object read under its old name. Of the 4699 methods of that commit, 4693 are
+the same instructions. The six others are what this part set out to change: `Sampling.poisson`
+and the Poisson draw of `Batch`, which have one more branch, for an infinite mean, and the
+constructor, `logMass`, `sample` and one lambda of `Categorical`. `Special.lbeta`, the ordered
+logistic and every mass that existed are among the 4693. The Poisson counts drawn at 40 000
+means between 1e-3 and 1e12, on the `State` path and on the batch path, are the bits they were:
+a test that prints a digest of them was run in a clone of that commit and in this tree. Neither
+the comparison nor that test is committed; both compare the library with itself.
+
+A first form of `lbetaWide` shared one inlined body with `lbeta`. `lbeta` then returned the same
+bits at 400 000 pairs, by the same kind of digest, and this comparison showed that its compiled
+code had nonetheless changed, by three accessors. `lbeta` was put back as it was and `lbetaWide`
+given the one branch of its own.
+
+**What a property found.** The property that no partial of a finite mass is `NaN` failed at
+`beta_neg_binomial(2 | 8.78e9, 4.9e-324, 1.0e-320)`: a partial there is four digammas, three
+with a pole, and the poles were infinities. Eleven reference points were then written where one
+parameter is far below another and both far below 1, before the code was touched. Seven
+partials missed their bound, one infinite and six wrong from their seventh digit to their
+eleventh. The poles are now taken out of the digammas and written as shares of one sign where
+the parameter is not above the nearer of its increments. The eleven points pass, with the
+tolerance they had.
+
+**A limit that no suite holds.** Where the parameter is above the nearer increment the shares
+are a difference, and on a surface it is nothing. Three points were measured there and are in
+no suite: `beta_neg_binomial(3 | 2e-6, 3e-6, 4.5e-6)` in `alpha`, 2.3e-11 from -1.50 where
+D-181's bound allows 1.2e-12; `(6 | 5e-10, 1.0000001e-9, 2e-9)` in `alpha`, 4.0e-9 from -46.7
+where it allows 3.2e-12; and `neg_binomial_2_log(3 | log 2e-8, 1.00000001e-8)` in `phi`, 8.8e-9
+from 0.40 where it allows 1.1e-12. Each is right to what a rounding of its parameter moves it
+by. Holding them would take either a list of partials held to their terms, as D-187 has one,
+or a difference formed in twice the precision. Neither was done: the first is an exception to a
+tolerance, and D-188 leaves both to the maintainer.
+
+**The exception the property of totality states.** A valid parameter and a count inside the
+support give a number or `-Inf`, with one exception written into the property: the beta
+negative binomial where the sum of its three parameters is not a double, which is `NaN`. The
+property first said that such a mass is at most 0. That was more than the mass keeps where one
+parameter is 2^53 times another: `(1 | 1e300, 1e299, 5e9)` is 0 where the mass is -1.2e10,
+inside D-181's bound, which is stated of terms of 3.4e299. The clause was narrowed to what
+holds, and D-188 lists the three limits.
+
+**The reference's own errors.** Two values of the first reference were rounding and nothing
+else: `beta_neg_binomial(2 | 1e100, 1e100, 1)` was 6.5e48 where the mass is -2.08, and
+`(0 | 1e-100, 5, 2)` was -1.6e-49 where it is -3.7e-101. Fifty digits of terms of 1e100 leave
+none of their sum. Both passed, since the bound is stated of the terms. The generator now takes
+a sum at as many more digits as its terms lose in cancelling, and no other value of the file
+moved.
+
+**SciPy**, compared at generation time and not trusted, returns no number at thirty points
+where the mass has one, 27 of them of the beta negative binomial. Where it returns one it is
+within 3e-16 for the Bernoulli, the discrete range and the Poisson binomial, 6e-10 for the
+hypergeometric, 3e-7 for the Yule–Simon, 5 % for the negative binomial of a log mean, and up to
+13 times the value away for the beta negative binomial. Of Stan Math's 123 values it confirms
+120: `betanbinom.logpmf(10, 5.5, 2.5, 0.5)` is `nan`, where Stan asserts -5.166741878823932 and
+mpmath agrees.
+
+### Mutations (6.6)
+
+Each was applied, the suites run, and the change reverted, by a script, in copies of the tree:
+`SpecialFunctionsSuite`, `BatchSuite` and every suite of the distributions module. 131 of the
+133 were caught.
+
+The first run was of 131 and caught 120. Nine of the eleven that stood were gaps in what was
+held:
+
+- **A beta function the hypergeometric never met.** Its binomial coefficients through `lbeta`
+  stood: no point drew twenty or more out of a population of a billion, where `lbeta` loses its
+  digits. Three such points were added.
+- **A recurrence too short to overflow.** A Poisson binomial whose rows are never brought back
+  between 1 and 2 stood. The longest vector held was 200 trials, and a mantissa lasts about a
+  thousand steps. The identity with the binomial now goes to 3000 trials, where the middle
+  count at a probability of 0.9 has a mass of 1e-667.
+- **A bound that does not see a small partial.** The beta negative binomial's digammas, paired
+  without looking for the nearer of the two increments, stood. A partial that is 1e-10 of its
+  digammas then keeps six digits, and D-181's bound, stated of the mass's weight, allows that.
+  Four such partials are now held to `16 u` of themselves, against mpmath.
+- **A generator that would start at nothing.** The hypergeometric generator walking up from the
+  smallest count stood, where D-188 says the walk must start at the mode. No law of the
+  reference had a smallest count whose mass is below the doubles. One was added, 5000 drawn
+  from 100 000 of each colour, where that mass is 1e-1533.
+- **The cumulative probabilities.** Left undivided by their sum, they stood: nothing asked for
+  the last to be 1. A test of them does, with ten tenths, which add up to a rounding less.
+- **A negative probability in a sum of 1.** The categorical's refusal of one stood, since the
+  one vector that had a negative probability also had one above 1. `(0.6, -0.1, 0.5)` was added.
+- **A count of 0.** A `beta` of 0 accepted by the beta negative binomial stood: at the count the
+  test used, the arithmetic reaches `NaN` by itself. At a count of 0 it reaches 0 and `-Inf`,
+  and two cases there were added.
+- **The sum of two `Int`s.** A discrete range's mean, summed in `Int`, stood. A range next to
+  the largest integer and the range over all of them are now held.
+- **A mutation that changed nothing that was asked.** The beta negative binomial's mean made
+  finite between an `alpha` of 0.5 and 1 stood, the test asking at 0.5 and at 1 alone. It now
+  asks at 0.75 as well, of that law and of the Yule–Simon.
+
+The eleven were run again on the tree with those tests and points. A row marked as of the
+second run is one of the nine. `lbetaWide` was then given a branch of its own in place of a body
+shared with `lbeta` (above), and its three rows, the first three of the table, were run on that
+form: two of them are new, for the two conditions under which it calls `lbeta`.
+
+| Component | Mutation | Caught by |
+|---|---|---|
+| `lbetaWide` | the share as `lbeta` takes it | `lbetaWide` against mpmath |
+| `lbetaWide` | its own branch below the threshold too | `lbetaWide` against `lbeta` |
+| `lbetaWide` | an infinite argument not handed to `lbeta` | `lbetaWide` at its edges |
+| the rising factorial | through `lbeta`, not `lbetaWide` | the values; totality |
+| the rising factorial | without `log(k + a)` | the identities between families; the values; central differences; Stan Math's values |
+| the binomial coefficient | without `log(n + 1)` | the identities between families; the masses' sum; the values; the draws' moments; the draws' cells; Stan Math's values |
+| the binomial coefficient | through `lbeta`, not `lbetaWide` | the values (second run) |
+| bernoulli | the two outcomes exchanged | a count outside the support; the certain outcome; the identities between families; the values; the partials; Stan Math's values |
+| bernoulli | a failure as `log(1 - theta)` | the identities between families; the values |
+| bernoulli | an outcome of 2 is `NaN` | a count outside the support; Stan Math's variates; totality; Stan Math's variates through the laws |
+| bernoulli | a probability of 1.5 accepted | an invalid parameter; Stan Math's invalid parameters; totality |
+| neg_binomial_2_log | the sign of `k log1p(phi / mu)` | the identities between families; the values; central differences; Stan Math's values; totality |
+| neg_binomial_2_log | `log1p(mu / phi)` once, not `phi` times | the identities between families; the values; central differences; Stan Math's values |
+| neg_binomial_2_log | the partial in `eta` without the dispersion's term | the partials; central differences |
+| neg_binomial_2_log | the partial in `phi`: `k`, not `k - 1`, in the pole | the partials; central differences |
+| neg_binomial_2_log | the partial in `phi` without the mean's share | the partials; central differences |
+| neg_binomial_2_log | the partial in `phi` at a count of 0 without the mean's share | the partials; central differences |
+| neg_binomial_2_log | `log1p(mu / phi)` from the quotient where the mean is not a double | the values; the partials |
+| neg_binomial_2_log | `log1p(phi / mu)` from the quotient where the mean is not a double | the values |
+| neg_binomial_2_log | the mean's share as `up / (1 + up)` at every ratio | the partials; totality |
+| neg_binomial_2_log | a negative count is `NaN` | a count outside the support; Stan Math's variates; totality; Stan Math's variates through the laws |
+| neg_binomial_2_log | an infinite log mean accepted | an invalid parameter; totality |
+| neg_binomial_2_log | a dispersion of 0 accepted | totality |
+| categorical | categories from 0 | a count outside the support; the certain outcome; the identities between families; Stan Math's unit tests; categories from 1 to K; the values; the partials; the oracle; the draws' support; the earlier test of `Categorical` |
+| categorical | probabilities that sum to 1.2 accepted | an invalid parameter |
+| categorical | a negative probability accepted | an invalid parameter (second run) |
+| categorical_logit | the value by `log(others)`, not `log1p` | the certain outcome; the identities between families; the masses' sum; the values; central differences; totality |
+| categorical_logit | another category's partial positive | the partials; central differences |
+| categorical_logit | the largest category's own partial as `(total - 1) / total` | the partials |
+| categorical_logit | the largest log odds not looked for | the identities between families; the values; the partials |
+| categorical_logit | an infinite log odds accepted | an invalid parameter; totality |
+| categorical_logit | the categories counted from the last | the identities between families; the values; the partials; the draws' moments; the draws' cells |
+| discrete_range | the width without the 1 | the certain outcome; the masses' sum; the values; the oracle; Stan Math's values; totality |
+| discrete_range | the width in `Int` | the values; totality |
+| discrete_range | the upper bound outside the support | the certain outcome; the masses' sum; the values; the draws' support; the oracle; Stan Math's values |
+| discrete_range | equal bounds refused | the certain outcome; the values; the oracle; Stan Math's values; totality |
+| hypergeometric | the third coefficient added | the certain outcome; the identities between families; the masses' sum; the values; the draws' moments; the draws' cells; Stan Math's values; totality |
+| hypergeometric | more failures drawn than there are, left in the support | a count outside the support; the masses' sum; totality |
+| hypergeometric | more draws than items accepted | an invalid parameter; totality |
+| hypergeometric | the items summed in `Int` | the values; totality |
+| poisson_binomial | a count above the trials is `NaN` | a count outside the support |
+| poisson_binomial | a probability above 1 accepted | an invalid parameter; totality |
+| poisson_binomial | read from the other end, the hits not exchanged with the misses | the certain outcome; the masses' sum; Stan Math's unit tests; the values; the partials; the draws' support |
+| poisson_binomial | never read from the other end | none: see below |
+| poisson_binomial | the partials' sign, read from the other end | the partials; central differences |
+| poisson_binomial | the partial as the lower count's share alone | the partials at a probability of 0 and of 1; the partials; central differences |
+| poisson_binomial | a row never renormalised | trials of one probability (second run) |
+| poisson_binomial | the logarithm without the exponent | trials of one probability; the masses' sum; Stan Math's unit tests; the values |
+| beta_neg_binomial | the poles left in the digammas below 1 | the partials; totality |
+| beta_neg_binomial | the poles in the form for `x > near`, at every `x` | the partials |
+| beta_neg_binomial | the poles in the form for `x <= near`, at every `x` | the partials |
+| beta_neg_binomial | the nearer of the two not looked for | the digits of a small partial (second run) |
+| beta_neg_binomial | the last digamma without the fourth term | the partials; central differences |
+| beta_neg_binomial | the first beta function through `lbeta` | the values |
+| beta_neg_binomial | the second beta function of `r` and `beta` | the identities between families; the values; central differences; Stan Math's values |
+| beta_neg_binomial | the rising factorial of `alpha` | the identities between families; the values; central differences; Stan Math's values |
+| beta_neg_binomial | the partial in `r` with `beta` for `alpha` | the partials; central differences |
+| beta_neg_binomial | the partial in `alpha` with the count for `beta` | the partials; central differences |
+| beta_neg_binomial | the partial in `beta` with `r` for the count | the partials; central differences |
+| beta_neg_binomial | a negative count is `NaN` | a count outside the support; Stan Math's variates; Stan Math's variates through the laws |
+| beta_neg_binomial | a `beta` of 0 accepted | an invalid parameter (second run) |
+| yule_simon | the slope without `1 / (alpha + 1)` | the partials; central differences |
+| yule_simon | the digamma difference over `k`, not `k - 1` | the partials; central differences |
+| yule_simon | the beta function at `alpha`, not `alpha + 1` | the identities between families; the values; central differences; Stan Math's values |
+| yule_simon | through `lbeta`, not `lbetaWide` | the values |
+| yule_simon | without `log alpha` | the identities between families; the values; central differences; Stan Math's values |
+| yule_simon | a count of 0 in the support | a count outside the support; Stan Math's variates; totality; Stan Math's variates through the laws |
+| ordered_probit | the first category's two slopes of one sign | the partials' sum; the partials; central differences |
+| ordered_probit | the last category taken from below its cut point | equal cut points; the masses' sum; Stan Math's unit tests; the values; the partials; central differences; the draws' moments; the draws' cells |
+| ordered_probit | the two cut points' partials exchanged | the partials; central differences |
+| ordered_probit | the interval's width taken from the two ends | the values; the partials |
+| ordered_probit | never the narrow form | the values; the partials |
+| ordered_probit | the narrow form up to a half-width of 2 | the values; the partials |
+| ordered_probit | four terms of the narrow form's series | the values; the partials |
+| ordered_probit | the narrow form without its series | the values |
+| ordered_probit | the narrow form's two ends exchanged | the partials' sum; the partials |
+| ordered_probit | the narrow form's slope in the location as `m` | the partials' sum; the partials |
+| ordered_probit | in a tail, the bracket without the decay | equal cut points; the masses' sum; Stan Math's unit tests; the values; the partials; central differences; the draws' moments; the draws' cells |
+| ordered_probit | in a tail, the lower end's slope positive | the partials' sum; the partials; central differences |
+| ordered_probit | astride 0, the upper end's slope negative | the partials' sum; the partials; central differences |
+| ordered_probit | astride 0, the mass from the two tails at every mass | none: see below |
+| ordered_probit | the mirror image with its two ends not exchanged | the partials; central differences |
+| ordered_probit | above 0, not read as its mirror image | the values; the partials |
+| ordered_probit | the lower tail by `log(Phi)` | Stan Math's unit tests; the values |
+| ordered_probit | the slope above 0 as the density | the partials |
+| ordered_probit | a category above the last is `NaN` | a count outside the support; totality |
+| `Sampling.poisson` | 0 at an infinite mean | the Poisson count at an infinite mean |
+| `Batch.poisson` | 0 at an infinite mean | the Poisson count at an infinite mean |
+| `Sampling.logGamma` | below a shape of 1, the uniform's logarithm not divided by the shape | the draws' moments; the draws' cells; a draw beyond the largest `Int` |
+| `Sampling.logGamma` | below a shape of 1, the shape raised by 2 | the draws' moments; the draws' cells |
+| `Sampling.logGamma` | at a shape of 1 and above, the draw and not its logarithm | the draws' moments; the draws' cells |
+| Bernoulli | the variance `p (1 + p)` | the moments |
+| Bernoulli | the generator's two outcomes exchanged | the draws' moments; the draws' cells; a law of one outcome |
+| Bernoulli | a probability of 1 refused | the law's mass, to the bit; a law of one outcome; the refusals by name |
+| NegBinomial2Log | the variance `mu + mu / phi` | the moments |
+| NegBinomial2Log | the generator's mean without the dispersion | the draws' moments; the draws' cells |
+| NegBinomial2Log | a negative log mean refused | the law's mass, to the bit; which laws have moments; the moments; the draws' moments; the draws' cells; the cells' probability; the draws' support; a draw beyond the largest `Int`; the refusals by name; Stan Math's values |
+| DiscreteRange | the variance `n² / 12` | the moments |
+| DiscreteRange | the mean summed in `Int` | a range next to the largest `Int` (second run) |
+| DiscreteRange | the generator one above | the draws' moments; the draws' cells; the draws' support; a law of one outcome |
+| DiscreteRange | the generator's offset not held to the width | the draws' moments; the draws' cells; the draws' support; a law of one outcome |
+| DiscreteRange | equal bounds refused | the law's mass, to the bit; a law of one outcome; Stan Math's values |
+| Hypergeometric | the mean by the failures | the moments |
+| Hypergeometric | the variance without the correction for a finite population | the moments |
+| Hypergeometric | the generator's ratio upward with one draw more | the draws' moments; the draws' cells |
+| Hypergeometric | the generator's ratio downward with one success fewer | the draws' moments; the draws' cells |
+| Hypergeometric | the generator never below its mode | the draws' moments; the draws' cells |
+| Hypergeometric | the generator's walk from the lowest count | the draws' moments; the draws' cells (second run) |
+| Hypergeometric | more draws than items accepted | the refusals by name |
+| PoissonBinomial | the variance as the mean | the moments |
+| PoissonBinomial | the generator counts the misses | the draws' moments; the draws' cells; a law of one outcome |
+| PoissonBinomial | a probability above 1 accepted | the refusals by name |
+| BetaNegBinomial | the mean over `alpha` | the moments |
+| BetaNegBinomial | the mean finite at an `alpha` between 0.5 and 1 | the moments of a heavy tail (second run) |
+| BetaNegBinomial | the variance with `alpha - 1` once | the moments |
+| BetaNegBinomial | the variance infinite where there is no mean | the moments of a heavy tail |
+| BetaNegBinomial | the generator's odds multiplied | the draws' moments; the draws' cells; a draw beyond the largest `Int` |
+| BetaNegBinomial | the generator's `alpha` and `beta` exchanged | the draws' moments; the draws' cells; a draw beyond the largest `Int` |
+| BetaNegBinomial | an `r` of 0 accepted | the refusals by name; Stan Math's invalid parameters, by name |
+| YuleSimon | the mean `alpha / (alpha + 1)` | the moments |
+| YuleSimon | the variance with `alpha` once | the moments |
+| YuleSimon | the generator's rate without `alpha` | the draws' moments; the draws' cells; a draw beyond the largest `Int` |
+| YuleSimon | the generator from 0 | the draws' moments; the draws' cells; the draws' support |
+| YuleSimon | the generator's success for its failure | the draws' moments; the draws' cells; a draw beyond the largest `Int` |
+| YuleSimon | an `alpha` of 0 accepted | the refusals by name; Stan Math's invalid parameters, by name |
+| Categorical | the generator from 0 | categories from 1 to K; the draws' moments; the draws' cells; the draws' support; a law of one outcome; the earlier test of `Categorical` |
+| CategoricalLogit | the generator from 0 | the draws' moments; the draws' cells; the draws' support |
+| CategoricalLogit | the generator's masses of the category before | the draws' moments; the draws' cells |
+| CategoricalLogit | an infinite log odds accepted | the refusals by name |
+| OrderedProbit | the generator from 0 | the draws' moments; the draws' cells; the draws' support |
+| OrderedProbit | equal cut points accepted | the refusals by name |
+| OrderedProbit | no cut point accepted | the refusals by name |
+| the cumulative masses | not divided by their sum | the cumulative probabilities' end (second run) |
+
+The two that stand change no value that a test could hold:
+
+- **The Poisson binomial, never read from the other end.** Counting the failures where they
+  are the fewer is the same sum over fewer columns. It changes what an evaluation costs, and the
+  value by a rounding.
+- **The ordered probit astride 0, its mass taken from the two tails at every mass.** An
+  interval that reaches this form is at least a half wide and holds 0, so it has 0.19 of the
+  mass or more, and one less the two tails loses three bits at most: inside the bound either
+  way. The other form, from two error functions, is those three bits.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices
+githubWorkflowCheck` passes with 854 tests, 51 of them new: 44 in the three suites of the
+discrete families, three properties of totality, three on `lbetaWide` and one on the Poisson
+generators at an infinite mean. `GITHUB_ACTIONS=true sbt Test/compile` passes, as CI compiles it.
+`sbt slow:test` passes with 41, two of them new. `docs/mdoc` and `doc` compile every example.
+The nine scripts pass: `check-stan-coverage.py` counts 233 names here, 243 planned and 108 out of
+scope, and `check-unique-names.py` 406 top-level names in 223 files. Both reference files are
+reproduced byte for byte by their generators, `discrete_families.json` and `distributions.json`,
+the second from Stan Math at `dc66941`. The register of local mutation still counts 31 sites: the
+new code has no `var` and no `while`, and fills its arrays as D-183's does.
+
+Two things that existed were changed, and the comparison above says nothing else was:
+`Categorical` counts from 1, by decision, and `Sampling.poisson` and `Batch.poisson` return the
+largest `Int` at an infinite mean. So the harness of D-174 and the benchmarks were not rerun for
+this part. `NOTICE` is unchanged: nothing of this part follows a file of Stan Math. The mutation
+script, the comparison of the compiled classes, the digest test and the suite that measured the
+figures above are not committed.

@@ -27,7 +27,7 @@ and must stay there.
 | File | Content | Plan phase |
 |---|---|---|
 | `python/special_functions.json` | lgamma, digamma (72 points over 0.001 to 1e5, negatives, poles), sigmoid, log-sigmoid, softplus at ±800, log1m_exp, logit, normal quantile down to p = 1e-300, log-sum-exp, lbeta; mpmath 50 digits | 1 |
-| `stan-math/distributions.json` | Stan Math distribution tests: 373 valid cases, 708 invalid-argument cases, 33 distributions, lpdf/cdf/lcdf/lccdf and logit parameterisations; 180 confirmed by SciPy; 2 disagreements where SciPy is wrong (`bernoulli_logit(0 \| 25)` and `frechet(0.25 \| 3.9, 1.7)`, see below) | 1, 1b, 2, D-187 |
+| `stan-math/distributions.json` | Stan Math distribution tests: 401 valid cases, 763 invalid-argument cases, 37 distributions, lpdf/cdf/lcdf/lccdf and logit parameterisations; 187 confirmed by SciPy; 3 disagreements where SciPy is wrong (`bernoulli_logit(0 \| 25)`, `frechet(0.25 \| 3.9, 1.7)` and `beta_neg_binomial(10 \| 5.5, 2.5, 0.5)`, see below) | 1, 1b, 2, D-187, D-188 |
 | `python/densities_extreme.json` | 29 densities at extreme arguments, mpmath 50 digits | 1, 2 |
 | `stan-math/transforms.json` | lb, ub, lub, offset-multiplier, ordered, sum-to-zero, ILR simplex; log-Jacobians checked numerically; cases asserted by Stan | 3 |
 | `stan/hmc/hmc.json` | 11 leapfrog cases, the NUTS `build_tree` case, U-turn criterion, dual averaging, metric regularisation, warmup window schedules | 4 |
@@ -38,6 +38,7 @@ and must stay there.
 | `posteriordb-like/fictional-varying_intercept_slope_correlated/` | reference posterior of a correlated varying-intercept, varying-slope model on fictional data (NumPyro, 8 x 4000 draws, 0 divergences) | 6b |
 | `rethinking/rethinking.json` | references for the optional façade over the `rethinking` R package API: densities in that package's parameterisations (`dgampois`, `dbetabinom`, `dordlogit`, `dzipois`, `dstudent`, `dmvnorm2`), `PI` and `HPDI` (coda algorithm), WAIC on the deviance scale, Laplace (`quap`) cases with analytic answers, `standardize`; values marked `confirm_with_R` should be checked once with R | 13 |
 | `python/continuous_families.json` | the eighteen continuous families of `docs/design.md`, D-187: 243 points of their densities with every partial derivative and what the terms of each weigh; means, variances and nineteen quantiles of 41 laws; seven von Mises laws on their circle; mpmath 50 digits, the moments and quantiles checked against the quadrature of the density; SciPy compared | D-187 |
+| `python/discrete_families.json` | the ten discrete families of `docs/design.md`, D-188: 289 points of their masses, 124 of them drawn by a seeded generator, with every partial derivative and what the terms of each weigh; the means and variances of 32 laws, with the cells and the 0.1 % point of the chi-squared test of each generator; 33 values of `log B(a, b)` where one argument is many times the other; mpmath at 50 digits, and at more where a sum's terms cancel (`build_discrete_family_fixtures.py`) | D-188 |
 | `python/worked_examples.json` | classic worked examples with made-up numbers: grid posterior, Gamma-Poisson conjugate (with and without exposure), HPD, negative-binomial predictive, shrinkage weights, Metropolis target | 1, 4, 5, 9, 12 |
 
 ## Notes on specific values
@@ -55,6 +56,13 @@ and must stay there.
 - In `continuous_families.json` SciPy returns no number at fifteen points where the density has
   one: they are listed in the file under `scipy_not_finite_at`. At `weibull(1e-160 | 0.5, 1e155)`
   it is 1.5e-10 away. mpmath wins.
+- `beta_neg_binomial(10 | 5.5, 2.5, 0.5)`: Stan's test asserts `-5.166741878823932`, and mpmath
+  gives the same; SciPy's `betanbinom.logpmf` returns `nan`.
+- In `discrete_families.json` SciPy returns no number at thirty points where the mass has one,
+  27 of them of the beta negative binomial: they are listed in the file under
+  `scipy_not_finite_at`. Where it returns one it is up to 13 times the value away for the beta
+  negative binomial, 5 % for the negative binomial of a log mean, 6e-10 for the hypergeometric
+  and 3e-7 for the Yule–Simon. mpmath wins.
 - The LKJ normalising constant has a separate closed form at `eta = 1`; both branches are covered.
 - PSIS-LOO and power-scaling values come from ArviZ, the only available independent
   implementation in Python; use the stated 1e-6 tolerance, and treat a larger gap as something to

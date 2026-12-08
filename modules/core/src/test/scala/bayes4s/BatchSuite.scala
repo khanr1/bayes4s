@@ -54,6 +54,24 @@ object BatchSuite extends SimpleIOSuite with Approx:
     check(batch == state, s"batch gave $batch, the State program gave $state")
   }
 
+  // A count is an `Int`. Beyond the largest one a draw is the largest one, and at an infinite
+  // mean, where the rejection sampler's arithmetic is `Inf - Inf`, it is that too: never a
+  // negative count, a zero, or a wrapped number, and the same on both paths.
+  pureTest("a Poisson count beyond the largest integer is the largest integer, on both paths") {
+    val means = IArray(Double.PositiveInfinity, 1e300, 1e12, Double.MaxValue, 3.0, 1e11)
+    val batch = Batch.poisson(seed, means).toList
+    val state = run(means.toList.traverse(m => Sampling.poisson[Rand](m)), seed)
+    val largest = List(0, 1, 2, 3, 5)
+    check(batch == state, s"batch gave $batch, the State program gave $state")
+      .and(
+        check(
+          largest.forall(i => state(i) == Int.MaxValue),
+          s"the counts of the means beyond the integers: ${largest.map(state)}"
+        )
+      )
+      .and(check(state(4) >= 0 && state(4) < 40, s"the count of a mean of 3: ${state(4)}"))
+  }
+
   // Against the alias program, not the cumulative one: the two are different samplers that agree
   // in distribution and not draw by draw, and it is the algorithm that must be shared here.
   pureTest("Batch.categorical draws exactly what the State alias program draws") {

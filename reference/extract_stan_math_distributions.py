@@ -16,7 +16,9 @@ DISTS = ["normal", "lognormal", "gamma", "beta", "poisson", "neg_binomial_2", "n
          # the continuous families of docs/design.md, D-187
          "uniform", "skew_double_exponential", "gumbel", "exp_mod_normal", "skew_normal",
          "inv_chi_square", "scaled_inv_chi_square", "weibull", "frechet", "rayleigh",
-         "loglogistic", "pareto", "pareto_type_2", "beta_proportion", "von_mises"]
+         "loglogistic", "pareto", "pareto_type_2", "beta_proportion", "von_mises",
+         # the discrete families of docs/design.md, D-188, that Stan Math tests by this fixture
+         "discrete_range", "hypergeometric", "beta_neg_binomial", "yule_simon"]
 KINDS = {"": "lpdf", "_cdf": "cdf", "_cdf_log": "lcdf", "_ccdf_log": "lccdf", "_log": "lpdf_log_param",
          "_logit": "lpdf_logit"}
 
@@ -152,6 +154,10 @@ ORACLE = {
     ("pareto_type_2", "lpdf"): lambda y, mu, lam, a: stats.lomax.logpdf(y, a, mu, lam),
     ("beta_proportion", "lpdf"): lambda y, mu, k: stats.beta.logpdf(y, mu * k, (1 - mu) * k),
     ("von_mises", "lpdf"): lambda y, mu, k: stats.vonmises.logpdf(y, k, mu),
+    ("discrete_range", "lpdf"): lambda y, lo, hi: stats.randint.logpmf(y, lo, hi + 1),
+    ("hypergeometric", "lpdf"): lambda n, N, a, b: stats.hypergeom.logpmf(n, a + b, a, N),
+    ("beta_neg_binomial", "lpdf"): lambda n, r, a, b: stats.betanbinom.logpmf(n, r, a, b),
+    ("yule_simon", "lpdf"): lambda n, a: stats.yulesimon.logpmf(n, a),
 }
 
 def close(a, b):
