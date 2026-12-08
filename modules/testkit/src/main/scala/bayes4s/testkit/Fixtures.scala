@@ -628,6 +628,18 @@ object Fixtures:
   def logBetaPairs: Either[String, List[PairCase]] =
     at[List[PairCase]]("python/discrete_families.json", List("log_beta"))
 
+  /** One of the two negative binomial masses the library had before D-188, `neg_binomial_2` or
+    * `neg_binomial`, at a dispersion far above the count (D-189).
+    */
+  def largeDispersionMass(name: String): Either[String, List[MassCase]] =
+    at[List[MassCase]]("python/discrete_families.json", List("large_dispersion", name, "cases"))
+
+  /** `psi(a + b) - psi(a)` at the pairs of `discrete_families.json`, down to arguments whose
+    * product is not a double.
+    */
+  def digammaDifferencePairs: Either[String, List[PairCase]] =
+    at[List[PairCase]]("python/discrete_families.json", List("digamma_difference"))
+
   /** The arguments at which lgamma and digamma must return an infinity rather than throw. */
   def poles(name: String): Either[String, IArray[Double]] =
     at[IArray[Double]]("python/special_functions.json", List("functions", name, "x"))(using ds)

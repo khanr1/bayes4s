@@ -4028,6 +4028,7 @@ right everywhere; it is, below a count of 19. A log mass of `+Inf` at a dispersi
 wander to is not a loss of digits, and this is reported here as a defect of the two existing
 masses, found and not fixed. The fix is one line, the branch of `lbetaWide` in `lbeta`, and it
 moves the numbers of every model with a count of 19 or more: the maintainer's to decide.
+(Decided the same day: D-189.)
 
 **The partials next to a pole.** A partial of the beta negative binomial is four digammas,
 `psi(x + p) + psi(x + q) - psi(x) - psi(x + p + q + rest)`, with `x` the parameter. Below 1
@@ -4142,7 +4143,8 @@ argument.
 - `Special.digammaDifference(a, d)` forms `d / (a (a + d))`, and below 1e-154 the product is
   not a double: at `(1e-180, 1e-200)` it returns `+Inf`, where the difference is 1e160. It is
   reported and not changed: the masses of this part no longer call it below 1, and a change
-  moves the last digit of what the functions of D-181 and D-182 return through it.
+  moves the last digit of what the functions of D-181 and D-182 return through it. (A change
+  that moves no digit is in D-189.)
 - SciPy's `betanbinom.logpmf(10, 5.5, 2.5, 0.5)` is `nan`. Stan Math asserts -5.166741878823932
   there and mpmath agrees to the last digit; the extractor counts it among SciPy's three
   disagreements, with `bernoulli_logit(0 | 25)` and `frechet(0.25 | 3.9, 1.7)`.
@@ -4160,3 +4162,131 @@ a category counts from 1. D-32: nothing of the fixture's densities is left unimp
 deferred decisions are carried out. Appendix A: 19 names move from planned to mapped, and the
 two rows of phase 3 are gone from the planned list; the families' distribution functions stay
 under `*_cdf`, phase 4. The new code mutates nothing, and the register of D-13 is unchanged.
+
+### D-189. `lbeta` as Stan takes it, and a difference of digammas at the smallest arguments
+
+D-188 left three things to the maintainer, who asked on 8 December 2026 what Stan does at each
+and why this library could not do the same. Stan Math was compiled at `dc66941`, with the
+libraries it carries, none of which was read, and asked for its values at the points D-188
+reports; mpmath at 120 digits is the value. Two of the three are changed here, on the
+maintainer's decision of that day, and the third is what Stan does already.
+
+**`Special.lbeta`.** Where both arguments are above the threshold of Stirling's form, Stan
+Math's `lbeta` takes the logarithm of the smaller argument's share of their sum as
+`log(x / (x + y))`. This library took it as `log1p(-large / total)`, which D-182 and D-188
+report: what is left of 1 once a number within a rounding of it has been taken away. `lbeta`
+now takes it as Stan does. `negativeBinomial2(19 | 30, phi)`, which tends to the Poisson mass
+-4.7171 (at fifteen such points, of three counts, Stan Math is within 2.2e-13 of the mass and
+this library now within 2.5e-13):
+
+| `phi` | Before | Stan Math | Now |
+|---|---|---|---|
+| 1e9 | 5e-8 away | 1.2e-13 away | 5e-14 away |
+| 1e12 | 1.6e-6 away | 9e-14 away | 1.1e-13 away |
+| 1e15 | 0.016 away | 4e-14 away | 4e-14 away |
+| 1e17 | +6.76 | 9e-14 away | 1e-13 away |
+| 1e20 | `+Inf` | 1.3e-13 away | 2e-14 away |
+
+`Special.lbetaWide`, the private sibling D-188 gave the new masses, was that one branch, and is
+removed: the masses of D-188 call `lbeta`.
+
+**What moves, and D-174.** D-174 promised that the numbers under an existing model would not
+move, and this moves them, by decision. `lbeta` returns another number only where both
+arguments are 20 or more: a negative binomial at a count of 19 or more and a dispersion of 20
+or more, a binomial of at least 19 successes and 19 failures, a beta, a beta-binomial or a beta
+proportion of two shapes of 20 or more, an LKJ of a shape of 20 or more. Where an argument is
+below 20 it returns the bits it did, at 400 000 pairs and with the arguments in either order,
+by a digest printed from a clone of the commit before and from the tree. Elsewhere it moves by
+at most 5e-17 of the larger argument, which is the error it had: 2.3e-13 below 1e3, 1.8e-10
+below 1e6,
+5.3e-8 below 1e9 and 5.3e-5 below 1e12, measured over nine smaller arguments and 400 larger
+ones a decade. Below a larger argument of 1e3 that is less than the rounding of a sum of a
+hundred log masses, and a sampler's draws at a given seed are nonetheless other draws: a
+trajectory does not keep a difference in the last digit to itself. A program that compares
+this library's draws with stored ones, bit for bit, will find them changed for such a model.
+Every test and every slow test of the commit before passed with the change, before a test was
+added: nothing that existed saw the loss, which is why the tests below were written first.
+
+**`Special.digammaDifference`.** Its recurrence adds `d / (a (a + d))`, and below 1e-154 the
+product is under the normal doubles: 0 at `(1e-180, 1e-200)`, where the function returned
+`+Inf` and the difference is 1e160. Stan has no such function and subtracts two digammas:
+
+| `(a, d)` | `psi(a + d) - psi(a)` | Stan Math's two digammas | Before | Now |
+|---|---|---|---|---|
+| `(1e-180, 1e-200)` | 1e160 | 0 | `+Inf` | 1e160 |
+| `(1e-170, 3e-170)` | 7.5e169 | 7.5e169 | `+Inf` | 7.5e169 |
+| `(1e-300, 1e-300)` | 5e299 | 5e299 | `+Inf` | 5e299 |
+| `(1e-160, 1e-160)` | 5e159 | 5e159 | 5.00006e159 | 5e159 |
+| `(1e5, 3)` | 2.999970000499991e-5 | eleven digits of it | all of it | all of it |
+
+Neither is the other's better everywhere, and the function now has both: where the product is
+not a normal double the step is two quotients, `d / (a + d) / a`, of which the first is at most
+1 in magnitude. Wherever the product is a normal double the step is the quotient it was. D-188
+would not change the function because a change moved the last digit of what D-181 and D-182
+return through it. That was true of two quotients everywhere, and is not of two quotients
+there: at 480 000 pairs whose product is a normal double, with arguments from 1e-150 to 1e12
+and increments of both signs, the function returns the bits of the commit before, by a digest
+printed from a clone of that commit and from the tree.
+
+**The partials next to a pole are what Stan's are, and stay.** Stan Math writes each of those
+partials as a sum of digammas in double precision. At the three points of D-188:
+
+| Partial | Stan Math's error | This library's |
+|---|---|---|
+| `beta_neg_binomial(3 \| 2e-6, 3e-6, 4.5e-6)` in `alpha` | 2.8e-11 | 2.3e-11 |
+| `beta_neg_binomial(6 \| 5e-10, 1.0000001e-9, 2e-9)` in `alpha` | 1.7e-8 | 4.0e-9 |
+| `neg_binomial_2_log(3 \| log 2e-8, 1.00000001e-8)` in `phi` | 3.2e-8 | 8.8e-9 |
+
+At the four partials D-188 holds to `16 u` of themselves, which are 1e-10 of their digammas,
+Stan Math keeps five or six digits. So there is nothing of Stan's to take here. What differs is
+the bound: Stan Math's tests hold a gradient to 1e-4 of a finite difference
+(`test/prob/test_fixture_distr.hpp`), and D-181 allows 1e-12 at these points. The three are
+right to what a rounding of the parameter moves them by, which no arithmetic in double
+precision betters, and they stay as D-188 records them: in no suite, and under no exception.
+
+**What is seen and left.** Measuring found one more of the same kind, in a mass that existed.
+The partial of `negativeBinomial2` in its dispersion is, at a large dispersion, what is left of
+terms a hundred million times its size: at `(19 | 30, 1e9)` it is -5.1e-17, this library
+returns +1.8e-15 and Stan Math 0. `negativeBinomial2Log`, which D-188 wrote as one node,
+returns -5.0999999e-17. Of the 84 reference points below, that partial meets D-181's bound at
+2, and the partial of `negativeBinomial` in its shape at 3; the others are within 4.9e-15 of a
+number that is smaller than that. No sampler sees 5e-15 on a gradient, no test holds it, and it
+is not changed: the two masses are a composition of scalar functions, and holding their
+partials there is writing them as one node. It is the maintainer's to ask for.
+
+Stan Math is not followed where it is wrong: its `neg_binomial`, of a shape and a rate, adds
+the count to the shape before it takes the coefficient, and at a shape of 1e17 it returns
+-208.7 where the mass is -17.78. This library's is right there.
+
+**The references.** `build_discrete_family_fixtures.py` writes two more sections of
+`discrete_families.json`, after everything that draws from its seed, so that what the file held
+is the same to the byte:
+
+- `large_dispersion`: `neg_binomial_2` and `neg_binomial` at 84 points each, as the masses of
+  D-188 are, with their partials and what their terms weigh. The counts are 5, 19, 40 and 200,
+  the means 0.5, 30 and 5000, the dispersions 1e6, 1e9, 1e12, 1e15, 1e17 and 1e20, and twelve
+  points are drawn. A count of 5 takes the branch of `lbeta` that never lost a digit. Each
+  value is asserted equal to the same mass from its three log-gammas, at the digits they lose.
+  SciPy's `nbinom` is compared there and not trusted: it is not finite at 17 of the 84 points,
+  and where it returns a number it is up to a hundred times the value away.
+- `digamma_difference`: 40 pairs, of which twelve have a product that is not a normal double,
+  two a difference beyond the doubles, five a negative increment, and twelve are drawn over
+  two hundred and ten decades.
+
+**The tolerances.** The two masses are held on their values to D-181's bound, `64 u` of what
+their terms weigh and of what a rounding of each argument does. `lbeta` is held at the 33
+pairs of D-188 to what `lbetaWide` was, `16 u` of its value and of its smaller argument.
+`digammaDifference` is a sum of terms of one sign, at most 21 steps of four roundings on an
+argument that has itself been added to, then the series: `64 u` of the value, written from
+that count before anything was measured. Before the change 118 of the 168 points, 15 of the 33
+pairs and 9 of the 40 pairs failed.
+
+**`NOTICE`.** The branch was in `lbetaWide` before Stan Math's `lbeta.hpp` was read, as the
+identity `log(1 - large / total) = log(small / total)`. It is `lbeta`'s because Stan's is so,
+and `Special.scala` is listed for it.
+
+**What this amends.** D-174: the numbers of a model that reaches `lbeta` with two arguments of
+20 or more have moved, by the amounts above. D-182: the loss it reports in `lbeta` is gone.
+D-188: `lbetaWide` is removed, the defect of the two existing masses is fixed, and
+`digammaDifference` is right below 1e-154; the limit of the partials next to a pole stands.
+The new code mutates nothing, and the register of D-13 is unchanged.

@@ -28,8 +28,9 @@ These files are written to follow Stan's own code, and each names what it follow
   modules/core/src/main/scala/bayes4s/Quantile.scala
     the type-7 empirical quantile, which stan::math::quantile computes
   modules/core/src/main/scala/bayes4s/Special.scala
-    lchoose, which follows the branches and the domain of binomial_coefficient_log.hpp, and choose,
-    which is 0 where k > n as choose.hpp has it
+    lchoose, which follows the branches and the domain of binomial_coefficient_log.hpp, choose,
+    which is 0 where k > n as choose.hpp has it, and lbeta, which takes the logarithm of the
+    smaller argument's share of the sum as lbeta.hpp does
   modules/ad/src/main/scala/bayes4s/Real.scala
     the derivatives Stan Math gives its scalar functions at a kink or an edge of their domain
     (fabs.hpp, fdim.hpp, fmod.hpp, hypot.hpp, lmultiply.hpp, log_diff_exp.hpp), Phi_approx as

@@ -49,6 +49,18 @@ form loses its digits, and then points drawn from a fixed seed over the ranges w
 pairs of arguments of which one is up to 1e100 times the other: `a`, `b` and `value`, from three
 log-gammas formed with the digits their cancellation takes.
 
+`large_dispersion` holds the two negative binomial masses the library had before these ten,
+`neg_binomial_2` of a mean and a dispersion and `neg_binomial` of a shape and a rate, where the
+dispersion is far above the count and both are the Poisson mass to many digits (D-189): cases
+as those of `masses`, at every count, mean and dispersion of three short lists and at points
+drawn from the same seed. Each value is asserted equal to the same mass from its three
+log-gammas, formed with the digits they lose.
+
+`digamma_difference` holds `psi(a + b) - psi(a)`, which the partial derivatives of those masses
+are made of: `a`, `b` and `value`, down to arguments whose product is not a double, with a
+negative increment, and at points drawn from the same seed. A value beyond the doubles is an
+infinity.
+
 SciPy is the second check of the masses. Where it has the family, its value at every point is
 compared with mpmath's and the largest relative difference is written next to the cases; the
 suites hold the library to mpmath only (CLAUDE.md: mpmath wins over SciPy).
@@ -319,11 +331,12 @@ def summed(terms, ints, exact):
         digits = 2 * digits + 20
 
 
-def mass(name, terms, points, scipy_fn=None, same_as=None):
+def mass(name, terms, points, scipy_fn=None, same_as=None, into=None):
     """One mass: its cases, and SciPy's largest relative difference from them where SciPy has it.
 
-    `same_as` is the same mass added as Stan Math's file adds it; the two sums are asserted
-    equal."""
+    `same_as` is the same mass added as Stan Math's file adds it, or from the log-gammas of its
+    definition; the two sums are asserted equal. `into` is where the record goes, `MASSES` unless
+    it is given."""
     cases, differences, lost = [], [], []
     for ints, args in points:
         ints, args = list(ints), list(args)
@@ -368,7 +381,7 @@ def mass(name, terms, points, scipy_fn=None, same_as=None):
     if scipy_fn is not None:
         record["scipy_max_relative_difference"] = max(differences) if differences else None
         record["scipy_not_finite_at"] = lost
-    MASSES[name] = record
+    (MASSES if into is None else into)[name] = record
 
 
 # ---- points no one chose ------------------------------------------------------------------------
@@ -802,6 +815,101 @@ LOG_BETA = [
     ] + drawn(16, drawn_log_beta)
 ]
 
+# ---- the two negative binomials that existed, at a dispersion far above the count (D-189) --------
+
+def neg_binomial_2(ints, args):
+    """`C(n + phi - 1, n) (mu / (mu + phi))^n (phi / (mu + phi))^phi`, each quotient as the
+    `log1p` of the other's."""
+    (n,), (mu, phi) = ints, args
+    return [log_rising(n, phi), -n * mp.log1p(phi / mu), -phi * mp.log1p(mu / phi)]
+
+
+def neg_binomial_2_plain(ints, args):
+    """The same mass from its three log-gammas and its two quotients, to assert the two agree."""
+    (n,), (mu, phi) = ints, args
+    with mp.extradps(extra(mu, phi, n) + 400):
+        return +mp.fsum([mp.loggamma(n + phi), -mp.loggamma(phi), -mp.loggamma(n + 1),
+                         n * mp.log(mu / (mu + phi)), phi * mp.log(phi / (mu + phi))])
+
+
+def neg_binomial(ints, args):
+    """`C(n + alpha - 1, n) (beta / (1 + beta))^alpha (1 / (1 + beta))^n`."""
+    (n,), (alpha, beta) = ints, args
+    return [log_rising(n, alpha), -alpha * mp.log1p(1 / beta), -n * mp.log1p(beta)]
+
+
+def neg_binomial_plain(ints, args):
+    (n,), (alpha, beta) = ints, args
+    with mp.extradps(extra(alpha, beta, n) + 400):
+        return +mp.fsum([mp.loggamma(n + alpha), -mp.loggamma(alpha), -mp.loggamma(n + 1),
+                         alpha * mp.log(beta / (1 + beta)), -n * mp.log(1 + beta)])
+
+
+def drawn_large_dispersion():
+    """A count from 19 to ten thousand, a mean over nine decades, a dispersion over twenty-two."""
+    return (whole(19, int(log_uniform(1.3, 4.0))), log_uniform(-3.0, 6.0), log_uniform(3.0, 25.0))
+
+
+# A count of 5 takes the branch of `lbeta` that never lost a digit; the others take the one that
+# did. The dispersions go from where the loss was below a rounding of the mass to where the mass
+# was an infinity.
+LARGE_DISPERSION_POINTS = [
+    (count, mean, dispersion)
+    for count in (5, 19, 40, 200)
+    for mean in (0.5, 30.0, 5000.0)
+    for dispersion in (1e6, 1e9, 1e12, 1e15, 1e17, 1e20)
+] + drawn(12, drawn_large_dispersion)
+
+LARGE_DISPERSION = {}
+
+mass("neg_binomial_2", neg_binomial_2,
+     [([count], [mean, dispersion]) for count, mean, dispersion in LARGE_DISPERSION_POINTS],
+     scipy_fn=lambda i, a: stats.nbinom.logpmf(i[0], a[1], a[1] / (a[0] + a[1])),
+     same_as=neg_binomial_2_plain, into=LARGE_DISPERSION)
+
+# The shape is the dispersion, and the rate the double nearest the dispersion over the mean.
+mass("neg_binomial", neg_binomial,
+     [([count], [dispersion, dispersion / mean])
+      for count, mean, dispersion in LARGE_DISPERSION_POINTS],
+     scipy_fn=lambda i, a: stats.nbinom.logpmf(i[0], a[0], a[1] / (1.0 + a[1])),
+     same_as=neg_binomial_plain, into=LARGE_DISPERSION)
+
+
+# ---- a difference of two digammas (D-189) -------------------------------------------------------
+
+def digamma_difference(a, b):
+    """`psi(a + b) - psi(a)` of two doubles, with the digits the difference loses and the digits
+    of the smaller argument that the sum would lose."""
+    a, b = M(a), M(b)
+    spread = int(mp.ceil(abs(mp.log10(abs(a) / abs(b))))) if b != 0 else 0
+    with mp.extradps(40 + 2 * spread):
+        return +(mp.digamma(a + b) - mp.digamma(a))
+
+
+def drawn_digamma_difference():
+    """An argument over two hundred and ten decades, an increment within six decades of it."""
+    a = log_uniform(-200.0, 10.0)
+    return (a, a * log_uniform(-6.0, 6.0))
+
+
+DIGAMMA_DIFFERENCE = [
+    {"a": a, "b": b, "value": f(digamma_difference(a, b))}
+    for a, b in [
+        # Arguments whose product is below the normal doubles, or is no double at all.
+        (1e-180, 1e-200), (1e-170, 3e-170), (1e-300, 1e-300), (1e-160, 1e-160),
+        (2e-155, 1e-155), (1e-200, 1e-150), (1e-160, -5e-161), (1e-320, 1e-320),
+        # The difference itself beyond the doubles.
+        (5e-324, 5e-324),
+        # A small argument whose product with the sum is a normal double.
+        (1e-154, 1e-150), (1e-100, 1e-100), (1e-150, -5e-151), (1e-10, 2.0), (1e-200, 2.0),
+        # Arguments of a size, below the threshold of the series and astride it.
+        (0.5, 0.25), (3.0, 4.0), (1.0, 1e-8), (19.5, 0.75), (20.0, 5.0), (7.3, 1e3),
+        (5.0, -2.0), (30.0, -4.5),
+        # Large arguments, where two digammas subtracted keep few digits or none.
+        (1e5, 3.0), (1e9, 19.0), (1e15, 40.0), (1e8, 1e8), (1e3, 1e-10), (1e6, -3.0),
+    ] + drawn(12, drawn_digamma_difference)
+]
+
 (OUT / "discrete_families.json").write_text(json.dumps({
     "provenance": f"mpmath {mp.__version__} at 50 significant digits, and at more where a "
                   f"sum's terms cancel, rounded to double; each "
@@ -811,9 +919,11 @@ LOG_BETA = [
     "masses": MASSES,
     "laws": LAWS,
     "log_beta": LOG_BETA,
+    "large_dispersion": LARGE_DISPERSION,
+    "digamma_difference": DIGAMMA_DIFFERENCE,
 }, indent=1) + "\n")
 
-for name, record in MASSES.items():
+for name, record in list(MASSES.items()) + list(LARGE_DISPERSION.items()):
     gap = record.get("scipy_max_relative_difference")
     if gap is not None:
         lost = len(record["scipy_not_finite_at"])

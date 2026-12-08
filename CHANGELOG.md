@@ -8,6 +8,48 @@ Versions follow git tags. Nothing is released yet.
 
 ## Unreleased
 
+### `lbeta` as Stan takes it, and a difference of digammas at the smallest arguments (8 December 2026)
+
+The two defects the part below reports and leaves are fixed, on the maintainer's decision, after
+Stan Math was compiled and asked what it returns at the same points (D-189).
+
+Fixed
+
+- **`negativeBinomial2` and `negativeBinomial` at a dispersion far above the count.** From a
+  count of 19 both lost as many digits as the dispersion has above the count, and returned a
+  log mass of `+Inf` at 1e20: `negativeBinomial2(19 | 30, 1e17)` was +6.76 where the mass is
+  -4.7171. They are now within 64 units of roundoff of what their terms weigh, at 84 points
+  each from mpmath, up to a dispersion of 3e20. `Special.lbeta`, which they call, takes the
+  logarithm of the smaller argument's share of the sum as `log(small / total)`, as Stan Math's
+  `lbeta` does; it took it as `log1p(-large / total)`.
+- **`Special.digammaDifference` below 1e-154.** It returned `+Inf` at `(1e-180, 1e-200)`, where
+  the difference is 1e160, its recurrence dividing by a product that is not a double. Where the
+  product is not a normal double the step is two quotients. It is held to mpmath at 40 pairs.
+
+Changed
+
+- **The numbers of some existing models move, by the error they had.** `lbeta` returns another
+  number where both its arguments are 20 or more: a negative binomial of a count of 19 or more
+  and a dispersion of 20 or more, a binomial of at least 19 successes and 19 failures, a beta,
+  a beta-binomial or a beta proportion of two shapes of 20 or more, an LKJ of a shape of 20 or
+  more. The move is at most 5e-17 of the larger argument: 2.3e-13 below 1e3, 1.8e-10 below 1e6.
+  A sampler's draws at a given seed are other draws for such a model, and the same law. Where
+  an argument is below 20, `lbeta` returns the bits it did; `digammaDifference` returns the bits
+  it did wherever the product of its arguments is a normal double (D-189, which amends D-174).
+
+Removed
+
+- `Special.lbetaWide`, private to the library, which was the branch `lbeta` now has.
+
+Left as it is
+
+- **The partials next to a pole** (D-188) are what Stan Math's are, or better: its error at the
+  three points is 2.8e-11, 1.7e-8 and 3.2e-8, and this library's 2.3e-11, 4.0e-9 and 8.8e-9.
+  Stan Math's tests hold a gradient to 1e-4 of a finite difference.
+- **The partial of `negativeBinomial2` in its dispersion, at a large dispersion**, is what is
+  left of terms far above it: at `(19 | 30, 1e9)` it is -5.1e-17, this library returns +1.8e-15
+  and Stan Math 0. No test holds it. `negativeBinomial2Log` returns -5.0999999e-17 there.
+
 ### Mirroring the rest of Stan, phase 3 part 2: the ten discrete families (8 December 2026)
 
 With this part every univariate family of Stan has a density or a mass on the tape, a law and a
@@ -71,7 +113,7 @@ Found
   count of 19 it is right at every dispersion. **Reported and not changed**: `lbeta` is not
   touched, and the new masses take a private sibling, `Special.lbetaWide`. The fix is one line
   and moves the numbers of every model with a count of 19 or more: a decision for the
-  maintainer (D-188).
+  maintainer (D-188). It was taken the same day: the entry above.
 - **Nothing that existed moved but what was decided.** Of the 4699 compiled methods of the
   three modules this part touches, 4693 are the instructions they were at the commit before.
   The six others are `Categorical` and the branch of the two Poisson generators for an infinite

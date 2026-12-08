@@ -91,6 +91,15 @@ object Special:
     * a = 300 the three terms are near 1400 and their sum is near -0.14, so eleven digits cancel and
     * nothing is left to spare. Subtracting Stirling's approximation first keeps every term the size
     * of the answer. This matters again later, where the negative binomial needs a dispersion of 1e8.
+    *
+    * Where both arguments are above the threshold of Stirling's form, the logarithm of the smaller
+    * one's share of their sum is `log(small / total)`, which has all its digits however small the
+    * share is. Stan Math's `lbeta` takes it the same way (prim/fun/lbeta.hpp). Until D-189 it was
+    * `log1p(-large / total)`, what is left of 1 once a number within a rounding of it has been
+    * taken away: at `(64, 4.4e8)` it had nine digits and `lbeta` was 7e-9 from its value of
+    * -1073, at `(20, 1e15)` it had two and `lbeta` was 0.016 away, and at `(25.5, 1e100)` the
+    * quotient is 1 and `lbeta` was `-Inf` where the value is -5815 (docs/design.md, D-188 and
+    * D-189).
     */
   def lbeta(a: Double, b: Double): Double =
     if a.isNaN || b.isNaN then Double.NaN
@@ -106,34 +115,8 @@ object Special:
           (large - 0.5) * math.log1p(-small / total) + small * (1.0 - math.log(total))
       else
         stirlingDiff(small) + stirlingDiff(large) - stirlingDiff(total) + 0.5 * Log2Pi +
-          (small - 0.5) * math.log1p(-large / total) +
+          (small - 0.5) * math.log(small / total) +
           (large - 0.5) * math.log1p(-small / total) - 0.5 * math.log(total)
-
-  /** [[lbeta]], for two arguments of which one may be many times the other.
-    *
-    * Where both are above the threshold of Stirling's form, [[lbeta]] takes the logarithm of the
-    * smaller one's share of their sum as `log1p(-large / total)`, and that share is what is left
-    * of 1 once a number within 1e-7 of it has been taken away: at `(64, 4.4e8)` it has nine
-    * digits, and `lbeta` is 7e-9 from its value of -1073. At `(20, 1e15)` it has two, and
-    * `lbeta` is 0.016 away; at `(25.5, 1e100)` the quotient is 1, and `lbeta` is `-Inf` where
-    * the value is -5815. Here the share is `log(small / total)`, which has all its digits, and
-    * nothing else of that branch differs. Where the smaller argument is below the threshold, or
-    * the larger is infinite, this is [[lbeta]], called; an argument that is not a number gives
-    * `NaN` by either way.
-    *
-    * [[lbeta]] itself is left as it is, to the instruction: it is under the count laws a sampler
-    * has already been run with, and its bits are the maintainer's to move (docs/design.md, D-182
-    * and D-188).
-    */
-  private[bayes4s] def lbetaWide(a: Double, b: Double): Double =
-    val small = math.min(a, b)
-    val large = math.max(a, b)
-    if small < StirlingThreshold || large.isInfinite then lbeta(a, b)
-    else
-      val total = small + large
-      stirlingDiff(small) + stirlingDiff(large) - stirlingDiff(total) + 0.5 * Log2Pi +
-        (small - 0.5) * math.log(small / total) +
-        (large - 0.5) * math.log1p(-small / total) - 0.5 * math.log(total)
 
   /** The standard normal cumulative function, Stan's `Phi` (2.9) and the exact partner of
     * [[invPhi]].
@@ -364,6 +347,12 @@ object Special:
     * both arguments above 20, and there the asymptotic series is differenced term by term:
     * `log(b) - log(a)` is `log1p(d/a)`, and `b^-m - a^-m` is `a^-m expm1(-m log1p(d/a))`. Where an
     * argument is not positive, it is the plain difference.
+    *
+    * Below 1e-154 the product `a (a + d)` of the recurrence is below the normal doubles, and at
+    * `(1e-180, 1e-200)` it is 0 where the difference is 1e160. There the step is two quotients,
+    * `d / (a + d) / a`, the first of which is at most 1 in magnitude. Wherever the product is a
+    * normal double the step is the one quotient it always was, to the bit (docs/design.md,
+    * D-189).
     */
   private[bayes4s] def digammaDifference(x: Double, d: Double): Double =
     if !(x > 0.0 && x + d > 0.0) || x.isInfinite || d.isInfinite then digamma(x + d) - digamma(x)
@@ -372,7 +361,11 @@ object Special:
       def lift(a: Double, shift: Double): Double =
         if a >= StirlingThreshold && a + d >= StirlingThreshold then
           shift + digammaLargeDifference(a, d)
-        else lift(a + 1.0, shift + d / (a * (a + d)))
+        else
+          val product = a * (a + d)
+          val step =
+            if product >= java.lang.Double.MIN_NORMAL then d / product else d / (a + d) / a
+          lift(a + 1.0, shift + step)
       lift(x, 0.0)
 
   /** `exp(-x²/2)`, with `x²` carried in two doubles: rounding `x²` first would cost `x²/2` units of

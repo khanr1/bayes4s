@@ -38,7 +38,7 @@ and must stay there.
 | `posteriordb-like/fictional-varying_intercept_slope_correlated/` | reference posterior of a correlated varying-intercept, varying-slope model on fictional data (NumPyro, 8 x 4000 draws, 0 divergences) | 6b |
 | `rethinking/rethinking.json` | references for the optional façade over the `rethinking` R package API: densities in that package's parameterisations (`dgampois`, `dbetabinom`, `dordlogit`, `dzipois`, `dstudent`, `dmvnorm2`), `PI` and `HPDI` (coda algorithm), WAIC on the deviance scale, Laplace (`quap`) cases with analytic answers, `standardize`; values marked `confirm_with_R` should be checked once with R | 13 |
 | `python/continuous_families.json` | the eighteen continuous families of `docs/design.md`, D-187: 243 points of their densities with every partial derivative and what the terms of each weigh; means, variances and nineteen quantiles of 41 laws; seven von Mises laws on their circle; mpmath 50 digits, the moments and quantiles checked against the quadrature of the density; SciPy compared | D-187 |
-| `python/discrete_families.json` | the ten discrete families of `docs/design.md`, D-188: 289 points of their masses, 124 of them drawn by a seeded generator, with every partial derivative and what the terms of each weigh; the means and variances of 32 laws, with the cells and the 0.1 % point of the chi-squared test of each generator; 33 values of `log B(a, b)` where one argument is many times the other; mpmath at 50 digits, and at more where a sum's terms cancel (`build_discrete_family_fixtures.py`) | D-188 |
+| `python/discrete_families.json` | the ten discrete families of `docs/design.md`, D-188: 289 points of their masses, 124 of them drawn by a seeded generator, with every partial derivative and what the terms of each weigh; the means and variances of 32 laws, with the cells and the 0.1 % point of the chi-squared test of each generator; 33 values of `log B(a, b)` where one argument is many times the other; the two negative binomials that existed, `neg_binomial_2` and `neg_binomial`, at 84 points each of a dispersion far above the count; 40 values of `psi(a + b) - psi(a)`, down to arguments whose product is not a double; mpmath at 50 digits, and at more where a sum's terms cancel (`build_discrete_family_fixtures.py`) | D-188, D-189 |
 | `python/worked_examples.json` | classic worked examples with made-up numbers: grid posterior, Gamma-Poisson conjugate (with and without exposure), HPD, negative-binomial predictive, shrinkage weights, Metropolis target | 1, 4, 5, 9, 12 |
 
 ## Notes on specific values
@@ -63,6 +63,10 @@ and must stay there.
   `scipy_not_finite_at`. Where it returns one it is up to 13 times the value away for the beta
   negative binomial, 5 % for the negative binomial of a log mean, 6e-10 for the hypergeometric
   and 3e-7 for the Yule–Simon. mpmath wins.
+- In its section `large_dispersion` SciPy's `nbinom.logpmf` returns no number at 17 of the 84
+  points of each of the two negative binomials, and where it returns one it is up to a hundred
+  times the value away. mpmath wins; each of its values there is asserted equal to the same
+  mass from its three log-gammas.
 - The LKJ normalising constant has a separate closed form at `eta = 1`; both branches are covered.
 - PSIS-LOO and power-scaling values come from ArviZ, the only available independent
   implementation in Python; use the stated 1e-6 tolerance, and treat a larger gap as something to

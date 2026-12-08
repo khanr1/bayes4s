@@ -4977,3 +4977,117 @@ largest `Int` at an infinite mean. So the harness of D-174 and the benchmarks we
 this part. `NOTICE` is unchanged: nothing of this part follows a file of Stan Math. The mutation
 script, the comparison of the compiled classes, the digest test and the suite that measured the
 figures above are not committed.
+
+## `lbeta` as Stan takes it, and `digammaDifference` at the smallest arguments (D-189)
+
+Two functions of the core are changed, on the maintainer's decision of 8 December 2026.
+`Special.lbeta` takes the logarithm of the smaller argument's share of the sum as
+`log(small / total)`, as Stan Math's `lbeta` does, where it took `log1p(-large / total)`.
+`Special.digammaDifference` takes its step as two quotients where the product of its two
+arguments is not a normal double. `Special.lbetaWide`, which was that branch of `lbeta`, is
+removed.
+
+| What is checked | Against | Tolerance |
+|---|---|---|
+| `Special.lbeta` at 33 pairs, one argument up to 1e100 times the other | mpmath at 50 digits | `16 u` of the value and of the smaller argument, and the same bits with the arguments exchanged (`SpecialFunctionsSuite`) |
+| `Special.lbeta` at what is not two positive numbers | the rule | `NaN`, and `-Inf` at an infinity |
+| `Special.digammaDifference` at 40 pairs: twelve of a product that is not a normal double, two of a difference beyond the doubles, five of a negative increment, twelve drawn | mpmath | `64 u` of the value, and `+Inf` where the difference is (`SpecialFunctionsSuite`) |
+| `LogMass.negativeBinomial2` and `negativeBinomial` at 84 points each: counts of 5, 19, 40 and 200, means of 0.5, 30 and 5000, dispersions from 1e6 to 1e20, and twelve points drawn, of counts up to 7420 | mpmath, each value asserted equal in the generator to the same mass from its three log-gammas | D-181's bound on a value, `64 u` of what the terms weigh and of what a rounding of each argument does (`DiscreteFamiliesSuite`) |
+
+The tolerances were written before anything was measured: the first is what `lbetaWide` was
+held to, the third is D-181's, and the second is from the count of the roundings of a sum of
+terms of one sign (D-189).
+
+**The tests came first.** They were written and run on the commit before. 15 of the 33 pairs
+failed, 9 of the 40, and 118 of the 168 points: every point of a count of 19 or more but 14.
+`lbeta(25.5, 1e100)` was `-Inf`, `digammaDifference(1e-180, 1e-200)` was `+Inf`, and
+`negativeBinomial2(19 | 30, 1e20)` was `+Inf`. Before any of them was written, every test and
+every slow test of that commit had passed with the change, in a copy: the suites that existed
+did not see the loss.
+
+**How close.** In units of roundoff of what each bound is stated of:
+
+| Function | Farthest | Allowed | Where |
+|---|---|---|---|
+| `lbeta` | 1.78 | 16 | `(208310.6, 26.18)` |
+| `digammaDifference` | 1.81 | 64 | `(1, 1e-8)` |
+| `negativeBinomial` | 0.93 | 64 | `(40 \| 1e9, 2e9)` |
+| `negativeBinomial2` | 1.01 | 64 | `(19 \| 30, 1e12)` |
+
+The largest error of a mass is 2.9e-11, at a count of 7420 whose terms weigh 4.2e5. The two
+differences beyond the doubles are `+Inf`.
+
+**Stan Math, compiled and asked.** Stan Math at `dc66941` was compiled with the libraries it
+carries and asked for its values at the points of D-188, with mpmath at 120 digits as the
+value. It is a measurement and not a reference the suites read: the program is not committed.
+
+- At fifteen points of `neg_binomial_2`, counts of 5, 19 and 40 at a mean of 30 and
+  dispersions from 1e9 to 1e20, Stan Math is within 2.2e-13 of the mass. This library was `+Inf`
+  at two of them and 11 away at a third, and is now within 2.5e-13.
+- At the same fifteen of `neg_binomial`, of a shape and a rate, this library is now within
+  2.4e-13. Stan Math is right up to a shape of 1e15 and returns -208.7 for -17.78 at 1e17: it
+  adds the count to the shape before taking the coefficient. It is not followed there.
+- At the three partials next to a pole that D-188 leaves, Stan Math's error is 2.8e-11, 1.7e-8
+  and 3.2e-8, and this library's 2.3e-11, 4.0e-9 and 8.8e-9. At the four partials D-188 holds
+  to `16 u`, Stan Math keeps five or six digits.
+- A difference of two of Stan Math's digammas is 0 at `(1e-180, 1e-200)`, where the difference
+  is 1e160, and keeps eleven digits at `(1e5, 3)`. `digammaDifference` now has both.
+
+**Nothing else moved.** The compiled classes of the core, `ad` and distributions modules were
+compared with those of the commit before, method by method and instruction by instruction, as
+in D-188. Of the 5204 methods of that commit, 5196 are the same instructions. Six differ:
+`Special.lbeta`, the step of `Special.digammaDifference`, and the four of `LogMass` that called
+`lbetaWide` and call `lbeta`, which are the two private coefficients, `betaNegativeBinomial` and
+`yuleSimon`. The two others are `lbetaWide` and its forwarder, removed.
+
+Where the two functions return what they did was checked by digests of their bits, printed from
+a clone of that commit and from the tree: `lbeta` at 400 000 pairs of which one argument is
+below 20, in either order, and `digammaDifference` at 480 000 pairs whose product is a normal
+double, with arguments from 1e-150 to 1e12 and increments of both signs. The digests are the
+same. Neither the comparison nor the digests are committed; both compare the library with
+itself.
+
+**What a value moves by.** Where both arguments are 20 or more, `lbeta` moves by at most
+5e-17 of the larger: 2.3e-13 below a larger argument of 1e3, 1.8e-10 below 1e6, 5.3e-8 below
+1e9 and 5.3e-5 below 1e12, over nine smaller arguments and 400 larger ones a decade. That is
+the error it had.
+
+**A limit that is seen and left.** The reference holds the partials of the two masses, and the
+suite does not hold the library to them. The partial of `negativeBinomial2` in its dispersion
+meets D-181's bound at 2 of the 84 points, and that of `negativeBinomial` in its shape at 3;
+the partial in the mean, and in the rate, meets it at all 84. The farthest is 4.9e-15 from a
+partial of -1.6e-24. At `(19 | 30, 1e9)` the partial is -5.1e-17, this library returns +1.8e-15
+and Stan Math 0; `negativeBinomial2Log` returns -5.0999999e-17. It is recorded in D-189 and
+left to the maintainer.
+
+### Mutations (6.6)
+
+Each was applied in a copy of the tree, the tests of the core, `ad` and distributions modules
+run, and the change reverted. All four were caught.
+
+| Component | Mutation | Caught by |
+|---|---|---|
+| `lbeta` | the smaller argument's share as it was, `log1p(-large / total)` | `lbeta` against mpmath; the two negative binomials at a large dispersion; the values of the ten masses of D-188; their totality |
+| `digammaDifference` | one quotient whatever the product is | `digammaDifference` against mpmath |
+| `digammaDifference` | the two quotients by the argument twice, `d / a / a` | `digammaDifference` against mpmath |
+| `digammaDifference` | two quotients only where the product is 0, not where it is subnormal | `digammaDifference` against mpmath |
+
+The last is caught at `(1e-160, 1e-160)` and at `(1e-160, -5e-161)`, where the product is a
+subnormal number of twelve bits.
+
+### Still green
+
+`sbt headerCheckAll scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" test checkNotices
+githubWorkflowCheck` passes with 855 tests, one more than before: the two negative binomials at
+a large dispersion. In `SpecialFunctionsSuite` two of the three tests of `lbetaWide` are now of
+`lbeta`, the third, which compared the two functions, is gone with `lbetaWide`, and
+`digammaDifference` has the first test of its own. `GITHUB_ACTIONS=true sbt Test/compile` passes,
+as CI compiles it. `sbt slow:test` passes with 41. `docs/mdoc` and `doc` compile every example.
+The nine scripts pass, with the counts of the part before. `discrete_families.json` is
+reproduced byte for byte by its generator, and what it held before this change is in it to the
+byte. The register of local mutation still counts 31 sites. `NOTICE` lists `Special.scala` for
+`lbeta.hpp` as well.
+
+The benchmarks were not rerun: `lbeta` takes one logarithm where it took another, and
+`digammaDifference` one comparison more a step. The mutation script, the program that asked
+Stan Math, the comparison of the compiled classes and the digests are not committed.

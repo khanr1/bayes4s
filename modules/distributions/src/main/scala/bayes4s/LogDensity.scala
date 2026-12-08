@@ -960,17 +960,16 @@ object LogMass:
 
   // --- the discrete families of docs/design.md, D-188 ------------------------------------------
 
-  /** `log C(k + a - 1, k)` and `log C(n, k)`, as [[risingCoefficient]] and the binomial's
-    * coefficient are, through `Special.lbetaWide` in place of `Special.lbeta`: a count of 40 at
-    * a dispersion of 2.5e6 is where `lbeta` is 1e-10 from its value, and these masses are held
-    * to a few units of roundoff there. The masses above are left on `lbeta` (D-188).
+  /** `log C(k + a - 1, k)` and `log C(n, k)` of doubles, as [[risingCoefficient]] and the
+    * binomial's coefficient are of a scalar: through `Special.lbeta`, which keeps its digits
+    * where the dispersion is far above the count (D-189).
     */
   private def logRising(k: Int, a: Double): Double =
-    if k == 0 then 0.0 else -math.log(k + a) - Special.lbetaWide(k + 1.0, a)
+    if k == 0 then 0.0 else -math.log(k + a) - Special.lbeta(k + 1.0, a)
 
   private def logChoose(n: Double, k: Double): Double =
     if k == 0.0 || k == n then 0.0
-    else -math.log(n + 1.0) - Special.lbetaWide(k + 1.0, n - k + 1.0)
+    else -math.log(n + 1.0) - Special.lbeta(k + 1.0, n - k + 1.0)
 
   /** Stan's `bernoulli`: 1 with probability `theta`, 0 otherwise. A probability of 0 or of 1 is
     * allowed, and leaves the other outcome no mass.
@@ -1233,8 +1232,8 @@ object LogMass:
       real.primitiveN(
         3,
         i => if i == 0 then r else if i == 1 then alpha else beta,
-        logRising(k, b) + Special.lbetaWide(k + successes, a + b) -
-          Special.lbetaWide(successes, a),
+        logRising(k, b) + Special.lbeta(k + successes, a + b) -
+          Special.lbeta(successes, a),
         i =>
           if i == 0 then digammaContrast(successes, k.toDouble, a, b)
           else if i == 1 then digammaContrast(a, successes, b, k.toDouble)
@@ -1259,7 +1258,7 @@ object LogMass:
         else
           1.0 / a / (a + 1.0) - (if k >= 2 then Special.digammaDifference(a + 2.0, k - 1.0)
                                  else 0.0)
-      real.primitive1(alpha, math.log(a) + Special.lbetaWide(k.toDouble, a + 1.0), slope)
+      real.primitive1(alpha, math.log(a) + Special.lbeta(k.toDouble, a + 1.0), slope)
 
   // --- the vectorised overloads ---------------------------------------------------------------
 

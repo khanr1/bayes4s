@@ -45,6 +45,9 @@ import weaver.SimpleIOSuite
   *
   * The interpreters must agree beyond that: `Double` and the tape give the same bits, and the
   * dual-number oracle agrees with the tape to 1e-12.
+  *
+  * **The two negative binomials that existed before** are held here too, on their values and at
+  * a dispersion far above the count, where both are the Poisson mass to many digits (D-189).
   */
 object DiscreteFamiliesSuite extends SimpleIOSuite with Approx:
 
@@ -104,6 +107,45 @@ object DiscreteFamiliesSuite extends SimpleIOSuite with Approx:
         sameIeee(obtained, c.value) || delta <= tolerance,
         s"${at(name, c)}: obtained $obtained, expected ${c.value}, |difference| $delta > $tolerance"
       )
+    }
+  }
+
+  // `negativeBinomial2` and `negativeBinomial` take their coefficient through `Special.lbeta`,
+  // with the count plus one and the dispersion. From a count of 19 both arguments are above the
+  // threshold of Stirling's form, and until D-189 that branch lost as many digits as the
+  // dispersion has above the count: 5e-8 at a dispersion of 1e9, the mass itself at 1e17, and
+  // `+Inf` at 1e20. The bound is the one of the ten masses, on the value. The partials at such
+  // a dispersion are not held: the one in the dispersion is 1e-17 at 1e9, and what is left of
+  // terms of 1e-9 (D-189).
+  private val before: List[(String, Int => DiffFn)] = List(
+    "neg_binomial" -> (k =>
+      new DiffFn:
+        def apply[A: Real](x: IArray[A]): A = LogMass.negativeBinomial(k, x(0), x(1))
+    ),
+    "neg_binomial_2" -> (k =>
+      new DiffFn:
+        def apply[A: Real](x: IArray[A]): A = LogMass.negativeBinomial2(k, x(0), x(1))
+    )
+  )
+
+  pureTest("the two negative binomials that existed, at a dispersion far above the count") {
+    forEach(before) { (name, f) =>
+      Fixtures.largeDispersionMass(name) match
+        case Left(message) => failure(message)
+        case Right(cases) =>
+          check(cases.length == 84, s"$name: ${cases.length} points, expected 84").and(
+            forEach(cases) { c =>
+              val obtained = Reverse.value(f(c.ints(0)), c.args)
+              val tolerance = 64.0 * u * weight(c) + floor
+              val delta = math.abs(obtained - c.value)
+              check(
+                c.value.isFinite && c.scale.isFinite && weight(c).isFinite &&
+                  (sameIeee(obtained, c.value) || delta <= tolerance),
+                s"${at(name, c)}: obtained $obtained, expected ${c.value}, " +
+                  s"|difference| $delta > $tolerance"
+              )
+            }
+          )
     }
   }
 
